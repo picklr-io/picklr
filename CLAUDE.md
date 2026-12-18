@@ -141,7 +141,8 @@ Source: `proto/provider/provider.proto`
 Generated output: `pkg/proto/provider/`
 
 ```bash
-protoc --go_out=. --go-grpc_out=. proto/provider/provider.proto
+protoc --go_out=. --go_opt=module=github.com/picklr-io/picklr --go-grpc_out=. --go-grpc_opt=module=github.com/picklr-io/picklr proto/provider/provider.proto
+# protoc 29.3, protoc-gen-go v1.36.11, protoc-gen-go-grpc v1.6.0 reproduce the checked-in files
 ```
 
 ### Validating Examples
@@ -174,7 +175,7 @@ picklr validate examples/<example-name>/main.pkl
 2. Add the typed listing field to `pkg/schemas/aws/Provider.pkl` Config class
 3. Add the resource to `allResources` flattening in `Provider.pkl`
 4. Add `apply<Resource>` and optionally `plan<Resource>` functions in `providers/aws/<service>.go`
-5. Register the resource type in the `Apply` and `Plan` switch statements in `providers/aws/provider.go`
+5. Register the resource type in the `Apply` and `Plan` switch statements in `providers/aws/provider.go`; for attributes that can change without recreating the resource, add an entry to `inPlaceUpdaters` in `providers/aws/update.go`
 6. Add an example under `examples/`
 
 ### Adding a New Provider
@@ -213,6 +214,6 @@ Push a `vX.Y.Z` tag (or dispatch the Release workflow with an existing tag); `.g
 - PKL evaluation requires the external `pkl` CLI on `PATH`
 - AWS `Read` returns the recorded state, so `refresh` doesn't detect drift for AWS resources yet
 - Glue jobs/triggers and Redshift subnet groups plan but fail on apply ("not implemented yet")
-- Most AWS resources use a generic plan fallback (replace on input change); only a few have dedicated `plan<Resource>` logic
+- AWS resources without dedicated `plan<Resource>` logic plan by attribute (`providers/aws/update.go`): an UPDATE when every changed attribute is listed in `inPlaceUpdaters` for that type, otherwise a REPLACE naming the attributes that force it. Only SNS topics, SQS queues, IAM roles, Lambda functions, DynamoDB tables, log groups and RDS instances have updaters so far
 - The S3 state backend exists; GCS and HTTP backends are not implemented
 - Provider loading is compiled-in; no plugin system yet (future: go-plugin)

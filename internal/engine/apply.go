@@ -316,7 +316,7 @@ func (e *Engine) applyChange(ctx context.Context, change *ir.ResourceChange, sta
 	defer cancel()
 
 	var desiredJSON []byte
-	var priorJSON []byte
+	var priorJSON, priorInputsJSON []byte
 	var name, typ string
 
 	if change.Desired != nil {
@@ -337,6 +337,9 @@ func (e *Engine) applyChange(ctx context.Context, change *ir.ResourceChange, sta
 		priorState := state.Resources[idx]
 		if priorState.Outputs != nil {
 			priorJSON, _ = json.Marshal(normalizeValue(priorState.Outputs))
+		}
+		if priorState.Inputs != nil {
+			priorInputsJSON, _ = json.Marshal(normalizeValue(priorState.Inputs))
 		}
 	}
 	mu.Unlock()
@@ -387,9 +390,9 @@ func (e *Engine) applyChange(ctx context.Context, change *ir.ResourceChange, sta
 
 		// A replacement destroys the old resource and creates a new one; the
 		// provider sees a plain create. With createBeforeDestroy the order flips.
-		applyPrior := priorJSON
+		applyPrior, applyPriorInputs := priorJSON, priorInputsJSON
 		if replace {
-			applyPrior = nil
+			applyPrior, applyPriorInputs = nil, nil
 			if !createFirst {
 				if err := deletePrior(); err != nil {
 					return err
@@ -405,6 +408,7 @@ func (e *Engine) applyChange(ctx context.Context, change *ir.ResourceChange, sta
 				Name:              name,
 				DesiredConfigJson: desiredJSON,
 				PriorStateJson:    applyPrior,
+				PriorInputsJson:   applyPriorInputs,
 			})
 			return applyErr
 		}, IsTransientError)

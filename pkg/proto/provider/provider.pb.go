@@ -305,8 +305,11 @@ type PlanRequest struct {
 	Name              string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	DesiredConfigJson []byte                 `protobuf:"bytes,3,opt,name=desired_config_json,json=desiredConfigJson,proto3" json:"desired_config_json,omitempty"`
 	PriorStateJson    []byte                 `protobuf:"bytes,4,opt,name=prior_state_json,json=priorStateJson,proto3" json:"prior_state_json,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// The inputs recorded when the resource was last applied, so a provider can
+	// tell which attributes changed.
+	PriorInputsJson []byte `protobuf:"bytes,5,opt,name=prior_inputs_json,json=priorInputsJson,proto3" json:"prior_inputs_json,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *PlanRequest) Reset() {
@@ -367,14 +370,23 @@ func (x *PlanRequest) GetPriorStateJson() []byte {
 	return nil
 }
 
+func (x *PlanRequest) GetPriorInputsJson() []byte {
+	if x != nil {
+		return x.PriorInputsJson
+	}
+	return nil
+}
+
 type PlanResponse struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	Action            PlanResponse_Action    `protobuf:"varint,1,opt,name=action,proto3,enum=picklr.provider.PlanResponse_Action" json:"action,omitempty"`
 	ChangedAttributes []string               `protobuf:"bytes,2,rep,name=changed_attributes,json=changedAttributes,proto3" json:"changed_attributes,omitempty"`
 	PlannedStateJson  []byte                 `protobuf:"bytes,3,opt,name=planned_state_json,json=plannedStateJson,proto3" json:"planned_state_json,omitempty"`
 	Diagnostics       []*Diagnostic          `protobuf:"bytes,4,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Changed attributes that cannot be updated in place (set with REPLACE).
+	RequiresReplace []string `protobuf:"bytes,5,rep,name=requires_replace,json=requiresReplace,proto3" json:"requires_replace,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *PlanResponse) Reset() {
@@ -435,12 +447,20 @@ func (x *PlanResponse) GetDiagnostics() []*Diagnostic {
 	return nil
 }
 
+func (x *PlanResponse) GetRequiresReplace() []string {
+	if x != nil {
+		return x.RequiresReplace
+	}
+	return nil
+}
+
 type ApplyRequest struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	Type              string                 `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
 	Name              string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	DesiredConfigJson []byte                 `protobuf:"bytes,3,opt,name=desired_config_json,json=desiredConfigJson,proto3" json:"desired_config_json,omitempty"`
 	PriorStateJson    []byte                 `protobuf:"bytes,4,opt,name=prior_state_json,json=priorStateJson,proto3" json:"prior_state_json,omitempty"`
+	PriorInputsJson   []byte                 `protobuf:"bytes,5,opt,name=prior_inputs_json,json=priorInputsJson,proto3" json:"prior_inputs_json,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -499,6 +519,13 @@ func (x *ApplyRequest) GetDesiredConfigJson() []byte {
 func (x *ApplyRequest) GetPriorStateJson() []byte {
 	if x != nil {
 		return x.PriorStateJson
+	}
+	return nil
+}
+
+func (x *ApplyRequest) GetPriorInputsJson() []byte {
+	if x != nil {
+		return x.PriorInputsJson
 	}
 	return nil
 }
@@ -854,17 +881,19 @@ const file_proto_provider_provider_proto_rawDesc = "" +
 	"\vconfig_json\x18\x01 \x01(\fR\n" +
 	"configJson\"R\n" +
 	"\x11ConfigureResponse\x12=\n" +
-	"\vdiagnostics\x18\x01 \x03(\v2\x1b.picklr.provider.DiagnosticR\vdiagnostics\"\x8f\x01\n" +
+	"\vdiagnostics\x18\x01 \x03(\v2\x1b.picklr.provider.DiagnosticR\vdiagnostics\"\xbb\x01\n" +
 	"\vPlanRequest\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12.\n" +
 	"\x13desired_config_json\x18\x03 \x01(\fR\x11desiredConfigJson\x12(\n" +
-	"\x10prior_state_json\x18\x04 \x01(\fR\x0epriorStateJson\"\xad\x02\n" +
+	"\x10prior_state_json\x18\x04 \x01(\fR\x0epriorStateJson\x12*\n" +
+	"\x11prior_inputs_json\x18\x05 \x01(\fR\x0fpriorInputsJson\"\xd8\x02\n" +
 	"\fPlanResponse\x12<\n" +
 	"\x06action\x18\x01 \x01(\x0e2$.picklr.provider.PlanResponse.ActionR\x06action\x12-\n" +
 	"\x12changed_attributes\x18\x02 \x03(\tR\x11changedAttributes\x12,\n" +
 	"\x12planned_state_json\x18\x03 \x01(\fR\x10plannedStateJson\x12=\n" +
-	"\vdiagnostics\x18\x04 \x03(\v2\x1b.picklr.provider.DiagnosticR\vdiagnostics\"C\n" +
+	"\vdiagnostics\x18\x04 \x03(\v2\x1b.picklr.provider.DiagnosticR\vdiagnostics\x12)\n" +
+	"\x10requires_replace\x18\x05 \x03(\tR\x0frequiresReplace\"C\n" +
 	"\x06Action\x12\b\n" +
 	"\x04NOOP\x10\x00\x12\n" +
 	"\n" +
@@ -873,12 +902,13 @@ const file_proto_provider_provider_proto_rawDesc = "" +
 	"\x06UPDATE\x10\x02\x12\n" +
 	"\n" +
 	"\x06DELETE\x10\x03\x12\v\n" +
-	"\aREPLACE\x10\x04\"\x90\x01\n" +
+	"\aREPLACE\x10\x04\"\xbc\x01\n" +
 	"\fApplyRequest\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12.\n" +
 	"\x13desired_config_json\x18\x03 \x01(\fR\x11desiredConfigJson\x12(\n" +
-	"\x10prior_state_json\x18\x04 \x01(\fR\x0epriorStateJson\"t\n" +
+	"\x10prior_state_json\x18\x04 \x01(\fR\x0epriorStateJson\x12*\n" +
+	"\x11prior_inputs_json\x18\x05 \x01(\fR\x0fpriorInputsJson\"t\n" +
 	"\rApplyResponse\x12$\n" +
 	"\x0enew_state_json\x18\x01 \x01(\fR\fnewStateJson\x12=\n" +
 	"\vdiagnostics\x18\x02 \x03(\v2\x1b.picklr.provider.DiagnosticR\vdiagnostics\"_\n" +

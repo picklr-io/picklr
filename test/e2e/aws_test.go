@@ -15,7 +15,9 @@ import (
 	ec2types "github.com/aws/aws-sdk-go-v2/service/ec2/types"
 	"github.com/aws/aws-sdk-go-v2/service/iam"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/sns"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
+	sqstypes "github.com/aws/aws-sdk-go-v2/service/sqs/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -44,7 +46,7 @@ aws {
     new EC2.Subnet { name = "a"; vpcId = "ptr://aws:EC2.Vpc/main/id"; cidrBlock = "10.42.1.0/24" }
   }
   securityGroups {
-    new EC2.SecurityGroup { name = "picklr-it-web"; description = "web"; vpcId = "ptr://aws:EC2.Vpc/main/id" }
+    new EC2.SecurityGroup { name = "picklr-it-web"; description = "%[4]s"; vpcId = "ptr://aws:EC2.Vpc/main/id" }
   }
   roles {
     new IAM.Role {
@@ -52,7 +54,7 @@ aws {
       assumeRolePolicy = #"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}"#
     }
   }
-  queues { new SQS.Queue { name = "jobs"; queueName = "picklr-it-jobs" } }
+  queues { new SQS.Queue { name = "jobs"; queueName = "picklr-it-jobs"; visibilityTimeout = %[3]d } }
   topics { new SNS.Topic { name = "picklr-it-events"; displayName = "%[2]s" } }
   tables {
     new DynamoDB.Table {
@@ -82,6 +84,7 @@ func TestLifecycle_AWS(t *testing.T) {
 	iamc := iam.NewFromConfig(cfg)
 	sqsc := sqs.NewFromConfig(cfg)
 	ddbc := dynamodb.NewFromConfig(cfg)
+	snsc := sns.NewFromConfig(cfg)
 
 	exists := map[string]func() bool{
 		"bucket": func() bool {
@@ -109,7 +112,7 @@ func TestLifecycle_AWS(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	writeConfig(t, dir, fmt.Sprintf(awsConfig, endpoint, "one"))
+	writeConfig(t, dir, fmt.Sprintf(awsConfig, endpoint, "one", 30, "web"))
 	t.Cleanup(func() { _, _ = run(t, dir, "destroy", "--auto-approve") })
 
 	out := mustRun(t, dir, "apply", "--auto-approve")
@@ -129,9 +132,46 @@ func TestLifecycle_AWS(t *testing.T) {
 	out = mustRun(t, dir, "plan")
 	assert.Contains(t, out, "No changes")
 
-	writeConfig(t, dir, fmt.Sprintf(awsConfig, endpoint, "two"))
+	topicARN := func() string {
+		out, err := snsc.ListTopics(ctx, &sns.ListTopicsInput{})
+		require.NoError(t, err)
+		for _, tp := range out.Topics {
+			if strings.HasSuffix(aws.ToString(tp.TopicArn), ":picklr-it-events") {
+				return aws.ToString(tp.TopicArn)
+			}
+		}
+		return ""
+	}
+	arnBefore := topicARN()
+	require.NotEmpty(t, arnBefore)
+
+	// Attributes that AWS can change in place are updated, not replaced.
+	writeConfig(t, dir, fmt.Sprintf(awsConfig, endpoint, "two", 60, "web"))
 	out = mustRun(t, dir, "apply", "--auto-approve")
-	assert.Contains(t, out, "aws:SNS.Topic.picklr-it-events will be replaced")
+	assert.Contains(t, out, "aws:SNS.Topic.picklr-it-events will be updated in-place")
+	assert.Contains(t, out, "aws:SQS.Queue.jobs will be updated in-place")
+	assert.Contains(t, out, "0 added, 2 changed, 0 destroyed")
+	assert.Equal(t, arnBefore, topicARN(), "topic kept its identity")
+	attrs, err := snsc.GetTopicAttributes(ctx, &sns.GetTopicAttributesInput{TopicArn: aws.String(arnBefore)})
+	require.NoError(t, err)
+	assert.Equal(t, "two", attrs.Attributes["DisplayName"])
+	qurl, err := sqsc.GetQueueUrl(ctx, &sqs.GetQueueUrlInput{QueueName: aws.String("picklr-it-jobs")})
+	require.NoError(t, err)
+	qattrs, err := sqsc.GetQueueAttributes(ctx, &sqs.GetQueueAttributesInput{
+		QueueUrl: qurl.QueueUrl, AttributeNames: []sqstypes.QueueAttributeName{sqstypes.QueueAttributeNameVisibilityTimeout},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "60", qattrs.Attributes["VisibilityTimeout"])
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "No changes")
+
+	// Other attributes force a replacement, and the plan says which.
+	writeConfig(t, dir, fmt.Sprintf(awsConfig, endpoint, "two", 60, "web servers"))
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "aws:EC2.SecurityGroup.picklr-it-web will be replaced")
+	assert.Contains(t, out, "# forces replacement")
+	out = mustRun(t, dir, "apply", "--auto-approve")
+	assert.Contains(t, out, "1 added, 0 changed, 1 destroyed")
 	out = mustRun(t, dir, "plan")
 	assert.Contains(t, out, "No changes")
 

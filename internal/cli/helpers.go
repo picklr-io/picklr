@@ -144,7 +144,11 @@ func renderPropertyDiff(change *ir.ResourceChange) {
 			}
 			printDiffLine("-", key, val(diff.Before))
 		case "update":
-			printDiffLine("~", key, val(diff.Before)+" -> "+val(diff.After))
+			line := val(diff.Before) + " -> " + val(diff.After)
+			if diff.ForcesReplacement {
+				line += " # forces replacement"
+			}
+			printDiffLine("~", key, line)
 		}
 	}
 }

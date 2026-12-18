@@ -1,11 +1,19 @@
 amends "pkl:Project"
 
+// The release workflow sets PICKLR_VERSION (e.g. "0.2.0") when it packages the
+// schemas; local builds fall back to a development version.
+local releaseVersion = read?("env:PICKLR_VERSION") ?? "0.0.0-dev"
+
 package {
   name = "picklr"
-  baseUri = "package://github.com/picklr-io/picklr/pkg/schemas"
-  version = "0.0.1"
-  packageZipUrl = "https://github.com/picklr-io/picklr/archive/refs/tags/v0.0.1.zip"
-  authors {
-    "Satish Babariya <satishbabariya@gmail.com>"
-  }
+  // Published as GitHub release assets, so the package URI is
+  // package://github.com/picklr-io/picklr/releases/download/v<version>/picklr@<version>
+  baseUri = "package://github.com/picklr-io/picklr/releases/download/v\(releaseVersion)/picklr"
+  version = releaseVersion
+  packageZipUrl = "https://github.com/picklr-io/picklr/releases/download/v\(version)/picklr@\(version).zip"
+  description = "Type-safe Infrastructure as Code schemas for Picklr"
+  website = "https://github.com/picklr-io/picklr"
+  sourceCode = "https://github.com/picklr-io/picklr"
+  license = null
+  exclude { "*.go" }
 }

@@ -36,7 +36,9 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 	logging.Debug("creating plan", "resources", len(cfg.Resources), "state_resources", len(state.Resources), "targets", len(targets))
 	plan := &ir.Plan{
 		Metadata: &ir.PlanMetadata{
-			Timestamp: time.Now().UTC().Format(time.RFC3339),
+			Timestamp:    time.Now().UTC().Format(time.RFC3339),
+			StateLineage: state.Lineage,
+			StateSerial:  &state.Serial,
 		},
 		Changes: []*ir.ResourceChange{},
 		Summary: &ir.PlanSummary{},
@@ -449,4 +451,22 @@ func jsonEqual(a, b any) bool {
 	aj, err1 := json.Marshal(normalizeValue(a))
 	bj, err2 := json.Marshal(normalizeValue(b))
 	return err1 == nil && err2 == nil && string(aj) == string(bj)
+}
+
+// CheckPlanFresh returns an error if a saved plan was made against a different
+// state than the current one (another apply ran in between, or a different
+// workspace). Plans saved before this check existed carry no serial and pass.
+func CheckPlanFresh(plan *ir.Plan, state *ir.State) error {
+	if plan.Metadata == nil || plan.Metadata.StateSerial == nil {
+		return nil
+	}
+	if plan.Metadata.StateLineage != "" && state.Lineage != "" && plan.Metadata.StateLineage != state.Lineage {
+		return fmt.Errorf("saved plan is for a different state (lineage %s, current %s); run 'picklr plan' again",
+			plan.Metadata.StateLineage, state.Lineage)
+	}
+	if *plan.Metadata.StateSerial != state.Serial {
+		return fmt.Errorf("saved plan is stale: it was made at state serial %d but the state is now at serial %d; run 'picklr plan' again",
+			*plan.Metadata.StateSerial, state.Serial)
+	}
+	return nil
 }

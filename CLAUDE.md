@@ -215,5 +215,4 @@ Push a `vX.Y.Z` tag; `.github/workflows/release.yml` runs GoReleaser (`.goreleas
 - Glue jobs/triggers and Redshift subnet groups plan but fail on apply ("not implemented yet")
 - Most AWS resources use a generic plan fallback (replace on input change); only a few have dedicated `plan<Resource>` logic
 - The S3 state backend exists; GCS and HTTP backends are not implemented
-- Saved plans (`plan --out`) are not checked for staleness against the current state before apply
 - Provider loading is compiled-in; no plugin system yet (future: go-plugin)

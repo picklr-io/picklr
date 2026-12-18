@@ -135,6 +135,14 @@ func TestLifecycle_NullProvider(t *testing.T) {
 	out = mustRun(t, dir, "plan")
 	assert.Contains(t, out, "No changes")
 
+	// A saved plan is rejected once another apply has moved the state on.
+	writeConfig(t, dir, strings.Replace(nullConfig, "%s", "3", 1))
+	mustRun(t, dir, "plan", "-o", "saved.json")
+	mustRun(t, dir, "apply", "--auto-approve")
+	out, err = run(t, dir, "apply", "--auto-approve", "saved.json")
+	require.Error(t, err)
+	assert.Contains(t, out, "saved plan is stale")
+
 	out = mustRun(t, dir, "destroy", "--auto-approve")
 	assert.Contains(t, out, "2 resources destroyed")
 	// Dependents are destroyed before their dependencies.

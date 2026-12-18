@@ -105,6 +105,9 @@ func runApply(cmd *cobra.Command, args []string) error {
 			fmt.Println("Using saved plan file...")
 		}
 		plan = savedPlan
+		if err := engine.CheckPlanFresh(plan, currentState); err != nil {
+			return err
+		}
 
 		// Load providers referenced by the plan changes
 		providersSeen := make(map[string]bool)

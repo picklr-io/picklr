@@ -296,25 +296,25 @@ func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanRespo
 		return p.planInstance(ctx, req)
 	}
 
-	// Fallback for other resources (Naive logic)
 	if req.DesiredConfigJson == nil && req.PriorStateJson != nil {
 		return &pb.PlanResponse{Action: pb.PlanResponse_DELETE}, nil
 	}
-
 	if req.PriorStateJson == nil {
 		return &pb.PlanResponse{Action: pb.PlanResponse_CREATE}, nil
 	}
-
-	if string(req.DesiredConfigJson) != string(req.PriorStateJson) {
-		return &pb.PlanResponse{Action: pb.PlanResponse_REPLACE}, nil
-	}
-
-	return &pb.PlanResponse{Action: pb.PlanResponse_NOOP}, nil
+	return planByAttributes(req)
 }
 
 func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
 	if err := p.ensureClient(ctx); err != nil {
 		return nil, err
+	}
+
+	// An existing resource with a desired config is an in-place update.
+	if len(req.PriorStateJson) > 0 && len(req.DesiredConfigJson) > 0 {
+		if u, ok := inPlaceUpdaters[req.Type]; ok {
+			return u.update(p, ctx, req)
+		}
 	}
 
 	switch req.Type {

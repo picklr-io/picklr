@@ -174,9 +174,10 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 			return nil, fmt.Errorf("failed to marshal properties for %s: %w", res.Name, err)
 		}
 
-		var priorJSON []byte
+		var priorJSON, priorInputsJSON []byte
 		if hasPrior {
 			priorJSON, _ = json.Marshal(normalizeValue(prior.Outputs))
+			priorInputsJSON, _ = json.Marshal(normalizeValue(prior.Inputs))
 		}
 
 		resp, err := prov.Plan(ctx, &pb.PlanRequest{
@@ -184,6 +185,7 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 			Name:              res.Name,
 			DesiredConfigJson: desiredJSON,
 			PriorStateJson:    priorJSON,
+			PriorInputsJson:   priorInputsJSON,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("plan failed for %s: %w", addr, err)
@@ -220,6 +222,13 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 					Properties: prior.Inputs,
 				}
 				change.Diff = buildPropertyDiff(prior.Inputs, res.Properties)
+				if action == pb.PlanResponse_REPLACE {
+					for _, attr := range resp.RequiresReplace {
+						if d, ok := change.Diff[attr]; ok {
+							d.ForcesReplacement = true
+						}
+					}
+				}
 			} else {
 				change.Diff = buildCreateDiff(res.Properties)
 			}

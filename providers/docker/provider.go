@@ -19,6 +19,7 @@ import (
 	"github.com/docker/go-connections/nat"
 	v1 "github.com/opencontainers/image-spec/specs-go/v1"
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
+	"github.com/picklr-io/picklr/providers/internal/changes"
 )
 
 type Provider struct {
@@ -68,7 +69,15 @@ func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanRespo
 	if req.PriorStateJson == nil {
 		return &pb.PlanResponse{Action: pb.PlanResponse_CREATE}, nil
 	}
-	return &pb.PlanResponse{Action: pb.PlanResponse_REPLACE}, nil
+	// Docker objects are immutable once created: every change replaces them.
+	changed, err := changes.Keys(req.PriorInputsJson, req.DesiredConfigJson)
+	if err != nil || len(req.PriorInputsJson) == 0 {
+		return &pb.PlanResponse{Action: pb.PlanResponse_REPLACE}, nil
+	}
+	if len(changed) == 0 {
+		return &pb.PlanResponse{Action: pb.PlanResponse_NOOP}, nil
+	}
+	return &pb.PlanResponse{Action: pb.PlanResponse_REPLACE, ChangedAttributes: changed, RequiresReplace: changed}, nil
 }
 
 // Delete removes a resource by routing to its apply function with no desired

@@ -55,3 +55,46 @@ func TestRead_ReturnsRecordedState(t *testing.T) {
 	assert.True(t, resp.Exists)
 	assert.Equal(t, state, resp.NewStateJson)
 }
+
+func TestPlanByAttributes(t *testing.T) {
+	plan := func(typ, prior, desired string) *pb.PlanResponse {
+		t.Helper()
+		resp, err := planByAttributes(&pb.PlanRequest{
+			Type:              typ,
+			DesiredConfigJson: []byte(desired),
+			PriorStateJson:    []byte(`{"arn":"x"}`),
+			PriorInputsJson:   []byte(prior),
+		})
+		require.NoError(t, err)
+		return resp
+	}
+
+	resp := plan("aws:SNS.Topic", `{"name":"t","display_name":"a"}`, `{"name":"t","display_name":"b"}`)
+	assert.Equal(t, pb.PlanResponse_UPDATE, resp.Action)
+	assert.Equal(t, []string{"display_name"}, resp.ChangedAttributes)
+
+	resp = plan("aws:SNS.Topic", `{"name":"t","display_name":"a"}`, `{"name":"u","display_name":"b"}`)
+	assert.Equal(t, pb.PlanResponse_REPLACE, resp.Action)
+	assert.Equal(t, []string{"name"}, resp.RequiresReplace)
+
+	resp = plan("aws:EC2.Vpc", `{"cidr_block":"10.0.0.0/16"}`, `{"cidr_block":"10.1.0.0/16"}`)
+	assert.Equal(t, pb.PlanResponse_REPLACE, resp.Action)
+	assert.Equal(t, []string{"cidr_block"}, resp.RequiresReplace)
+
+	resp = plan("aws:SNS.Topic", `{"name":"t"}`, `{"name":"t"}`)
+	assert.Equal(t, pb.PlanResponse_NOOP, resp.Action)
+
+	// Without recorded inputs, recreate.
+	resp, err := planByAttributes(&pb.PlanRequest{Type: "aws:SNS.Topic", DesiredConfigJson: []byte(`{}`), PriorStateJson: []byte(`{}`)})
+	require.NoError(t, err)
+	assert.Equal(t, pb.PlanResponse_REPLACE, resp.Action)
+}
+
+func TestTagChanges(t *testing.T) {
+	set, remove := tagChanges(map[string]string{"a": "1", "b": "2"}, map[string]string{"a": "1", "b": "3", "c": "4"})
+	assert.Equal(t, map[string]string{"b": "3", "c": "4"}, set)
+	assert.Empty(t, remove)
+	set, remove = tagChanges(map[string]string{"a": "1", "b": "2"}, nil)
+	assert.Empty(t, set)
+	assert.Equal(t, []string{"a", "b"}, remove)
+}

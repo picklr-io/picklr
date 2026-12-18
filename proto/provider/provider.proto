@@ -39,6 +39,9 @@ message PlanRequest {
   string name = 2;
   bytes desired_config_json = 3;
   bytes prior_state_json = 4;
+  // The inputs recorded when the resource was last applied, so a provider can
+  // tell which attributes changed.
+  bytes prior_inputs_json = 5;
 }
 
 message PlanResponse {
@@ -53,6 +56,8 @@ message PlanResponse {
   repeated string changed_attributes = 2;
   bytes planned_state_json = 3;
   repeated Diagnostic diagnostics = 4;
+  // Changed attributes that cannot be updated in place (set with REPLACE).
+  repeated string requires_replace = 5;
 }
 
 message ApplyRequest {
@@ -60,6 +65,7 @@ message ApplyRequest {
   string name = 2;
   bytes desired_config_json = 3;
   bytes prior_state_json = 4;
+  bytes prior_inputs_json = 5;
 }
 
 message ApplyResponse {

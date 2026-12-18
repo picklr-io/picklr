@@ -12,12 +12,30 @@ class Config {
   volumes: Mapping<String, VolumeModule.Volume> = new {}
   images: Mapping<String, ImageModule.Image> = new {}
 
+  hidden declaredNetworks: Set<String> = networks.keys
+  hidden declaredVolumes: Set<String> = volumes.keys
+
   /// All resources in this provider, flattened and named.
   hidden allResources: Listing<Core.Resource> = new Listing {
     for (entry in networks.toMap().entries) { (entry.value) { name = entry.key } }
     for (entry in volumes.toMap().entries) { (entry.value) { name = entry.key } }
     for (entry in images.toMap().entries) { (entry.value) { name = entry.key } }
-    for (entry in containers.toMap().entries) { (entry.value) { name = entry.key } }
+    for (entry in containers.toMap().entries) {
+      (entry.value) {
+        name = entry.key
+        // Containers depend on the networks and volumes they use when those are
+        // declared in this block, so they're created after and destroyed before them.
+        dependsOn = new Listing<String> {
+          ...(entry.value.dependsOn ?? new Listing<String> {})
+          for (net in entry.value.networks ?? new Listing<String> {}) {
+            when (declaredNetworks.contains(net)) { "docker_network.\(net)" }
+          }
+          for (mount in entry.value.volumes ?? new Listing<String> {}) {
+            when (declaredVolumes.contains(mount.split(":").first)) { "docker_volume.\(mount.split(":").first)" }
+          }
+        }
+      }
+    }
   }
 }
 

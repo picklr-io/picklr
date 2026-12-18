@@ -14,6 +14,12 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      # AWS emulator for test/e2e/aws_test.go
+      moto:
+        image: motoserver/moto:latest
+        ports:
+          - 5000:5000
     steps:
       - uses: actions/checkout@v4
 
@@ -45,4 +51,6 @@ jobs:
         run: go build ./...
 
       - name: Test
+        env:
+          PICKLR_TEST_AWS_ENDPOINT: http://localhost:5000
         run: go test -race ./...

@@ -278,12 +278,13 @@ func runApply(cmd *cobra.Command, args []string) error {
 	}
 
 	fmt.Println("\nApply complete! Resources: " +
-		fmt.Sprintf("%d added, %d changed, %d destroyed.", plan.Summary.Create, plan.Summary.Update, plan.Summary.Delete))
+		fmt.Sprintf("%d added, %d changed, %d destroyed.",
+			plan.Summary.Create+plan.Summary.Replace, plan.Summary.Update, plan.Summary.Delete+plan.Summary.Replace))
 
 	if len(newState.Outputs) > 0 {
 		fmt.Println("\nOutputs:")
-		for k, v := range newState.Outputs {
-			fmt.Printf("  %s = %v\n", k, v)
+		for _, k := range sortedKeys(newState.Outputs) {
+			fmt.Printf("  %s = %s\n", k, formatValue(newState.Outputs[k]))
 		}
 	}
 

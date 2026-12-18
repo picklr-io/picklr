@@ -15,6 +15,7 @@ aws {
   // ELBv2
   listenerRules = new Listing {
     new ELBv2.ListenerRule {
+      name = "listener-rule"
       listenerArn = "arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/my-load-balancer/50dc6c495c0c9188/2222222222222222"
       priority = 10
       actions = new Listing {
@@ -37,6 +38,7 @@ aws {
   // KMS
   keys = new Listing {
     new KMS.Key {
+      name = "key"
       description = "My Key"
       keyUsage = "ENCRYPT_DECRYPT"
       enabled = true
@@ -47,6 +49,7 @@ aws {
   // CloudWatch
   dashboards = new Listing {
     new CloudWatch.Dashboard {
+      name = "my-dashboard"
       dashboardName = "MyDashboard"
       dashboardBody = "{\"widgets\":[]}"
     }
@@ -54,6 +57,7 @@ aws {
 
   logStreams = new Listing {
     new CloudWatch.LogStream {
+      name = "my-log-group"
       logGroupName = "my-log-group"
       logStreamName = "my-stream"
     }
@@ -62,6 +66,7 @@ aws {
   // CodeCommit
   codeCommitRepositories = new Listing {
     new CodeCommit.Repository {
+      name = "my-repo"
       repositoryName = "my-repo"
       description = "My Repo"
     }
@@ -90,6 +95,7 @@ aws {
   // CodeDeploy
   codeDeployApplications = new Listing {
     new CodeDeploy.Application {
+      name = "my-app"
       applicationName = "my-app"
       computePlatform = "Server"
     }
@@ -97,6 +103,7 @@ aws {
 
   codeDeployDeploymentGroups = new Listing {
     new CodeDeploy.DeploymentGroup {
+      name = "my-app-2"
       applicationName = "my-app"
       deploymentGroupName = "my-dg"
       serviceRoleArn = "arn:aws:iam::123456789012:role/service-role/role"

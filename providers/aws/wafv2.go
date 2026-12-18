@@ -13,29 +13,29 @@ import (
 // WAFv2 WebACL
 
 type WebACLConfig struct {
-	WebAclName                 string            `json:"web_acl_name"`
-	Scope                      string            `json:"scope"`
-	Description                string            `json:"description"`
-	DefaultAction              string            `json:"default_action"`
-	Rules                      []WebACLRuleCfg   `json:"rules"`
-	CloudWatchMetricsEnabled   bool              `json:"cloud_watch_metrics_enabled"`
-	MetricName                 string            `json:"metric_name"`
-	SampledRequestsEnabled     bool              `json:"sampled_requests_enabled"`
-	Tags                       map[string]string `json:"tags"`
+	WebAclName               string            `json:"web_acl_name"`
+	Scope                    string            `json:"scope"`
+	Description              string            `json:"description"`
+	DefaultAction            string            `json:"default_action"`
+	Rules                    []WebACLRuleCfg   `json:"rules"`
+	CloudWatchMetricsEnabled bool              `json:"cloud_watch_metrics_enabled"`
+	MetricName               string            `json:"metric_name"`
+	SampledRequestsEnabled   bool              `json:"sampled_requests_enabled"`
+	Tags                     map[string]string `json:"tags"`
 }
 
 type WebACLRuleCfg struct {
-	Name                    string `json:"name"`
-	Priority                int32  `json:"priority"`
-	Action                  string `json:"action"`
-	ManagedRuleGroupName    string `json:"managed_rule_group_name"`
-	ManagedRuleGroupVendor  string `json:"managed_rule_group_vendor"`
+	Name                   string `json:"name"`
+	Priority               int32  `json:"priority"`
+	Action                 string `json:"action"`
+	ManagedRuleGroupName   string `json:"managed_rule_group_name"`
+	ManagedRuleGroupVendor string `json:"managed_rule_group_vendor"`
 }
 
 type WebACLState struct {
-	Id       string `json:"id"`
-	ARN      string `json:"arn"`
-	Name     string `json:"name"`
+	Id        string `json:"id"`
+	ARN       string `json:"arn"`
+	Name      string `json:"name"`
 	LockToken string `json:"lockToken"`
 }
 
@@ -89,8 +89,8 @@ func (p *Provider) applyWebACL(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 			Priority: r.Priority,
 			VisibilityConfig: &types.VisibilityConfig{
 				CloudWatchMetricsEnabled: desired.CloudWatchMetricsEnabled,
-				MetricName:              &r.Name,
-				SampledRequestsEnabled:  desired.SampledRequestsEnabled,
+				MetricName:               &r.Name,
+				SampledRequestsEnabled:   desired.SampledRequestsEnabled,
 			},
 		}
 
@@ -134,8 +134,8 @@ func (p *Provider) applyWebACL(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 		Rules:         rules,
 		VisibilityConfig: &types.VisibilityConfig{
 			CloudWatchMetricsEnabled: desired.CloudWatchMetricsEnabled,
-			MetricName:              &metricName,
-			SampledRequestsEnabled:  desired.SampledRequestsEnabled,
+			MetricName:               &metricName,
+			SampledRequestsEnabled:   desired.SampledRequestsEnabled,
 		},
 		Tags: tags,
 	}
@@ -245,14 +245,14 @@ func (p *Provider) applyIPSet(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 // WAFv2 Rule Group
 
 type WAFRuleGroupConfig struct {
-	RuleGroupName              string            `json:"rule_group_name"`
-	Scope                      string            `json:"scope"`
-	Capacity                   int64             `json:"capacity"`
-	Description                string            `json:"description"`
-	CloudWatchMetricsEnabled   bool              `json:"cloud_watch_metrics_enabled"`
-	MetricName                 string            `json:"metric_name"`
-	SampledRequestsEnabled     bool              `json:"sampled_requests_enabled"`
-	Tags                       map[string]string `json:"tags"`
+	RuleGroupName            string            `json:"rule_group_name"`
+	Scope                    string            `json:"scope"`
+	Capacity                 int64             `json:"capacity"`
+	Description              string            `json:"description"`
+	CloudWatchMetricsEnabled bool              `json:"cloud_watch_metrics_enabled"`
+	MetricName               string            `json:"metric_name"`
+	SampledRequestsEnabled   bool              `json:"sampled_requests_enabled"`
+	Tags                     map[string]string `json:"tags"`
 }
 
 type WAFRuleGroupState struct {
@@ -309,8 +309,8 @@ func (p *Provider) applyWAFRuleGroup(ctx context.Context, req *pb.ApplyRequest) 
 		Capacity: &desired.Capacity,
 		VisibilityConfig: &types.VisibilityConfig{
 			CloudWatchMetricsEnabled: desired.CloudWatchMetricsEnabled,
-			MetricName:              &metricName,
-			SampledRequestsEnabled:  desired.SampledRequestsEnabled,
+			MetricName:               &metricName,
+			SampledRequestsEnabled:   desired.SampledRequestsEnabled,
 		},
 		Tags: tags,
 	}

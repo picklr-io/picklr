@@ -1,9 +1,0 @@
-import "@pklr/docker/Docker.pkl"
-
-res = new Docker.Container {
-  image = "nginx"
-}
-
-output {
-  value = res
-}

@@ -6,10 +6,10 @@ import "Resource.pkl"
 
 /// Provider configurations.
 /// Docker provider configuration
-docker: Docker.Config?
+hidden docker: Docker.Config?
 
 // AWS provider configuration
-aws: Provider.Config?
+hidden aws: Provider.Config?
 
 /// Flattened list of all resources for the engine.
 resources: Listing<Resource.Resource> = new Listing {

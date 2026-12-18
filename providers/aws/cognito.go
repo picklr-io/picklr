@@ -15,14 +15,14 @@ import (
 // Cognito User Pool
 
 type UserPoolConfig struct {
-	PoolName               string              `json:"pool_name"`
-	PasswordPolicy         *PasswordPolicyCfg  `json:"password_policy"`
-	AllowUserSelfSignUp    bool                `json:"allow_user_self_sign_up"`
-	AutoVerifiedAttributes []string            `json:"auto_verified_attributes"`
-	MfaConfiguration       string              `json:"mfa_configuration"`
-	EmailConfiguration     *EmailConfigCfg     `json:"email_configuration"`
-	SchemaAttributes       []SchemaAttrCfg     `json:"schema_attributes"`
-	Tags                   map[string]string   `json:"tags"`
+	PoolName               string             `json:"pool_name"`
+	PasswordPolicy         *PasswordPolicyCfg `json:"password_policy"`
+	AllowUserSelfSignUp    bool               `json:"allow_user_self_sign_up"`
+	AutoVerifiedAttributes []string           `json:"auto_verified_attributes"`
+	MfaConfiguration       string             `json:"mfa_configuration"`
+	EmailConfiguration     *EmailConfigCfg    `json:"email_configuration"`
+	SchemaAttributes       []SchemaAttrCfg    `json:"schema_attributes"`
+	Tags                   map[string]string  `json:"tags"`
 }
 
 type PasswordPolicyCfg struct {
@@ -259,10 +259,10 @@ func (p *Provider) applyUserPoolClient(ctx context.Context, req *pb.ApplyRequest
 // Cognito Identity Pool
 
 type IdentityPoolConfig struct {
-	IdentityPoolName                 string                   `json:"identity_pool_name"`
-	AllowUnauthenticatedIdentities   bool                     `json:"allow_unauthenticated_identities"`
-	CognitoIdentityProviders         []CognitoIdProviderCfg   `json:"cognito_identity_providers"`
-	Tags                             map[string]string        `json:"tags"`
+	IdentityPoolName               string                 `json:"identity_pool_name"`
+	AllowUnauthenticatedIdentities bool                   `json:"allow_unauthenticated_identities"`
+	CognitoIdentityProviders       []CognitoIdProviderCfg `json:"cognito_identity_providers"`
+	Tags                           map[string]string      `json:"tags"`
 }
 
 type CognitoIdProviderCfg struct {

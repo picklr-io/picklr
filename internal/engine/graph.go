@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/picklr-io/picklr/internal/ir"
@@ -35,6 +36,12 @@ func BuildDAG(resources []*ir.Resource) (*DAG, error) {
 		dag.nodes[addr] = &dagNode{addr: addr}
 	}
 
+	// Index resources by bare name so dependsOn may use "name" as well as "type.name".
+	byName := make(map[string][]string)
+	for _, res := range resources {
+		byName[res.Name] = append(byName[res.Name], resourceAddr(res))
+	}
+
 	// Build edges from DependsOn and ptr:// references
 	for _, res := range resources {
 		addr := resourceAddr(res)
@@ -42,20 +49,23 @@ func BuildDAG(resources []*ir.Resource) (*DAG, error) {
 
 		// Explicit DependsOn
 		for _, dep := range res.DependsOn {
-			if _, ok := dag.nodes[dep]; ok {
-				node.edges = append(node.edges, dep)
+			resolved, err := resolveDependsOn(dep, dag.nodes, byName)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", addr, err)
 			}
+			node.addEdge(resolved)
 		}
 
 		// Implicit ptr:// references in properties
-		refs := extractPtrRefs(res.Properties)
-		for _, ref := range refs {
+		for _, ref := range extractPtrRefs(res.Properties) {
 			depAddr := ptrRefToAddr(ref)
-			if depAddr != "" {
-				if _, ok := dag.nodes[depAddr]; ok {
-					node.edges = append(node.edges, depAddr)
-				}
+			if depAddr == "" {
+				continue
 			}
+			if _, ok := dag.nodes[depAddr]; !ok {
+				return nil, fmt.Errorf("%s references unknown resource %s (in %s)", addr, depAddr, ref)
+			}
+			node.addEdge(depAddr)
 		}
 	}
 
@@ -139,50 +149,86 @@ func (d *DAG) DestructionOrder() []string {
 	return d.revOrder
 }
 
-// topoSort performs Kahn's algorithm for topological sorting.
+// topoSort performs Kahn's algorithm for topological sorting. Ties are broken
+// alphabetically so plans and applies are deterministic.
 func (d *DAG) topoSort() ([]string, error) {
-	inDegree := make(map[string]int)
-	for addr := range d.nodes {
-		inDegree[addr] = 0
-	}
-	for _, node := range d.nodes {
+	inDegree := make(map[string]int, len(d.nodes))
+	var ready []string
+	for addr, node := range d.nodes {
+		n := 0
 		for _, dep := range node.edges {
-			inDegree[node.addr]++ // this node has an incoming edge from dep
-			_ = dep
+			if _, ok := d.nodes[dep]; ok {
+				n++
+			}
+		}
+		inDegree[addr] = n
+		if n == 0 {
+			ready = append(ready, addr)
 		}
 	}
+	sort.Strings(ready)
 
-	// Recalculate: inDegree should count how many deps point TO this node
-	for addr := range d.nodes {
-		inDegree[addr] = len(d.nodes[addr].edges)
-	}
-
-	var queue []string
-	for addr, deg := range inDegree {
-		if deg == 0 {
-			queue = append(queue, addr)
-		}
-	}
-
-	var sorted []string
-	for len(queue) > 0 {
-		node := queue[0]
-		queue = queue[1:]
+	sorted := make([]string, 0, len(d.nodes))
+	for len(ready) > 0 {
+		node := ready[0]
+		ready = ready[1:]
 		sorted = append(sorted, node)
 
+		var next []string
 		for _, dependent := range d.nodes[node].revEdges {
 			inDegree[dependent]--
 			if inDegree[dependent] == 0 {
-				queue = append(queue, dependent)
+				next = append(next, dependent)
 			}
+		}
+		if len(next) > 0 {
+			ready = append(ready, next...)
+			sort.Strings(ready)
 		}
 	}
 
 	if len(sorted) != len(d.nodes) {
-		return nil, fmt.Errorf("dependency cycle detected in resource graph")
+		var cyclic []string
+		for addr, deg := range inDegree {
+			if deg > 0 {
+				cyclic = append(cyclic, addr)
+			}
+		}
+		sort.Strings(cyclic)
+		return nil, fmt.Errorf("dependency cycle detected among: %s", strings.Join(cyclic, ", "))
 	}
 
 	return sorted, nil
+}
+
+// addEdge records a dependency once.
+func (n *dagNode) addEdge(dep string) {
+	for _, e := range n.edges {
+		if e == dep {
+			return
+		}
+	}
+	n.edges = append(n.edges, dep)
+}
+
+// ResourceDependencies returns the addresses a resource depends on, from both
+// dependsOn and ptr:// references, sorted and de-duplicated.
+func ResourceDependencies(res *ir.Resource) []string {
+	seen := map[string]bool{}
+	for _, dep := range res.DependsOn {
+		seen[dep] = true
+	}
+	for _, ref := range extractPtrRefs(res.Properties) {
+		if addr := ptrRefToAddr(ref); addr != "" {
+			seen[addr] = true
+		}
+	}
+	out := make([]string, 0, len(seen))
+	for dep := range seen {
+		out = append(out, dep)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // ResourceAddrPublic returns the address of a resource (type.name). Exported for CLI use.
@@ -272,4 +318,22 @@ func ptrRefToAddr(ref string) string {
 	}
 	// parts[0] = "aws:EC2.Vpc", parts[1] = "my-vpc", parts[2] = "id" (optional)
 	return fmt.Sprintf("%s.%s", parts[0], parts[1])
+}
+
+// resolveDependsOn maps a dependsOn entry to a resource address. Entries may be
+// a full address ("docker_container.db") or, when unambiguous, a bare name ("db").
+func resolveDependsOn(dep string, nodes map[string]*dagNode, byName map[string][]string) (string, error) {
+	if _, ok := nodes[dep]; ok {
+		return dep, nil
+	}
+	switch matches := byName[dep]; len(matches) {
+	case 1:
+		return matches[0], nil
+	case 0:
+		return "", fmt.Errorf("depends on unknown resource %s", dep)
+	default:
+		sorted := append([]string(nil), matches...)
+		sort.Strings(sorted)
+		return "", fmt.Errorf("dependsOn %q is ambiguous; use one of: %s", dep, strings.Join(sorted, ", "))
+	}
 }

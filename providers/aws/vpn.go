@@ -177,15 +177,15 @@ func (p *Provider) applyCustomerGateway(ctx context.Context, req *pb.ApplyReques
 // VPN Connection
 
 type VpnConnectionConfig struct {
-	CustomerGatewayId    string            `json:"customer_gateway_id"`
-	VpnType              string            `json:"vpn_type"`
-	VpnGatewayId         string            `json:"vpn_gateway_id"`
-	TransitGatewayId     string            `json:"transit_gateway_id"`
-	EnableAcceleration   bool              `json:"enable_acceleration"`
-	StaticRoutesOnly     bool              `json:"static_routes_only"`
-	LocalIpv4NetworkCidr string            `json:"local_ipv4_network_cidr"`
-	RemoteIpv4NetworkCidr string           `json:"remote_ipv4_network_cidr"`
-	Tags                 map[string]string `json:"tags"`
+	CustomerGatewayId     string            `json:"customer_gateway_id"`
+	VpnType               string            `json:"vpn_type"`
+	VpnGatewayId          string            `json:"vpn_gateway_id"`
+	TransitGatewayId      string            `json:"transit_gateway_id"`
+	EnableAcceleration    bool              `json:"enable_acceleration"`
+	StaticRoutesOnly      bool              `json:"static_routes_only"`
+	LocalIpv4NetworkCidr  string            `json:"local_ipv4_network_cidr"`
+	RemoteIpv4NetworkCidr string            `json:"remote_ipv4_network_cidr"`
+	Tags                  map[string]string `json:"tags"`
 }
 
 type VpnConnectionState struct {

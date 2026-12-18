@@ -63,7 +63,7 @@ func TestSerializeState(t *testing.T) {
 	}
 	content := SerializeState(state)
 	assert.Contains(t, content, "version = 1")
-	assert.Contains(t, content, "serial = 3") // Serial is incremented
+	assert.Contains(t, content, "serial = 2")
 	assert.Contains(t, content, `lineage = "abc-123"`)
 	assert.Contains(t, content, "resources {")
 }

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/picklr-io/picklr/internal/ir"
+	"github.com/picklr-io/picklr/internal/state"
 	"github.com/spf13/cobra"
 )
 
@@ -142,18 +144,7 @@ func runWorkspaceNew(cmd *cobra.Command, args []string) error {
 	}
 
 	// Create empty state for new workspace
-	lineage := generateUUID()
-	content := fmt.Sprintf(`// Picklr state file - DO NOT EDIT MANUALLY unless you know what you're doing
-amends "picklr:State"
-
-version = 1
-serial = 0
-lineage = %q
-
-resources {}
-
-outputs {}
-`, lineage)
+	content := state.SerializeState(&ir.State{Version: 1, Lineage: state.NewLineage()})
 	if err := os.WriteFile(statePath, []byte(content), 0644); err != nil {
 		return fmt.Errorf("failed to create workspace state: %w", err)
 	}

@@ -100,15 +100,15 @@ type Provider struct {
 	codedeployClient     *codedeploy.Client
 	codepipelineClient   *codepipeline.Client
 
-	eksClient               *eks.Client
-	elasticacheClient       *elasticache.Client
-	apigatewayv2Client      *apigatewayv2.Client
-	cognitoIdpClient        *cognitoidentityprovider.Client
-	cognitoIdentityClient   *cognitoidentity.Client
-	ssmClient               *ssm.Client
-	wafv2Client             *wafv2.Client
-	sesv2Client             *sesv2.Client
-	cloudtrailClient        *cloudtrail.Client
+	eksClient             *eks.Client
+	elasticacheClient     *elasticache.Client
+	apigatewayv2Client    *apigatewayv2.Client
+	cognitoIdpClient      *cognitoidentityprovider.Client
+	cognitoIdentityClient *cognitoidentity.Client
+	ssmClient             *ssm.Client
+	wafv2Client           *wafv2.Client
+	sesv2Client           *sesv2.Client
+	cloudtrailClient      *cloudtrail.Client
 }
 
 func New() *Provider {

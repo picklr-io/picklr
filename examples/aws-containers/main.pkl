@@ -10,6 +10,7 @@ aws {
 
   vpcs = new Listing {
     new EC2.Vpc {
+      name = "vpc"
       cidrBlock = "10.0.0.0/16"
       tags = new Mapping { ["Name"] = "ContainerVPC" }
     }
@@ -20,12 +21,14 @@ aws {
 
   repositories = new Listing {
     new ECR.Repository {
+      name = "my-app"
       repositoryName = "my-app"
     }
   }
 
   clusters = new Listing {
     new ECS.Cluster {
+      name = "my-cluster"
       clusterName = "my-cluster"
     }
   }
@@ -56,6 +59,7 @@ aws {
 
   listeners = new Listing {
     new ELBv2.Listener {
+      name = "listener"
       loadBalancerArn =
         "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/my-alb/123"
       port = 80
@@ -72,6 +76,7 @@ aws {
 
   taskDefinitions = new Listing {
     new ECS.TaskDefinition {
+      name = "task-definition"
       family = "my-app"
       cpu = "256"
       memory = "512"
@@ -94,6 +99,7 @@ aws {
 
   services = new Listing {
     new ECS.Service {
+      name = "my-service"
       serviceName = "my-service"
       cluster = "my-cluster"
       taskDefinition = "my-app"

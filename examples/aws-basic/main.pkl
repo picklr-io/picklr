@@ -7,6 +7,7 @@ aws {
 
   buckets = new Listing {
     new S3.Bucket {
+      name = "my-test-bucket-12345"
       bucket = "my-test-bucket-12345"
       acl = "private"
     }
@@ -14,6 +15,7 @@ aws {
 
   instances = new Listing {
     new EC2.Instance {
+      name = "instance"
       ami = "ami-0c55b159cbfafe1f0"
       instanceType = "t2.micro"
       tags = new Mapping {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/picklr-io/picklr/internal/ir"
@@ -52,10 +53,21 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 	// 1.5 Expand for_each/count resources
 	cfg.Resources = ExpandForEach(cfg.Resources)
 
+	if err := validateResources(cfg.Resources); err != nil {
+		return nil, err
+	}
+
 	// 2. Build dependency graph for ordering
 	dag, err := BuildDAG(cfg.Resources)
 	if err != nil {
 		return nil, fmt.Errorf("failed to build dependency graph: %w", err)
+	}
+	// Record resolved dependency addresses so they are persisted in state and
+	// can order a later destroy.
+	for _, res := range cfg.Resources {
+		deps := append([]string(nil), dag.Dependencies(resourceAddr(res))...)
+		sort.Strings(deps)
+		res.DependsOn = deps
 	}
 
 	// 3. Build state map for quick lookup
@@ -110,6 +122,36 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 			return nil, err
 		}
 
+		prior, hasPrior := stateMap[addr]
+
+		// A tainted resource is always replaced, whatever the provider says.
+		if hasPrior && isTainted(prior) {
+			if err := enforceLifecycle(res, pb.PlanResponse_REPLACE, addr); err != nil {
+				return nil, err
+			}
+			plan.Changes = append(plan.Changes, &ir.ResourceChange{
+				Address: addr,
+				Action:  pb.PlanResponse_REPLACE.String(),
+				Desired: res,
+				Prior: &ir.Resource{
+					Type:       prior.Type,
+					Name:       prior.Name,
+					Provider:   prior.Provider,
+					Properties: prior.Inputs,
+				},
+				Diff: buildPropertyDiff(prior.Inputs, res.Properties),
+			})
+			plan.Summary.Replace++
+			continue
+		}
+
+		// Inputs identical to what was last applied: nothing to do. Drift in the
+		// real infrastructure is picked up by `picklr refresh` / `plan --refresh`.
+		if hasPrior && valuesEqual(prior.Inputs, res.Properties) {
+			plan.Summary.NoOp++
+			continue
+		}
+
 		// Prepare request
 		props := normalizeValue(res.Properties)
 		desiredJSON, err := json.Marshal(props)
@@ -118,8 +160,8 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 		}
 
 		var priorJSON []byte
-		if prior, ok := stateMap[addr]; ok {
-			priorJSON, _ = json.Marshal(prior.Outputs)
+		if hasPrior {
+			priorJSON, _ = json.Marshal(normalizeValue(prior.Outputs))
 		}
 
 		resp, err := prov.Plan(ctx, &pb.PlanRequest{
@@ -155,7 +197,7 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 				Desired: res,
 			}
 
-			if prior, ok := stateMap[addr]; ok {
+			if hasPrior {
 				change.Prior = &ir.Resource{
 					Type:       prior.Type,
 					Name:       prior.Name,
@@ -284,7 +326,7 @@ func buildPropertyDiff(prior, desired map[string]any) map[string]*ir.PropertyDif
 				Before: priorVal,
 				Action: "delete",
 			}
-		} else if fmt.Sprintf("%v", priorVal) != fmt.Sprintf("%v", desiredVal) {
+		} else if !jsonEqual(priorVal, desiredVal) {
 			diff[k] = &ir.PropertyDiff{
 				Before: priorVal,
 				After:  desiredVal,
@@ -341,4 +383,57 @@ func normalizeValue(v any) any {
 	default:
 		return val
 	}
+}
+
+// validateResources rejects configurations the engine cannot address unambiguously.
+func validateResources(resources []*ir.Resource) error {
+	seen := make(map[string]bool, len(resources))
+	for _, res := range resources {
+		if res.Name == "" {
+			t := res.Type
+			if t == "" {
+				t = "resource"
+			}
+			return fmt.Errorf("a %s has no name; every resource needs a unique name", t)
+		}
+		addr := resourceAddr(res)
+		if seen[addr] {
+			return fmt.Errorf("duplicate resource address %s; resource names must be unique per type", addr)
+		}
+		seen[addr] = true
+	}
+	return nil
+}
+
+// isTainted reports whether `picklr taint` marked the resource for recreation.
+func isTainted(res *ir.ResourceState) bool {
+	if res == nil || res.Outputs == nil {
+		return false
+	}
+	t, ok := res.Outputs["_tainted"].(bool)
+	return ok && t
+}
+
+// valuesEqual compares two property trees after normalizing PKL map types,
+// using their JSON encoding so that numeric types and key order don't matter.
+func valuesEqual(a, b map[string]any) bool {
+	aj, err1 := json.Marshal(normalizeValue(nilIfEmpty(a)))
+	bj, err2 := json.Marshal(normalizeValue(nilIfEmpty(b)))
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	return string(aj) == string(bj)
+}
+
+func nilIfEmpty(m map[string]any) any {
+	if len(m) == 0 {
+		return nil
+	}
+	return m
+}
+
+func jsonEqual(a, b any) bool {
+	aj, err1 := json.Marshal(normalizeValue(a))
+	bj, err2 := json.Marshal(normalizeValue(b))
+	return err1 == nil && err2 == nil && string(aj) == string(bj)
 }

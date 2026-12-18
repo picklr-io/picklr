@@ -90,7 +90,7 @@ func (p *Provider) applyLayer(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		var prior LayerState
 		if err := json.Unmarshal(req.PriorStateJson, &prior); err == nil && prior.ARN != "" {
 			_, err := p.lambdaClient.DeleteLayerVersion(ctx, &lambda.DeleteLayerVersionInput{
-				LayerName: &prior.Name,
+				LayerName:     &prior.Name,
 				VersionNumber: func(l int64) *int64 { return &l }(1), // simplistic: we often track version
 			})
 			if err != nil {

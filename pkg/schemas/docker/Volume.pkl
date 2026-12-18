@@ -4,15 +4,14 @@ import "../Resource.pkl" as Core
 
 class Volume extends Core.Resource {
   provider = "docker"
-  type = "docker_volume"
+  resourceType = "docker_volume"
 
-  hidden name: String = ""
 
   /// The driver to use (e.g., "local").
   hidden driver: String = "local"
 
   properties = new {
-    ["name"] = name
+    ["name"] = outer.name
     ["driver"] = driver
   }
 }

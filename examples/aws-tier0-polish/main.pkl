@@ -7,11 +7,13 @@ import "../../pkg/schemas/aws/S3.pkl"
 
 // Variables for references
 local startVpc = new EC2.Vpc {
+  name = "vpc"
   cidrBlock = "10.0.0.0/16"
   tags = new Mapping { ["Name"] = "polish-vpc" }
 }
 
 local subnet1 = new EC2.Subnet {
+  name = "subnet"
   vpcId = startVpc.output("id")
   cidrBlock = "10.0.1.0/24"
   availabilityZone = "us-east-1a"
@@ -19,6 +21,7 @@ local subnet1 = new EC2.Subnet {
 }
 
 local subnet2 = new EC2.Subnet {
+  name = "subnet-2"
   vpcId = startVpc.output("id")
   cidrBlock = "10.0.2.0/24"
   availabilityZone = "us-east-1b"
@@ -69,12 +72,14 @@ aws {
   // 2. S3
   buckets = new Listing {
     new S3.Bucket {
+      name = "picklr-polish-bucket-123456"
       bucket = "picklr-polish-bucket-123456"
     }
   }
 
   bucketPolicies = new Listing {
     new S3.BucketPolicy {
+      name = "picklr-polish-bucket-123456-2"
       bucket = "picklr-polish-bucket-123456"
       policy =
         """
@@ -97,6 +102,7 @@ aws {
   // 3. EC2 Volume
   volumes = new Listing {
     new EC2.Volume {
+      name = "volume"
       availabilityZone = "us-east-1a"
       size = 10
       tags = new Mapping {
@@ -112,6 +118,7 @@ aws {
 
   dbClusters = new Listing {
     new RDS.DBCluster {
+      name = "polish-aurora-cluster"
       identifier = "polish-aurora-cluster"
       engine = "aurora-postgresql"
       masterUsername = "picklruser"

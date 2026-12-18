@@ -21,7 +21,11 @@ It provides a clean, deterministic way to manage cloud infrastructure with:
   - Git-native state management
   - Human-readable plans and state files
   - Unified language for config, plans, and state`,
+	// Errors are printed once by main; usage is only useful for flag/arg mistakes,
+	// which cobra reports before RunE runs.
+	SilenceErrors: true,
 	PersistentPreRun: func(cmd *cobra.Command, args []string) {
+		cmd.SilenceUsage = true
 		logging.Init(logLevel)
 	},
 }

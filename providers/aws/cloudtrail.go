@@ -13,22 +13,22 @@ import (
 // CloudTrail Trail
 
 type TrailConfig struct {
-	TrailName                   string            `json:"trail_name"`
-	S3BucketName                string            `json:"s3_bucket_name"`
-	S3KeyPrefix                 string            `json:"s3_key_prefix"`
-	IncludeGlobalServiceEvents  bool              `json:"include_global_service_events"`
-	IsMultiRegionTrail          bool              `json:"is_multi_region_trail"`
-	EnableLogFileValidation     bool              `json:"enable_log_file_validation"`
-	CloudWatchLogsLogGroupArn   string            `json:"cloud_watch_logs_log_group_arn"`
-	CloudWatchLogsRoleArn       string            `json:"cloud_watch_logs_role_arn"`
-	KmsKeyId                    string            `json:"kms_key_id"`
-	IsOrganizationTrail         bool              `json:"is_organization_trail"`
-	Tags                        map[string]string `json:"tags"`
+	TrailName                  string            `json:"trail_name"`
+	S3BucketName               string            `json:"s3_bucket_name"`
+	S3KeyPrefix                string            `json:"s3_key_prefix"`
+	IncludeGlobalServiceEvents bool              `json:"include_global_service_events"`
+	IsMultiRegionTrail         bool              `json:"is_multi_region_trail"`
+	EnableLogFileValidation    bool              `json:"enable_log_file_validation"`
+	CloudWatchLogsLogGroupArn  string            `json:"cloud_watch_logs_log_group_arn"`
+	CloudWatchLogsRoleArn      string            `json:"cloud_watch_logs_role_arn"`
+	KmsKeyId                   string            `json:"kms_key_id"`
+	IsOrganizationTrail        bool              `json:"is_organization_trail"`
+	Tags                       map[string]string `json:"tags"`
 }
 
 type TrailState struct {
-	Name     string `json:"name"`
-	ARN      string `json:"arn"`
+	Name string `json:"name"`
+	ARN  string `json:"arn"`
 }
 
 func (p *Provider) applyTrail(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {

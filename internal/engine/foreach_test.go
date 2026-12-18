@@ -49,8 +49,8 @@ func TestExpandForEach_ForEach(t *testing.T) {
 			Name:     "bucket",
 			Provider: "aws",
 			ForEach: map[string]any{
-				"logs":  "logs-bucket",
-				"data":  "data-bucket",
+				"logs": "logs-bucket",
+				"data": "data-bucket",
 			},
 			Properties: map[string]any{
 				"bucket": "${each.value}",

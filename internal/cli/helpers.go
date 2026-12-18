@@ -7,10 +7,11 @@ import (
 	"io"
 	"os"
 	"sort"
+	"strings"
 
 	"github.com/picklr-io/picklr/internal/ir"
-	pb "github.com/picklr-io/picklr/pkg/proto/provider"
 	"github.com/picklr-io/picklr/internal/provider"
+	pb "github.com/picklr-io/picklr/pkg/proto/provider"
 )
 
 // loadRequiredProviders auto-loads all providers referenced by config resources.
@@ -43,27 +44,19 @@ func loadStateProviders(registry *provider.Registry, state *ir.State) error {
 
 // renderPlanChanges prints the detailed change list for a plan.
 func renderPlanChanges(plan *ir.Plan) {
+	reset := colorize("\033[0m")
 	for _, change := range plan.Changes {
 		symbol := "~"
+		color := colorize("\033[33m")
 		switch change.Action {
 		case "CREATE":
-			symbol = "+"
+			symbol, color = "+", colorize("\033[32m")
 		case "DELETE":
-			symbol = "-"
+			symbol, color = "-", colorize("\033[31m")
 		case "REPLACE":
 			symbol = "-/+"
 		case "NOOP":
-			symbol = " "
-		}
-
-		color := ""
-		reset := colorize("\033[0m")
-		if change.Action == "CREATE" {
-			color = colorize("\033[32m")
-		} else if change.Action == "DELETE" {
-			color = colorize("\033[31m")
-		} else if change.Action == "UPDATE" || change.Action == "REPLACE" {
-			color = colorize("\033[33m")
+			symbol, color = " ", ""
 		}
 
 		var resourceType, resourceName string
@@ -75,64 +68,97 @@ func renderPlanChanges(plan *ir.Plan) {
 			resourceName = change.Prior.Name
 		}
 
-		fmt.Printf("\n%s  # %s will be %s%s\n", color, change.Address, change.Action, reset)
-		fmt.Printf("%s  %s resource \"%s\" \"%s\" {\n", color, symbol, resourceType, resourceName)
+		fmt.Printf("\n%s  # %s will be %s%s\n", color, change.Address, actionVerb(change.Action), reset)
+		fmt.Printf("%s  %s resource %q %q {%s\n", color, symbol, resourceType, resourceName, reset)
 
-		// Render property diffs if available
-		if change.Diff != nil && len(change.Diff) > 0 {
-			renderPropertyDiff(change, color)
-		} else {
-			// Fall back to showing desired properties for CREATE, or prior for DELETE
-			if change.Action == "CREATE" && change.Desired != nil {
-				for k, v := range change.Desired.Properties {
-					fmt.Printf("%s      + %s = %v\n", color, k, formatValue(v))
-				}
-			} else if change.Action == "DELETE" && change.Prior != nil {
-				for k, v := range change.Prior.Properties {
-					fmt.Printf("%s      - %s = %v\n", color, k, formatValue(v))
-				}
-			} else if change.Desired != nil && change.Prior != nil {
-				renderInlineDiff(change.Prior.Properties, change.Desired.Properties, color)
-			} else {
-				fmt.Printf("%s      ...\n", color)
-			}
+		switch {
+		case len(change.Diff) > 0:
+			renderPropertyDiff(change)
+		case change.Action == "CREATE" && change.Desired != nil:
+			renderInlineDiff(nil, change.Desired.Properties)
+		case change.Action == "DELETE" && change.Prior != nil:
+			renderInlineDiff(change.Prior.Properties, nil)
+		case change.Desired != nil && change.Prior != nil:
+			renderInlineDiff(change.Prior.Properties, change.Desired.Properties)
 		}
 		fmt.Printf("%s    }%s\n", color, reset)
 	}
 }
 
-// renderPropertyDiff prints structured property diffs.
-func renderPropertyDiff(change *ir.ResourceChange, color string) {
-	for key, diff := range change.Diff {
+func actionVerb(action string) string {
+	switch action {
+	case "CREATE":
+		return "created"
+	case "DELETE":
+		return "destroyed"
+	case "UPDATE":
+		return "updated in-place"
+	case "REPLACE":
+		return "replaced"
+	default:
+		return strings.ToLower(action)
+	}
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func printDiffLine(op, key, value string) {
+	code := ""
+	switch op {
+	case "+":
+		code = "\033[32m"
+	case "-":
+		code = "\033[31m"
+	case "~":
+		code = "\033[33m"
+	}
+	fmt.Printf("%s      %s %s = %s%s\n", colorize(code), op, key, value, colorize("\033[0m"))
+}
+
+// renderPropertyDiff prints structured property diffs in key order.
+func renderPropertyDiff(change *ir.ResourceChange) {
+	for _, key := range sortedKeys(change.Diff) {
+		diff := change.Diff[key]
 		val := func(v any) string {
 			if diff.Sensitive {
-				return "(sensitive)"
+				return "(sensitive value)"
 			}
 			return formatValue(v)
 		}
 		switch diff.Action {
 		case "create":
-			fmt.Printf("%s      + %s = %v%s\n", colorize("\033[32m"), key, val(diff.After), colorize("\033[0m"))
+			if diff.After == nil {
+				continue
+			}
+			printDiffLine("+", key, val(diff.After))
 		case "delete":
-			fmt.Printf("%s      - %s = %v%s\n", colorize("\033[31m"), key, val(diff.Before), colorize("\033[0m"))
+			if diff.Before == nil {
+				continue
+			}
+			printDiffLine("-", key, val(diff.Before))
 		case "update":
-			fmt.Printf("%s      ~ %s = %v -> %v%s\n", colorize("\033[33m"), key, val(diff.Before), val(diff.After), colorize("\033[0m"))
-		default:
-			fmt.Printf("%s        %s = %v\n", color, key, val(diff.After))
+			printDiffLine("~", key, val(diff.Before)+" -> "+val(diff.After))
 		}
 	}
 }
 
 // colorize returns the ANSI color code, or empty string if --no-color is set.
 func colorize(code string) string {
-	if noColor {
+	if noColor || code == "" {
 		return ""
 	}
 	return code
 }
 
 // renderInlineDiff compares prior and desired property maps and prints a diff.
-func renderInlineDiff(prior, desired map[string]any, color string) {
+func renderInlineDiff(prior, desired map[string]any) {
 	allKeys := make(map[string]bool)
 	for k := range prior {
 		allKeys[k] = true
@@ -141,36 +167,66 @@ func renderInlineDiff(prior, desired map[string]any, color string) {
 		allKeys[k] = true
 	}
 
-	for k := range allKeys {
+	for _, k := range sortedKeys(allKeys) {
 		priorVal, inPrior := prior[k]
 		desiredVal, inDesired := desired[k]
 
-		if !inPrior {
-			fmt.Printf("%s      + %s = %v%s\n", colorize("\033[32m"), k, formatValue(desiredVal), colorize("\033[0m"))
-		} else if !inDesired {
-			fmt.Printf("%s      - %s = %v%s\n", colorize("\033[31m"), k, formatValue(priorVal), colorize("\033[0m"))
-		} else if fmt.Sprintf("%v", priorVal) != fmt.Sprintf("%v", desiredVal) {
-			fmt.Printf("%s      ~ %s = %v -> %v%s\n", colorize("\033[33m"), k, formatValue(priorVal), formatValue(desiredVal), colorize("\033[0m"))
-		} else {
-			fmt.Printf("        %s = %v\n", k, formatValue(desiredVal))
+		switch {
+		case !inPrior:
+			if desiredVal != nil {
+				printDiffLine("+", k, formatValue(desiredVal))
+			}
+		case !inDesired:
+			if priorVal != nil {
+				printDiffLine("-", k, formatValue(priorVal))
+			}
+		case formatValue(priorVal) != formatValue(desiredVal):
+			printDiffLine("~", k, formatValue(priorVal)+" -> "+formatValue(desiredVal))
 		}
 	}
 }
 
-// formatValue returns a human-readable representation of a value.
+// formatValue returns a human-readable, deterministic representation of a value.
+// Scalars print as-is (strings quoted); maps and lists print as compact JSON.
 func formatValue(v any) string {
-	if v == nil {
-		return "null"
-	}
 	switch val := v.(type) {
+	case nil:
+		return "null"
 	case string:
 		return fmt.Sprintf("%q", val)
-	case map[string]any:
+	case bool, int, int64, float64:
 		return fmt.Sprintf("%v", val)
+	}
+	data, err := json.Marshal(jsonFriendly(v))
+	if err != nil {
+		return fmt.Sprintf("%v", v)
+	}
+	return string(data)
+}
+
+// jsonFriendly converts PKL-decoded map[any]any values into map[string]any.
+func jsonFriendly(v any) any {
+	switch val := v.(type) {
 	case map[any]any:
-		return fmt.Sprintf("%v", val)
+		m := make(map[string]any, len(val))
+		for k, item := range val {
+			m[fmt.Sprintf("%v", k)] = jsonFriendly(item)
+		}
+		return m
+	case map[string]any:
+		m := make(map[string]any, len(val))
+		for k, item := range val {
+			m[k] = jsonFriendly(item)
+		}
+		return m
+	case []any:
+		out := make([]any, len(val))
+		for i, item := range val {
+			out[i] = jsonFriendly(item)
+		}
+		return out
 	default:
-		return fmt.Sprintf("%v", val)
+		return val
 	}
 }
 
@@ -239,16 +295,6 @@ func renderDriftChanges(drifted []DriftChange) {
 type DriftChange struct {
 	Address string
 	Deleted bool
-}
-
-// sortedKeys returns sorted keys of a string map for deterministic output.
-func sortedKeys(m map[string]any) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }
 
 // cliOutput writes to stdout by default, allowing JSON mode switching.

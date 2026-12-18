@@ -58,8 +58,9 @@ func runShow(cmd *cobra.Command, args []string) error {
 		fmt.Printf("  provider = %s\n", res.Provider)
 
 		if len(res.Outputs) > 0 {
-			for k, v := range res.Outputs {
-				fmt.Printf("  %s = %v\n", k, v)
+			for _, k := range sortedKeys(res.Outputs) {
+				v := res.Outputs[k]
+				fmt.Printf("  %s = %s\n", k, formatValue(v))
 			}
 		}
 		fmt.Println()
@@ -67,8 +68,9 @@ func runShow(cmd *cobra.Command, args []string) error {
 
 	if len(s.Outputs) > 0 {
 		fmt.Println("Outputs:")
-		for k, v := range s.Outputs {
-			fmt.Printf("  %s = %v\n", k, v)
+		for _, k := range sortedKeys(s.Outputs) {
+			v := s.Outputs[k]
+			fmt.Printf("  %s = %s\n", k, formatValue(v))
 		}
 	}
 

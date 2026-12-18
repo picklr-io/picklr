@@ -14,6 +14,7 @@ aws {
   // Foundation
   vpcs = new Listing {
     new EC2.Vpc {
+      name = "vpc"
       cidrBlock = "10.0.0.0/16"
       tags = new Mapping { ["Name"] = "MainVPC" }
     }
@@ -21,6 +22,7 @@ aws {
 
   buckets = new Listing {
     new S3.Bucket {
+      name = "my-app-logs-bucket"
       bucket = "my-app-logs-bucket"
     }
   }
@@ -49,6 +51,7 @@ aws {
   // Serverless
   tables = new Listing {
     new DynamoDB.Table {
+      name = "users"
       tableName = "Users"
       attributes = new Listing {
         new DynamoDB.AttributeDefinition { name = "UserId"; type = "S" }
@@ -61,6 +64,7 @@ aws {
 
   functions = new Listing {
     new Lambda.Function {
+      name = "process-user"
       functionName = "ProcessUser"
       runtime = "nodejs18.x"
       handler = "index.handler"
@@ -72,6 +76,7 @@ aws {
   // Data & Messaging
   queues = new Listing {
     new SQS.Queue {
+      name = "user-queue"
       queueName = "UserQueue"
     }
   }
@@ -84,6 +89,7 @@ aws {
 
   dbInstances = new Listing {
     new RDS.Instance {
+      name = "mydb"
       identifier = "mydb"
       engine = "mysql"
       instanceClass = "db.t3.micro"

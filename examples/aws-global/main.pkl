@@ -27,6 +27,7 @@ aws {
   // 3. CloudFront Distribution
   distributions = new Listing {
     new CloudFront.Distribution {
+      name = "distribution"
       enabled = true
       origins = new Listing {
         new CloudFront.Origin {

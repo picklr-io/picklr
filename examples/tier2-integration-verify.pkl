@@ -52,6 +52,7 @@ aws {
 
   apiResources = new Listing {
     new APIGateway.ApiResource {
+      name = "api-resource"
       restApiId = "api-id"
       parentId = "parent-id"
       pathPart = "users"
@@ -60,6 +61,7 @@ aws {
 
   methods = new Listing {
     new APIGateway.Method {
+      name = "method"
       restApiId = "api-id"
       resourceId = "resource-id"
       httpMethod = "GET"
@@ -69,6 +71,7 @@ aws {
 
   integrations = new Listing {
     new APIGateway.Integration {
+      name = "integration"
       restApiId = "api-id"
       resourceId = "resource-id"
       httpMethod = "GET"

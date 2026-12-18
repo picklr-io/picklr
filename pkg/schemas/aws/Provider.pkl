@@ -60,6 +60,10 @@ class Config {
   /// The profile for API operations. If not set, the default profile created with `aws configure` will be used.
   profile: String?
 
+  /// Custom endpoint URL for every AWS service, e.g. "http://localhost:4566"
+  /// for LocalStack or a moto server. S3 switches to path-style addressing.
+  endpoint: String?
+
   /// Shared credentials file path.
   sharedCredentialsFile: String?
 

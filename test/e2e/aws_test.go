@@ -1,0 +1,143 @@
+package e2e
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/ec2"
+	ec2types "github.com/aws/aws-sdk-go-v2/service/ec2/types"
+	"github.com/aws/aws-sdk-go-v2/service/iam"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/sqs"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// awsEndpointEnv points the AWS integration test at an AWS API emulator such
+// as moto (`docker run -p 5000:5000 motoserver/moto`) or LocalStack.
+const awsEndpointEnv = "PICKLR_TEST_AWS_ENDPOINT"
+
+const awsConfig = `amends "picklr:/Config.pkl"
+import "picklr:/aws/S3.pkl"
+import "picklr:/aws/EC2.pkl"
+import "picklr:/aws/IAM.pkl"
+import "picklr:/aws/SQS.pkl"
+import "picklr:/aws/SNS.pkl"
+import "picklr:/aws/DynamoDB.pkl"
+
+aws {
+  region = "us-east-1"
+  endpoint = "%[1]s"
+  accessKey = "test"
+  secretKey = "test"
+
+  buckets { new S3.Bucket { name = "logs"; bucket = "picklr-it-logs" } }
+  vpcs { new EC2.Vpc { name = "main"; cidrBlock = "10.42.0.0/16" } }
+  subnets {
+    new EC2.Subnet { name = "a"; vpcId = "ptr://aws:EC2.Vpc/main/id"; cidrBlock = "10.42.1.0/24" }
+  }
+  securityGroups {
+    new EC2.SecurityGroup { name = "picklr-it-web"; description = "web"; vpcId = "ptr://aws:EC2.Vpc/main/id" }
+  }
+  roles {
+    new IAM.Role {
+      name = "picklr-it-role"
+      assumeRolePolicy = #"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}"#
+    }
+  }
+  queues { new SQS.Queue { name = "jobs"; queueName = "picklr-it-jobs" } }
+  topics { new SNS.Topic { name = "picklr-it-events"; displayName = "%[2]s" } }
+  tables {
+    new DynamoDB.Table {
+      name = "items"
+      tableName = "picklr-it-items"
+      attributes { new { name = "pk"; type = "S" } }
+      keySchema { new { name = "pk"; type = "HASH" } }
+    }
+  }
+}
+`
+
+func TestLifecycle_AWS(t *testing.T) {
+	endpoint := os.Getenv(awsEndpointEnv)
+	if endpoint == "" {
+		t.Skipf("set %s to an AWS emulator endpoint to run", awsEndpointEnv)
+	}
+	ctx := context.Background()
+	cfg, err := config.LoadDefaultConfig(ctx,
+		config.WithRegion("us-east-1"),
+		config.WithBaseEndpoint(endpoint),
+		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider("test", "test", "")),
+	)
+	require.NoError(t, err)
+	s3c := s3.NewFromConfig(cfg, func(o *s3.Options) { o.UsePathStyle = true })
+	ec2c := ec2.NewFromConfig(cfg)
+	iamc := iam.NewFromConfig(cfg)
+	sqsc := sqs.NewFromConfig(cfg)
+	ddbc := dynamodb.NewFromConfig(cfg)
+
+	exists := map[string]func() bool{
+		"bucket": func() bool {
+			_, err := s3c.HeadBucket(ctx, &s3.HeadBucketInput{Bucket: aws.String("picklr-it-logs")})
+			return err == nil
+		},
+		"vpc": func() bool {
+			out, err := ec2c.DescribeVpcs(ctx, &ec2.DescribeVpcsInput{Filters: []ec2types.Filter{
+				{Name: aws.String("cidr"), Values: []string{"10.42.0.0/16"}},
+			}})
+			return err == nil && len(out.Vpcs) > 0
+		},
+		"role": func() bool {
+			_, err := iamc.GetRole(ctx, &iam.GetRoleInput{RoleName: aws.String("picklr-it-role")})
+			return err == nil
+		},
+		"queue": func() bool {
+			_, err := sqsc.GetQueueUrl(ctx, &sqs.GetQueueUrlInput{QueueName: aws.String("picklr-it-jobs")})
+			return err == nil
+		},
+		"table": func() bool {
+			_, err := ddbc.DescribeTable(ctx, &dynamodb.DescribeTableInput{TableName: aws.String("picklr-it-items")})
+			return err == nil
+		},
+	}
+
+	dir := t.TempDir()
+	writeConfig(t, dir, fmt.Sprintf(awsConfig, endpoint, "one"))
+	t.Cleanup(func() { _, _ = run(t, dir, "destroy", "--auto-approve") })
+
+	out := mustRun(t, dir, "apply", "--auto-approve")
+	assert.Contains(t, out, "Resources: 8 added")
+	for name, check := range exists {
+		assert.True(t, check(), "%s exists after apply", name)
+	}
+
+	// Dependencies were resolved: the subnet landed in the VPC picklr created.
+	subnets, err := ec2c.DescribeSubnets(ctx, &ec2.DescribeSubnetsInput{Filters: []ec2types.Filter{
+		{Name: aws.String("cidr-block"), Values: []string{"10.42.1.0/24"}},
+	}})
+	require.NoError(t, err)
+	require.Len(t, subnets.Subnets, 1)
+	assert.False(t, strings.HasPrefix(aws.ToString(subnets.Subnets[0].VpcId), "ptr://"))
+
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "No changes")
+
+	writeConfig(t, dir, fmt.Sprintf(awsConfig, endpoint, "two"))
+	out = mustRun(t, dir, "apply", "--auto-approve")
+	assert.Contains(t, out, "aws:SNS.Topic.picklr-it-events will be replaced")
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "No changes")
+
+	out = mustRun(t, dir, "destroy", "--auto-approve")
+	assert.Contains(t, out, "8 resources destroyed")
+	for name, check := range exists {
+		assert.False(t, check(), "%s is gone after destroy", name)
+	}
+}

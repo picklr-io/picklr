@@ -12,7 +12,7 @@ import (
 )
 
 type FunctionConfig struct {
-	FunctionName string `json:"functionName"`
+	FunctionName string `json:"function_name"`
 	Runtime      string `json:"runtime"`
 	Handler      string `json:"handler"`
 	Role         string `json:"role"`

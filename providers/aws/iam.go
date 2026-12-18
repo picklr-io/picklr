@@ -12,7 +12,7 @@ import (
 
 type RoleConfig struct {
 	Name             string            `json:"name"`
-	AssumeRolePolicy string            `json:"assumeRolePolicy"`
+	AssumeRolePolicy string            `json:"assume_role_policy"`
 	Tags             map[string]string `json:"tags"`
 }
 

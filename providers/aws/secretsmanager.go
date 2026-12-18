@@ -12,7 +12,7 @@ import (
 type SecretConfig struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
-	KmsKeyID    string `json:"kmsKeyId"`
+	KmsKeyID    string `json:"kms_key_id"`
 }
 
 type SecretState struct {
@@ -21,8 +21,8 @@ type SecretState struct {
 }
 
 type SecretVersionConfig struct {
-	SecretID     string `json:"secretId"`
-	SecretString string `json:"secretString"`
+	SecretID     string `json:"secret_id"`
+	SecretString string `json:"secret_string"`
 }
 
 type SecretVersionState struct {

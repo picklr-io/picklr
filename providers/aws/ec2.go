@@ -202,8 +202,8 @@ func (p *Provider) applyInstance(ctx context.Context, req *pb.ApplyRequest) (*pb
 
 // KeyPair
 type KeyPairConfig struct {
-	Name      string `json:"name"`
-	PublicKey string `json:"publicKey"`
+	Name      string `json:"key_name"`
+	PublicKey string `json:"public_key"`
 }
 
 type KeyPairState struct {
@@ -269,11 +269,11 @@ type BlockDeviceMapping struct {
 }
 
 type LaunchTemplateConfig struct {
-	Name               string               `json:"name"`
-	ImageID            string               `json:"imageId"`
-	InstanceType       string               `json:"instanceType"`
-	KeyName            string               `json:"keyName"`
-	UserData           string               `json:"userData"`
+	Name               string               `json:"launch_template_name"`
+	ImageID            string               `json:"image_id"`
+	InstanceType       string               `json:"instance_type"`
+	KeyName            string               `json:"key_name"`
+	UserData           string               `json:"user_data"`
 	IAMInstanceProfile map[string]string    `json:"iam_instance_profile"`
 	SecurityGroupIDs   []string             `json:"security_group_ids"`
 	BlockDevices       []BlockDeviceMapping `json:"block_device_mappings"`

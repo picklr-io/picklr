@@ -61,17 +61,28 @@ The AWS provider supports a wide range of services. It uses the AWS SDK for Go v
 
 ### Configuration
 
-The AWS provider is configured automatically when resources reference it. It uses the standard AWS SDK credential resolution:
+Provider settings go in the `aws` block next to the resources:
 
-1. Environment variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`)
-2. Shared credentials file (`~/.aws/credentials`)
-3. IAM instance profile / ECS task role
-4. SSO credentials
+```pkl
+aws {
+  region = "eu-west-1"     // otherwise AWS_REGION / shared config, then us-east-1
+  profile = "staging"      // a profile from ~/.aws/config
+  // endpoint = "http://localhost:5000"  // an emulator such as moto or LocalStack
+  // accessKey = read("env:EMULATOR_KEY")
+  // secretKey = read("env:EMULATOR_SECRET")
+  // sharedCredentialsFile = "/path/to/credentials"
+}
+```
 
-Region is determined from:
-1. Resource-level configuration
-2. `AWS_REGION` / `AWS_DEFAULT_REGION` environment variables
-3. Shared config file (`~/.aws/config`)
+| Setting | Description |
+|---------|-------------|
+| `region` | AWS region. Falls back to `AWS_REGION`/`AWS_DEFAULT_REGION`, the shared config file, then `us-east-1`. |
+| `profile` | Named profile from the shared config. |
+| `endpoint` | Base URL for every AWS service, for emulators. S3 switches to path-style addressing. |
+| `accessKey` / `secretKey` | Static credentials. Prefer `read("env:...")` over literals. |
+| `sharedCredentialsFile` | Alternative shared credentials file. |
+
+Without explicit credentials the standard SDK chain applies (environment variables, shared credentials, SSO, instance or task roles). The settings are saved in state, so `destroy`, `refresh` and `import` use the same account and region.
 
 ### PKL Schema Example
 

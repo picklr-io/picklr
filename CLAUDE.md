@@ -194,7 +194,7 @@ picklr validate examples/<example-name>/main.pkl
 
 ## Provider settings
 
-`Config.pkl` derives a `providers` mapping (e.g. `["aws"] { ["region"] = ... }`) from the provider blocks. The engine calls `Registry.Configure` with it (falling back to the copy persisted in state) before planning; `destroy`, `refresh` and `import` configure from state. The AWS provider resolves region from that setting, then `AWS_REGION`/shared config, then `us-east-1`.
+`Config.pkl` derives a `providers` mapping (e.g. `["aws"] { ["region"] = ... }`; AWS also has profile, endpoint, accessKey, secretKey, sharedCredentialsFile) from the provider blocks. The engine calls `Registry.Configure` with it (falling back to the copy persisted in state) before planning; `destroy`, `refresh` and `import` configure from state. The AWS provider resolves region from that setting, then `AWS_REGION`/shared config, then `us-east-1`.
 
 ## Schemas at runtime
 
@@ -202,7 +202,7 @@ picklr validate examples/<example-name>/main.pkl
 
 ## Testing end to end
 
-`test/e2e` builds the binary and runs init → plan → apply → plan (no changes) → taint → destroy against the null provider, checks validation errors, and plans every example. It exits early (passing) when `pkl` is not installed. CI (`.github/workflows/ci.yml`) installs pkl, so it always runs there.
+`test/e2e` builds the binary and runs init → plan → apply → plan (no changes) → taint → destroy against the null provider, checks validation errors, and plans every example. It exits early (passing) when `pkl` is not installed. `docker_test.go` needs a Docker daemon; `aws_test.go` runs only when `PICKLR_TEST_AWS_ENDPOINT` points at an AWS emulator (CI runs moto as a service: `docker run -p 5000:5000 motoserver/moto`). AWS config structs' json tags must match the snake_case keys the PKL `properties` emit. CI (`.github/workflows/ci.yml`) installs pkl, so it always runs there.
 
 ## Releasing
 

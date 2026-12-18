@@ -4,11 +4,13 @@ This guide walks you through installing Picklr, creating your first project, and
 
 ## Prerequisites
 
-- **Go 1.24+** — Picklr is built with Go
-- **PKL CLI** — Install from [pkl-lang.org](https://pkl-lang.org/main/current/pkl-cli/index.html)
+- **PKL CLI 0.25+** on your `PATH` — Picklr evaluates configurations with it. Install from [pkl-lang.org](https://pkl-lang.org/main/current/pkl-cli/index.html)
+- **Go 1.24+** — only if you install with `go install` or build from source
 - **Cloud credentials** — AWS credentials configured (for AWS resources)
 
 ## Installation
+
+Download a prebuilt binary for Linux, macOS or Windows from the [releases page](https://github.com/picklr-io/picklr/releases), or install with Go:
 
 ```bash
 go install github.com/picklr-io/picklr/cmd/picklr@latest
@@ -38,36 +40,37 @@ This creates:
 
 ## Write Your First Configuration
 
-Edit `main.pkl` to define resources. Here's a minimal example using the null provider (no cloud credentials required):
+Edit `main.pkl` to define resources. Picklr's schemas ship inside the binary and are imported with the `picklr:` scheme, so no extra files are needed. Here's a minimal example using the null provider (no cloud credentials required):
 
 ```pkl
-amends "../../pkg/schemas/Config.pkl"
+amends "picklr:/Config.pkl"
+
+import "picklr:/null/Resource.pkl" as Null
 
 resources {
-  new {
-    type = "null_resource"
+  new Null.Resource {
     name = "hello"
-    provider = "null"
-    properties {
-      ["triggers"] = new Mapping {
-        ["message"] = "Hello from Picklr!"
-      }
+    triggers {
+      ["message"] = "Hello from Picklr!"
     }
   }
 }
 ```
 
+Every resource needs a `name`, unique among resources of the same type. Together they form the resource's address, such as `null_resource.hello`.
+
 For an AWS S3 bucket:
 
 ```pkl
-amends "../../pkg/schemas/Config.pkl"
+amends "picklr:/Config.pkl"
 
-import "../../pkg/schemas/aws/S3.pkl"
+import "picklr:/aws/S3.pkl"
 
 aws {
-  buckets = new Listing {
+  region = "us-east-1"
+  buckets {
     new S3.Bucket {
-      name = "my-app-logs"
+      name = "app-logs"
       bucket = "my-company-app-logs-2025"
       acl = "private"
     }

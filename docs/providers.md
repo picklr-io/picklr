@@ -76,8 +76,8 @@ Region is determined from:
 ### PKL Schema Example
 
 ```pkl
-import "../../pkg/schemas/aws/S3.pkl"
-import "../../pkg/schemas/aws/EC2.pkl"
+import "picklr:/aws/S3.pkl"
+import "picklr:/aws/EC2.pkl"
 
 aws {
   buckets = new Listing {
@@ -120,7 +120,7 @@ The Docker provider manages containers, networks, volumes, and images on a Docke
 ### Example
 
 ```pkl
-import "../../pkg/schemas/docker/Container.pkl"
+import "picklr:/docker/Container.pkl"
 
 docker {
   containers = new Listing {
@@ -172,8 +172,10 @@ resources {
 Resources can reference attributes from other resources using the `ptr://` protocol:
 
 ```
-ptr://<provider>:<Type>/<name>/<attribute>
+ptr://<resource-type>/<name>/<attribute>
 ```
+
+`<resource-type>` is the resource's full type, such as `aws:EC2.Vpc`, `docker_container` or `null_resource`. Rather than writing the string by hand you can call `output()` on a resource object, for example `vpcId = mainVpc.output("id")`.
 
 References are resolved at apply time from the state. The engine automatically determines dependency ordering from these references.
 

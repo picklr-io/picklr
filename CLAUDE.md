@@ -66,6 +66,8 @@ Providers are currently compiled-in (not plugins). The registry in `internal/pro
 
 ### Resource Type Naming
 
+The base PKL class `Resource.Resource` has a `resourceType` field (decoded into `ir.Resource.Type`). For AWS it is derived by reflection as `<provider>:<Module>.<Class>`; Docker and null classes set it explicitly. It is called `resourceType`, not `type`, because several AWS resources have their own `type` attribute. Every resource must have a non-empty `name`; the engine rejects duplicate addresses.
+
 Resource types use a namespaced format: `<provider>:<Service>.<Resource>`
 - AWS: `aws:S3.Bucket`, `aws:EC2.Instance`, `aws:IAM.Role`, `aws:Lambda.Function`
 - Docker: `docker_container`, `docker_network`, `docker_volume`, `docker_image`
@@ -75,7 +77,7 @@ Resource types use a namespaced format: `<provider>:<Service>.<Resource>`
 
 Cross-resource references use the `ptr://` protocol:
 ```
-ptr://<provider>:<Type>/<name>/<attribute>
+ptr://<resourceType>/<name>/<attribute>
 ```
 Example: `ptr://aws:EC2.Vpc/my-vpc/id` resolves at apply time from state outputs.
 
@@ -107,7 +109,7 @@ class Bucket extends Resource.Resource {
 | `picklr validate [path]` | Validates PKL configuration syntax and types |
 | `picklr plan [path]` | Generates execution plan (diff desired vs. current state) |
 | `picklr apply [path]` | Applies changes to infrastructure (with confirmation prompt) |
-| `picklr destroy` | Destroys all managed resources (currently a stub/TODO) |
+| `picklr destroy` | Destroys all managed resources in reverse dependency order |
 
 Commands accept an optional path argument (directory or file). Defaults to `main.pkl` in the current working directory.
 
@@ -190,12 +192,22 @@ picklr validate examples/<example-name>/main.pkl
 - The `serial` field increments on each apply
 - Resource addresses follow the pattern `<type>.<name>` (e.g., `null_resource.my_test`)
 
+## Schemas at runtime
+
+`pkg/schemas/embed.go` embeds every schema; the evaluator serves them under the `picklr:` scheme (`amends "picklr:/Config.pkl"`, `import "picklr:/aws/S3.pkl"`). State files amend `picklr:/State.pkl`. In-repo examples still use relative paths or their `PklProject` dependency so the plain `pkl` CLI can evaluate them too. The `pkl` CLI must be on `PATH` (pkl-go shells out to it).
+
+## Testing end to end
+
+`test/e2e` builds the binary and runs init → plan → apply → plan (no changes) → taint → destroy against the null provider, checks validation errors, and plans every example. It exits early (passing) when `pkl` is not installed. CI (`.github/workflows/ci.yml`) installs pkl, so it always runs there.
+
+## Releasing
+
+Push a `vX.Y.Z` tag; `.github/workflows/release.yml` runs GoReleaser (`.goreleaser.yaml`) and publishes binaries. The version is injected into `internal/cli.Version`.
+
 ## Known Limitations and TODOs
 
-- `destroy` command is a stub — not yet implemented
-- Plan output does not render detailed property diffs (shows `...` placeholder)
-- Plan-to-file output (`--out` flag) is not yet implemented
-- State serialization of complex nested types (maps, lists) falls back to `"<complex type>"`
-- PKL evaluator tests are limited because local PKL dependencies are hard to resolve without publishing
+- PKL evaluation requires the external `pkl` CLI on `PATH`
+- Most AWS resources use a generic plan fallback (replace on input change); only a few have dedicated `plan<Resource>` logic
+- The S3 state backend exists; GCS and HTTP backends are not implemented
+- Saved plans (`plan --out`) are not checked for staleness against the current state before apply
 - Provider loading is compiled-in; no plugin system yet (future: go-plugin)
-- Engine apply is synchronous/atomic — no granular progress events

@@ -24,6 +24,7 @@ aws {
   // Dummy VPC required for MSK often, or at least subnets/SGs refs
   mskClusters = new Listing {
     new MSK.Cluster {
+      name = "my-msk-cluster"
       clusterName = "my-msk-cluster"
       kafkaVersion = "2.8.1"
       numberOfBrokerNodes = 2

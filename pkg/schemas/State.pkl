@@ -6,7 +6,7 @@ version: Int = 1
 serial: Int
 lineage: String
 resources: Listing<ResourceState> = new {}
-outputs: Mapping<String, OutputValue>?
+outputs: Mapping<String, Any>?
 
 /// The state of a single managed resource.
 class ResourceState {
@@ -20,11 +20,11 @@ class ResourceState {
   provider: String
 
   /// User-provided inputs (what was declared)
-  inputs: Dynamic
+  inputs: Mapping<String, Any> = new {}
   inputsHash: String
 
   /// Provider-returned outputs (what was created: IDs, ARNs, etc.)
-  outputs: Dynamic
+  outputs: Mapping<String, Any> = new {}
 
   /// Dependencies for destroy ordering
   dependencies: Listing<String>?

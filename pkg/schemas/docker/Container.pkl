@@ -4,9 +4,8 @@ import "../Resource.pkl" as Core
 
 class Container extends Core.Resource {
   provider = "docker"
-  type = "docker_container"
+  resourceType = "docker_container"
 
-  hidden name: String = ""
 
   /// The ID of the image to run.
   hidden image: String
@@ -45,7 +44,7 @@ class Container extends Core.Resource {
   hidden secrets: Listing<Secret>?
 
   properties = new {
-    ["name"] = name
+    ["name"] = outer.name
     ["image"] = image
 
     ["command"] = command

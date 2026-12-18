@@ -2,38 +2,38 @@ package ir
 
 // Plan represents a calculated execution plan.
 type Plan struct {
-	Metadata *PlanMetadata     `pkl:"metadata"`
-	Changes  []*ResourceChange `pkl:"changes"`
-	Summary  *PlanSummary      `pkl:"summary"`
-	Outputs  map[string]any    `pkl:"outputs"`
+	Metadata *PlanMetadata     `pkl:"metadata" json:"metadata"`
+	Changes  []*ResourceChange `pkl:"changes" json:"changes"`
+	Summary  *PlanSummary      `pkl:"summary" json:"summary"`
+	Outputs  map[string]any    `pkl:"outputs" json:"outputs,omitempty"`
 }
 
 type PlanMetadata struct {
-	Timestamp      string  `pkl:"timestamp"`
-	ConfigHash     string  `pkl:"configHash"`
-	PriorStateHash *string `pkl:"priorStateHash"`
+	Timestamp      string  `pkl:"timestamp" json:"timestamp"`
+	ConfigHash     string  `pkl:"configHash" json:"config_hash,omitempty"`
+	PriorStateHash *string `pkl:"priorStateHash" json:"prior_state_hash,omitempty"`
 }
 
 type ResourceChange struct {
-	Address string                   `pkl:"address"`
-	Action  string                   `pkl:"action"` // "create", "update", "delete", "replace", "noop"
-	Desired *Resource                `pkl:"resource"`
-	Prior   *Resource                `pkl:"prior"`
-	Diff    map[string]*PropertyDiff `pkl:"diff"`
+	Address string                   `pkl:"address" json:"address"`
+	Action  string                   `pkl:"action" json:"action"` // "create", "update", "delete", "replace", "noop"
+	Desired *Resource                `pkl:"resource" json:"resource,omitempty"`
+	Prior   *Resource                `pkl:"prior" json:"prior,omitempty"`
+	Diff    map[string]*PropertyDiff `pkl:"diff" json:"diff,omitempty"`
 }
 
 type PropertyDiff struct {
-	Before            any    `pkl:"before"`
-	After             any    `pkl:"after"`
-	Sensitive         bool   `pkl:"sensitive"`
-	ForcesReplacement bool   `pkl:"forcesReplacement"`
-	Action            string `pkl:"action"` // "create", "update", "delete", "noop"
+	Before            any    `pkl:"before" json:"before,omitempty"`
+	After             any    `pkl:"after" json:"after,omitempty"`
+	Sensitive         bool   `pkl:"sensitive" json:"sensitive,omitempty"`
+	ForcesReplacement bool   `pkl:"forcesReplacement" json:"forces_replacement,omitempty"`
+	Action            string `pkl:"action" json:"action"` // "create", "update", "delete", "noop"
 }
 
 type PlanSummary struct {
-	Create  int `pkl:"create"`
-	Update  int `pkl:"update"`
-	Delete  int `pkl:"delete"`
-	Replace int `pkl:"replace"`
-	NoOp    int `pkl:"noop"`
+	Create  int `pkl:"create" json:"create"`
+	Update  int `pkl:"update" json:"update"`
+	Delete  int `pkl:"delete" json:"delete"`
+	Replace int `pkl:"replace" json:"replace"`
+	NoOp    int `pkl:"noop" json:"noop"`
 }

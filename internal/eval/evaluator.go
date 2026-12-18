@@ -4,10 +4,13 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"os"
 	"path/filepath"
 
 	"github.com/apple/pkl-go/pkl"
 	"github.com/picklr-io/picklr/internal/ir"
+	"github.com/picklr-io/picklr/internal/logging"
+	"github.com/picklr-io/picklr/pkg/schemas"
 )
 
 // Evaluator handles PKL evaluation into IR types.
@@ -21,19 +24,31 @@ func NewEvaluator(projectDir string) *Evaluator {
 	}
 }
 
+// baseOptions returns the evaluator options shared by config and state evaluation:
+// the embedded "picklr:" schemas, and a logger that only surfaces PKL warnings
+// (such as unmapped properties) in debug mode.
+func baseOptions() []func(*pkl.EvaluatorOptions) {
+	return []func(*pkl.EvaluatorOptions){
+		pkl.PreconfiguredOptions,
+		pkl.WithFs(schemas.FS, schemas.Scheme),
+		func(o *pkl.EvaluatorOptions) {
+			if logging.IsDebug() {
+				o.Logger = pkl.StderrLogger
+			} else {
+				o.Logger = pkl.NoopLogger
+			}
+		},
+	}
+}
+
 // LoadConfig evaluates the main configuration file and returns the IR.
 func (e *Evaluator) LoadConfig(ctx context.Context, entryPoint string, properties map[string]string) (*ir.Config, error) {
-	u, err := url.Parse("file://" + e.projectDir + "/")
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse project directory URL: %w", err)
-	}
-
 	// Ensure entryPoint is absolute or relative to projectDir
 	if !filepath.IsAbs(entryPoint) {
 		entryPoint = filepath.Join(e.projectDir, entryPoint)
 	}
 
-	opts := []func(*pkl.EvaluatorOptions){pkl.PreconfiguredOptions}
+	opts := baseOptions()
 	if len(properties) > 0 {
 		opts = append(opts, func(o *pkl.EvaluatorOptions) {
 			if o.Properties == nil {
@@ -45,7 +60,22 @@ func (e *Evaluator) LoadConfig(ctx context.Context, entryPoint string, propertie
 		})
 	}
 
-	evaluator, err := pkl.NewProjectEvaluator(ctx, u, opts...)
+	var (
+		evaluator pkl.Evaluator
+		err       error
+	)
+	// Use a project evaluator only when the config's directory declares a PklProject;
+	// plain configurations (such as the one `picklr init` writes) don't need one.
+	configDir := filepath.Dir(entryPoint)
+	if _, statErr := os.Stat(filepath.Join(configDir, "PklProject")); statErr == nil {
+		u, perr := url.Parse("file://" + filepath.ToSlash(configDir) + "/")
+		if perr != nil {
+			return nil, fmt.Errorf("failed to parse project directory URL: %w", perr)
+		}
+		evaluator, err = pkl.NewProjectEvaluator(ctx, u, opts...)
+	} else {
+		evaluator, err = pkl.NewEvaluator(ctx, opts...)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to create PKL evaluator: %w", err)
 	}
@@ -56,12 +86,18 @@ func (e *Evaluator) LoadConfig(ctx context.Context, entryPoint string, propertie
 		return nil, fmt.Errorf("failed to evaluate config: %w", err)
 	}
 
+	cfg.Outputs = normalizeMap(cfg.Outputs)
+	for _, res := range cfg.Resources {
+		res.Properties = normalizeMap(res.Properties)
+		res.ForEach = normalizeMap(res.ForEach)
+	}
+
 	return &cfg, nil
 }
 
 // LoadState evaluates a state file and returns the IR.
 func (e *Evaluator) LoadState(ctx context.Context, stateFile string) (*ir.State, error) {
-	evaluator, err := pkl.NewEvaluator(ctx, pkl.PreconfiguredOptions)
+	evaluator, err := pkl.NewEvaluator(ctx, baseOptions()...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create PKL evaluator: %w", err)
 	}
@@ -72,5 +108,46 @@ func (e *Evaluator) LoadState(ctx context.Context, stateFile string) (*ir.State,
 		return nil, fmt.Errorf("failed to evaluate state: %w", err)
 	}
 
+	// PKL mappings decode as map[any]any, which encoding/json can't marshal.
+	// Normalize once here so every consumer sees JSON-friendly values.
+	state.Outputs = normalizeMap(state.Outputs)
+	for _, res := range state.Resources {
+		res.Inputs = normalizeMap(res.Inputs)
+		res.Outputs = normalizeMap(res.Outputs)
+	}
+
 	return &state, nil
+}
+
+func normalizeMap(m map[string]any) map[string]any {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string]any, len(m))
+	for k, v := range m {
+		out[k] = normalizeValue(v)
+	}
+	return out
+}
+
+// normalizeValue recursively converts map[any]any into map[string]any.
+func normalizeValue(v any) any {
+	switch val := v.(type) {
+	case map[any]any:
+		out := make(map[string]any, len(val))
+		for k, item := range val {
+			out[fmt.Sprintf("%v", k)] = normalizeValue(item)
+		}
+		return out
+	case map[string]any:
+		return normalizeMap(val)
+	case []any:
+		out := make([]any, len(val))
+		for i, item := range val {
+			out[i] = normalizeValue(item)
+		}
+		return out
+	default:
+		return val
+	}
 }

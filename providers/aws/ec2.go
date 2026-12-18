@@ -777,7 +777,7 @@ func (p *Provider) applyPlacementGroup(ctx context.Context, req *pb.ApplyRequest
 		GroupName: &desired.Name,
 		Strategy:  types.PlacementStrategy(desired.Strategy),
 	}
-	
+
 	if len(desired.Tags) > 0 {
 		var tags []types.Tag
 		for k, v := range desired.Tags {

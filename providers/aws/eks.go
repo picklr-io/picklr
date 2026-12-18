@@ -13,13 +13,13 @@ import (
 // EKS Cluster
 
 type EKSClusterConfig struct {
-	ClusterName           string            `json:"cluster_name"`
-	RoleArn               string            `json:"role_arn"`
-	Version               string            `json:"version"`
-	VpcConfig             EKSVpcConfig      `json:"vpc_config"`
-	EncryptionConfig      *EKSEncryption    `json:"encryption_config"`
-	KubernetesNetworkCfg  *EKSNetworkConfig `json:"kubernetes_network_config"`
-	Tags                  map[string]string  `json:"tags"`
+	ClusterName          string            `json:"cluster_name"`
+	RoleArn              string            `json:"role_arn"`
+	Version              string            `json:"version"`
+	VpcConfig            EKSVpcConfig      `json:"vpc_config"`
+	EncryptionConfig     *EKSEncryption    `json:"encryption_config"`
+	KubernetesNetworkCfg *EKSNetworkConfig `json:"kubernetes_network_config"`
+	Tags                 map[string]string `json:"tags"`
 }
 
 type EKSVpcConfig struct {
@@ -221,12 +221,12 @@ func (p *Provider) applyEKSNodeGroup(ctx context.Context, req *pb.ApplyRequest) 
 // EKS Fargate Profile
 
 type EKSFargateProfileConfig struct {
-	FargateProfileName  string              `json:"fargate_profile_name"`
-	ClusterName         string              `json:"cluster_name"`
-	PodExecutionRoleArn string              `json:"pod_execution_role_arn"`
-	SubnetIds           []string            `json:"subnet_ids"`
-	Selectors           []EKSFargateSelect  `json:"selectors"`
-	Tags                map[string]string   `json:"tags"`
+	FargateProfileName  string             `json:"fargate_profile_name"`
+	ClusterName         string             `json:"cluster_name"`
+	PodExecutionRoleArn string             `json:"pod_execution_role_arn"`
+	SubnetIds           []string           `json:"subnet_ids"`
+	Selectors           []EKSFargateSelect `json:"selectors"`
+	Tags                map[string]string  `json:"tags"`
 }
 
 type EKSFargateSelect struct {
@@ -298,11 +298,11 @@ func (p *Provider) applyEKSFargateProfile(ctx context.Context, req *pb.ApplyRequ
 // EKS Addon
 
 type EKSAddonConfig struct {
-	AddonName             string `json:"addon_name"`
-	ClusterName           string `json:"cluster_name"`
-	AddonVersion          string `json:"addon_version"`
-	ServiceAccountRoleArn string `json:"service_account_role_arn"`
-	ResolveConflicts      string `json:"resolve_conflicts"`
+	AddonName             string            `json:"addon_name"`
+	ClusterName           string            `json:"cluster_name"`
+	AddonVersion          string            `json:"addon_version"`
+	ServiceAccountRoleArn string            `json:"service_account_role_arn"`
+	ResolveConflicts      string            `json:"resolve_conflicts"`
 	Tags                  map[string]string `json:"tags"`
 }
 

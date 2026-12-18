@@ -9,10 +9,12 @@ aws {
   // 1. VPCs for Peering
   vpcs = new Listing {
     new EC2.Vpc {
+      name = "main-vpc"
       cidrBlock = "10.10.0.0/16"
       tags = new Mapping { ["Name"] = "main-vpc" }
     }
     new EC2.Vpc {
+      name = "peer-vpc"
       cidrBlock = "10.20.0.0/16"
       tags = new Mapping { ["Name"] = "peer-vpc" }
     }
@@ -21,6 +23,7 @@ aws {
   // 2. VPC Peering
   vpcPeeringConnections = new Listing {
     new EC2.VpcPeeringConnection {
+      name = "vpc-peering-connection"
       vpcId = "ptr://aws:EC2.Vpc/main-vpc/id" // Assuming resolution works, or mock for plan verification
       peerVpcId = "ptr://aws:EC2.Vpc/peer-vpc/id"
       autoAccept = true
@@ -31,6 +34,7 @@ aws {
   // 3. Network ACL
   networkAcls = new Listing {
     new EC2.NetworkAcl {
+      name = "network-acl"
       vpcId = "ptr://aws:EC2.Vpc/main-vpc/id"
       ingress = new Listing {
         new EC2.NetworkAclEntry {
@@ -57,6 +61,7 @@ aws {
   // 4. Transit Gateway
   transitGateways = new Listing {
     new EC2.TransitGateway {
+      name = "transit-gateway"
       description = "Main TGW"
       tags = new Mapping { ["Name"] = "main-tgw" }
     }
@@ -65,6 +70,7 @@ aws {
   // 5. VPC Endpoint
   vpcEndpoints = new Listing {
     new EC2.VpcEndpoint {
+      name = "com-amazonaws-us-east-1-s3"
       vpcId = "ptr://aws:EC2.Vpc/main-vpc/id"
       serviceName = "com.amazonaws.us-east-1.s3"
       vpcEndpointType = "Gateway"

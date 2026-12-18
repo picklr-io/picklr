@@ -4,9 +4,8 @@ import "../Resource.pkl" as Core
 
 class Network extends Core.Resource {
   provider = "docker"
-  type = "docker_network"
+  resourceType = "docker_network"
 
-  hidden name: String = ""
 
   /// The driver to use (e.g., "bridge", "overlay").
   hidden driver: String = "bridge"
@@ -21,7 +20,7 @@ class Network extends Core.Resource {
   hidden labels: Mapping<String, String>?
 
   properties = new {
-    ["name"] = name
+    ["name"] = outer.name
     ["driver"] = driver
     ["checkDuplicate"] = checkDuplicate
     ["internal"] = internal

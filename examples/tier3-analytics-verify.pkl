@@ -51,6 +51,7 @@ aws {
 
   redshiftClusters = new Listing {
     new Redshift.Cluster {
+      name = "my-redshift-cluster"
       clusterIdentifier = "my-redshift-cluster"
       nodeType = "dc2.large"
       clusterType = "single-node"
@@ -62,6 +63,7 @@ aws {
 
   openSearchDomains = new Listing {
     new OpenSearch.Domain {
+      name = "my-valid-domain"
       domainName = "my-valid-domain" // Lowercase, no spaces
       engineVersion = "OpenSearch_1.0"
       tags = new Mapping {

@@ -10,6 +10,7 @@ aws {
   // SQS Queue
   queues = new Listing {
     new SQS.Queue {
+      name = "my-test-queue-fifo"
       queueName = "my-test-queue.fifo"
       visibilityTimeout = 60
       messageRetentionPeriod = 86400
@@ -39,6 +40,7 @@ aws {
   // SNS Subscription
   subscriptions = new Listing {
     new SNS.Subscription {
+      name = "subscription"
       topicArn = "arn:aws:sns:us-east-1:123456789012:my-test-topic.fifo"
       protocol = "sqs"
       endpoint = "arn:aws:sqs:us-east-1:123456789012:my-test-queue.fifo"
@@ -62,6 +64,7 @@ aws {
 
   targets = new Listing {
     new EventBridge.Target {
+      name = "my-test-bus-2"
       rule = "my-test-rule"
       eventBusName = "my-test-bus"
       arn = "arn:aws:sqs:us-east-1:123456789012:my-test-queue.fifo"

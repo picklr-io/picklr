@@ -7,6 +7,7 @@ aws {
 
   certificates = new Listing {
     new ACM.Certificate {
+      name = "example-com"
       domainName = "example.com"
       validationMethod = "DNS"
       tags = new Mapping { ["Name"] = "example-cert" }
@@ -16,7 +17,8 @@ aws {
   // Optional: Validation resource (might hang if not validatable, so maybe just plan it)
   certificateValidations = new Listing {
     new ACM.CertificateValidation {
-      certificateArn = "ptr://aws:ACM.Certificate/example.com/arn" // ARN reference
+      name = "certificate-validation"
+      certificateArn = "ptr://aws:ACM.Certificate/example-com/arn" // ARN reference
     }
   }
 }

@@ -235,7 +235,7 @@ func (p *Provider) applyUser(ctx context.Context, req *pb.ApplyRequest) (*pb.App
 
 	resp, err := p.iamClient.CreateUser(ctx, input)
 	if err != nil {
-		// Ignore EntityAlreadyExists? 
+		// Ignore EntityAlreadyExists?
 		// Ideally we check before creating or handle error.
 		return nil, fmt.Errorf("failed to create user: %w", err)
 	}
@@ -298,9 +298,9 @@ type PolicyAttachmentConfig struct {
 }
 
 type PolicyAttachmentState struct {
-	Name      string   `json:"name"`
-	PolicyArn string   `json:"policy_arn"`
-	// To reliably delete, we probably need to know what was attached. 
+	Name      string `json:"name"`
+	PolicyArn string `json:"policy_arn"`
+	// To reliably delete, we probably need to know what was attached.
 	// For simplicity, we assume we just detach everything in desired if we had more complex state tracking.
 	// But here, we have Desired=nil => Delete. We can't delete without knowing what to detach!
 	// So we MUST store what we attached in state.

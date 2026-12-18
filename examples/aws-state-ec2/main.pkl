@@ -6,6 +6,7 @@ aws {
 
   instances = new Listing {
     new EC2.Instance {
+      name = "instance"
       ami = "ami-0c55b159cbfafe1f0" // Amazon Linux 2
       instanceType = "t2.micro"
       tags = new Mapping {

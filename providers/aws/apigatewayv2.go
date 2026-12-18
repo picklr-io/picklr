@@ -13,12 +13,12 @@ import (
 // APIGatewayV2 Api
 
 type ApiV2Config struct {
-	ApiName                    string          `json:"api_name"`
-	ProtocolType               string          `json:"protocol_type"`
-	Description                string          `json:"description"`
-	CorsConfiguration          *CorsConfig     `json:"cors_configuration"`
-	DisableExecuteApiEndpoint  bool            `json:"disable_execute_api_endpoint"`
-	Tags                       map[string]string `json:"tags"`
+	ApiName                   string            `json:"api_name"`
+	ProtocolType              string            `json:"protocol_type"`
+	Description               string            `json:"description"`
+	CorsConfiguration         *CorsConfig       `json:"cors_configuration"`
+	DisableExecuteApiEndpoint bool              `json:"disable_execute_api_endpoint"`
+	Tags                      map[string]string `json:"tags"`
 }
 
 type CorsConfig struct {
@@ -112,9 +112,9 @@ type StageV2Config struct {
 }
 
 type RouteSettingsCfg struct {
-	DetailedMetricsEnabled bool    `json:"detailed_metrics_enabled"`
-	LoggingLevel           string  `json:"logging_level"`
-	ThrottlingBurstLimit   *int32  `json:"throttling_burst_limit"`
+	DetailedMetricsEnabled bool     `json:"detailed_metrics_enabled"`
+	LoggingLevel           string   `json:"logging_level"`
+	ThrottlingBurstLimit   *int32   `json:"throttling_burst_limit"`
 	ThrottlingRateLimit    *float64 `json:"throttling_rate_limit"`
 }
 
@@ -344,9 +344,9 @@ func (p *Provider) applyIntegrationV2(ctx context.Context, req *pb.ApplyRequest)
 // APIGatewayV2 Domain Name
 
 type DomainNameV2Config struct {
-	DomainName               string                   `json:"domain_name"`
-	DomainNameConfigurations []DomainNameConfigEntry   `json:"domain_name_configurations"`
-	Tags                     map[string]string         `json:"tags"`
+	DomainName               string                  `json:"domain_name"`
+	DomainNameConfigurations []DomainNameConfigEntry `json:"domain_name_configurations"`
+	Tags                     map[string]string       `json:"tags"`
 }
 
 type DomainNameConfigEntry struct {
@@ -356,9 +356,9 @@ type DomainNameConfigEntry struct {
 }
 
 type DomainNameV2State struct {
-	DomainName        string `json:"domainName"`
-	HostedZoneId      string `json:"hostedZoneId"`
-	TargetDomainName  string `json:"targetDomainName"`
+	DomainName       string `json:"domainName"`
+	HostedZoneId     string `json:"hostedZoneId"`
+	TargetDomainName string `json:"targetDomainName"`
 }
 
 func (p *Provider) applyDomainNameV2(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {

@@ -4,7 +4,7 @@ import "../Resource.pkl" as Core
 
 class Image extends Core.Resource {
   provider = "docker"
-  type = "docker_image"
+  resourceType = "docker_image"
 
   /// Name/Tag of the image (e.g. "my-app:v1")
   name: String
@@ -19,7 +19,7 @@ class Image extends Core.Resource {
   hidden force: Boolean = false
 
   properties = new {
-    ["name"] = name
+    ["name"] = outer.name
     ["buildContext"] = buildContext
     ["dockerfile"] = dockerfile
     ["force"] = force

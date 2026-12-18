@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/picklr-io/picklr/internal/ir"
+	"github.com/picklr-io/picklr/internal/state"
 	"github.com/spf13/cobra"
 )
 
@@ -30,12 +32,12 @@ Example:
 
 // TerraformState represents the Terraform state file format.
 type TerraformState struct {
-	Version          int                    `json:"version"`
-	TerraformVersion string                 `json:"terraform_version"`
-	Serial           int                    `json:"serial"`
-	Lineage          string                 `json:"lineage"`
-	Outputs          map[string]TFOutput    `json:"outputs"`
-	Resources        []TFResource           `json:"resources"`
+	Version          int                 `json:"version"`
+	TerraformVersion string              `json:"terraform_version"`
+	Serial           int                 `json:"serial"`
+	Lineage          string              `json:"lineage"`
+	Outputs          map[string]TFOutput `json:"outputs"`
+	Resources        []TFResource        `json:"resources"`
 }
 
 // TFOutput represents a Terraform state output.
@@ -90,36 +92,25 @@ func runMigrate(cmd *cobra.Command, args []string) error {
 
 	// Convert to Picklr state
 	outPath := filepath.Join(".picklr", "state.pkl")
-	f, err := os.Create(outPath)
-	if err != nil {
-		return fmt.Errorf("failed to create state file: %w", err)
+	if err := os.MkdirAll(filepath.Dir(outPath), 0755); err != nil {
+		return fmt.Errorf("failed to create state directory: %w", err)
 	}
-	defer f.Close()
 
 	lineage := tfState.Lineage
 	if lineage == "" {
-		lineage = generateUUID()
+		lineage = state.NewLineage()
 	}
 
-	fmt.Fprintf(f, "// Picklr state file - migrated from Terraform\n")
-	fmt.Fprintf(f, "amends \"../../pkg/schemas/State.pkl\"\n\n")
-	fmt.Fprintf(f, "version = 1\n")
-	fmt.Fprintf(f, "serial = %d\n", tfState.Serial)
-	fmt.Fprintf(f, "lineage = %q\n\n", lineage)
-
-	// Convert outputs
-	if len(tfState.Outputs) > 0 {
-		fmt.Fprintf(f, "outputs {\n")
-		for k, v := range tfState.Outputs {
-			fmt.Fprintf(f, "  [%q] = %q\n", k, fmt.Sprintf("%v", v.Value))
-		}
-		fmt.Fprintf(f, "}\n\n")
-	} else {
-		fmt.Fprintf(f, "outputs = new {}\n\n")
+	migrated := &ir.State{
+		Version: 1,
+		Serial:  tfState.Serial,
+		Lineage: lineage,
+		Outputs: map[string]any{},
+	}
+	for k, v := range tfState.Outputs {
+		migrated.Outputs[k] = v.Value
 	}
 
-	// Convert resources
-	fmt.Fprintf(f, "resources {\n")
 	converted := 0
 	for _, res := range tfState.Resources {
 		if res.Mode != "managed" {
@@ -129,30 +120,29 @@ func runMigrate(cmd *cobra.Command, args []string) error {
 		providerName := mapTFProvider(res.Provider)
 		resourceType := mapTFResourceType(res.Type, providerName)
 
-		for _, inst := range res.Instances {
-			fmt.Fprintf(f, "  new {\n")
-			fmt.Fprintf(f, "    type = %q\n", resourceType)
-			fmt.Fprintf(f, "    name = %q\n", res.Name)
-			fmt.Fprintf(f, "    provider = %q\n", providerName)
-			fmt.Fprintf(f, "    inputs = new {}\n")
-			fmt.Fprintf(f, "    inputsHash = \"\"\n")
-
-			// Write attributes as outputs
-			if len(inst.Attributes) > 0 {
-				fmt.Fprintf(f, "    outputs {\n")
-				for k, v := range inst.Attributes {
-					fmt.Fprintf(f, "      [%q] = %q\n", k, fmt.Sprintf("%v", v))
-				}
-				fmt.Fprintf(f, "    }\n")
-			} else {
-				fmt.Fprintf(f, "    outputs = new {}\n")
+		for i, inst := range res.Instances {
+			name := res.Name
+			if len(res.Instances) > 1 {
+				name = fmt.Sprintf("%s-%d", res.Name, i)
 			}
-
-			fmt.Fprintf(f, "  }\n")
+			outputs := inst.Attributes
+			if outputs == nil {
+				outputs = map[string]any{}
+			}
+			migrated.Resources = append(migrated.Resources, &ir.ResourceState{
+				Type:     resourceType,
+				Name:     name,
+				Provider: providerName,
+				Inputs:   map[string]any{},
+				Outputs:  outputs,
+			})
 			converted++
 		}
 	}
-	fmt.Fprintf(f, "}\n")
+
+	if err := os.WriteFile(outPath, []byte(state.SerializeState(migrated)), 0644); err != nil {
+		return fmt.Errorf("failed to write state file: %w", err)
+	}
 
 	fmt.Printf("\nMigration complete! Converted %d resources to %s\n", converted, outPath)
 	fmt.Println("\nNext steps:")

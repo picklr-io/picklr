@@ -6,6 +6,7 @@ aws {
 
   buckets = new Listing {
     new S3.Bucket {
+      name = "picklr-state-test-bucket-123"
       bucket = "picklr-state-test-bucket-123" // Unique name
       acl = "private"
     }

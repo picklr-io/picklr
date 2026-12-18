@@ -24,6 +24,7 @@ aws {
   // 3. Target
   targets = new Listing {
     new EventBridge.Target {
+      name = "default"
       rule = "my-scheduled-rule"
       eventBusName = "default"
       arn = "arn:aws:lambda:us-east-1:123456789012:function:my-function" // Mock ARN

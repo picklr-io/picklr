@@ -25,6 +25,10 @@ inputs:
     description: 'Comma-separated list of resource targets'
     required: false
     default: ''
+  pkl-version:
+    description: 'Version of the pkl CLI to install (picklr evaluates configurations with it)'
+    required: false
+    default: '0.30.0'
 
 outputs:
   plan-json:
@@ -37,14 +41,29 @@ outputs:
 runs:
   using: 'composite'
   steps:
+    - name: Install pkl
+      shell: bash
+      run: |
+        if ! command -v pkl >/dev/null 2>&1; then
+          case "${{ runner.os }}-${{ runner.arch }}" in
+            Linux-X64)   asset=pkl-linux-amd64 ;;
+            Linux-ARM64) asset=pkl-linux-aarch64 ;;
+            macOS-ARM64) asset=pkl-macos-aarch64 ;;
+            macOS-X64)   asset=pkl-macos-amd64 ;;
+            *) echo "Unsupported runner for pkl: ${{ runner.os }}-${{ runner.arch }}"; exit 1 ;;
+          esac
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL -o "$HOME/.local/bin/pkl" \
+            "https://github.com/apple/pkl/releases/download/${{ inputs.pkl-version }}/${asset}"
+          chmod +x "$HOME/.local/bin/pkl"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        fi
+
     - name: Install Picklr
       shell: bash
       run: |
-        if [ "${{ inputs.version }}" = "latest" ]; then
-          go install github.com/picklr-io/picklr/cmd/picklr@latest
-        else
-          go install github.com/picklr-io/picklr/cmd/picklr@${{ inputs.version }}
-        fi
+        go install github.com/picklr-io/picklr/cmd/picklr@${{ inputs.version }}
+        echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
     - name: Run Picklr
       id: run

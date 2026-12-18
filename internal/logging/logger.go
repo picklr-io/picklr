@@ -6,7 +6,10 @@ import (
 	"strings"
 )
 
-var logger *slog.Logger
+var (
+	logger   *slog.Logger
+	curLevel slog.Level
+)
 
 // Init initializes the global structured logger.
 func Init(level string) {
@@ -26,7 +29,17 @@ func Init(level string) {
 		Level: lvl,
 	})
 	logger = slog.New(handler)
+	curLevel = lvl
 	slog.SetDefault(logger)
+	// Messages written through the standard "log" package come from libraries
+	// (for example pkl-go's decoder warnings); only surface them in debug mode.
+	slog.SetLogLoggerLevel(slog.LevelDebug)
+}
+
+// IsDebug reports whether debug logging is enabled.
+func IsDebug() bool {
+	Logger()
+	return curLevel <= slog.LevelDebug
 }
 
 // Logger returns the global logger instance.

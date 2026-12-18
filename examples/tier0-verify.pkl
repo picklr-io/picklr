@@ -47,6 +47,7 @@ aws {
 
   serviceLinkedRoles = new Listing {
     new IAM.ServiceLinkedRole {
+      name = "elasticbeanstalk-amazonaws-com"
       serviceName = "elasticbeanstalk.amazonaws.com"
     }
   }
@@ -61,6 +62,7 @@ aws {
 
   permissions = new Listing {
     new Lambda.Permission {
+      name = "my-func"
       functionName = "my-func"
       action = "lambda:InvokeFunction"
       principal = "s3.amazonaws.com"
@@ -70,12 +72,14 @@ aws {
   // EFS
   fileSystems = new Listing {
     new EFS.FileSystem {
+      name = "file-system"
       creationToken = "token"
     }
   }
 
   mountTargets = new Listing {
     new EFS.MountTarget {
+      name = "mount-target"
       fileSystemId = "fs-123"
       subnetId = "subnet-123"
     }
@@ -84,6 +88,7 @@ aws {
   // S3
   bucketLifecycles = new Listing {
     new S3.BucketLifecycle {
+      name = "my-bucket"
       bucket = "my-bucket"
       rules = new Listing {
         new S3.LifecycleRule {
@@ -96,6 +101,7 @@ aws {
 
   bucketNotifications = new Listing {
     new S3.BucketNotification {
+      name = "my-bucket-2"
       bucket = "my-bucket"
       lambdaFunctionConfigurations = new Listing {
         new S3.LambdaFunctionConfiguration {

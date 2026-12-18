@@ -22,7 +22,7 @@ Example state file:
 
 ```pkl
 // Picklr state file
-amends "../../pkg/schemas/State.pkl"
+amends "picklr:/State.pkl"
 
 version = 1
 serial = 3

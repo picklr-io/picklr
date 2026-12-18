@@ -2,10 +2,18 @@ package state
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
+	"sort"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/ir"
@@ -76,6 +84,10 @@ func (m *Manager) Write(ctx context.Context, state *ir.State) error {
 		return fmt.Errorf("failed to create state directory: %w", err)
 	}
 
+	if state.Lineage == "" {
+		state.Lineage = NewLineage()
+	}
+
 	content := []byte(SerializeState(state))
 
 	// Encrypt if encryption key is configured
@@ -91,65 +103,101 @@ func (m *Manager) Write(ctx context.Context, state *ir.State) error {
 	return nil
 }
 
+// StateSchemaURI is the module every serialized state file amends. It resolves
+// against the schemas embedded in the picklr binary, so state files can be
+// read from any directory.
+const StateSchemaURI = "picklr:/State.pkl"
+
 // SerializeState converts a State to its PKL text representation.
+// Map keys are written in sorted order so the file diffs cleanly in Git.
 func SerializeState(state *ir.State) string {
 	var b strings.Builder
 
-	// Write header
-	fmt.Fprintf(&b, "// Picklr state file\n")
-	fmt.Fprintf(&b, "amends \"../../pkg/schemas/State.pkl\"\n\n")
-	fmt.Fprintf(&b, "version = %d\n", state.Version)
-	fmt.Fprintf(&b, "serial = %d\n", state.Serial+1)
-	fmt.Fprintf(&b, "lineage = %q\n\n", state.Lineage)
+	b.WriteString("// Picklr state file - managed by picklr, do not edit by hand\n")
+	fmt.Fprintf(&b, "amends %s\n\n", pklString(StateSchemaURI))
+	version := state.Version
+	if version == 0 {
+		version = 1
+	}
+	fmt.Fprintf(&b, "version = %d\n", version)
+	fmt.Fprintf(&b, "serial = %d\n", state.Serial)
+	fmt.Fprintf(&b, "lineage = %s\n\n", pklString(state.Lineage))
 
-	// Write outputs
 	if len(state.Outputs) > 0 {
-		fmt.Fprintf(&b, "outputs {\n")
-		for k, v := range state.Outputs {
-			fmt.Fprintf(&b, "  [%q] = %s\n", k, serializePklValue(v, 1))
-		}
-		fmt.Fprintf(&b, "}\n\n")
+		b.WriteString("outputs {\n")
+		writeEntries(&b, state.Outputs, 1)
+		b.WriteString("}\n\n")
 	} else {
-		fmt.Fprintf(&b, "outputs = new {}\n\n")
+		b.WriteString("outputs {}\n\n")
 	}
 
-	// Write resources
-	fmt.Fprintf(&b, "resources {\n")
+	b.WriteString("resources {\n")
 	for _, res := range state.Resources {
-		fmt.Fprintf(&b, "  new {\n")
-		fmt.Fprintf(&b, "    type = %q\n", res.Type)
-		fmt.Fprintf(&b, "    name = %q\n", res.Name)
-		fmt.Fprintf(&b, "    provider = %q\n", res.Provider)
-
-		// Serialize inputs
-		if len(res.Inputs) > 0 {
-			fmt.Fprintf(&b, "    inputs {\n")
-			for k, v := range res.Inputs {
-				fmt.Fprintf(&b, "      [%q] = %s\n", k, serializePklValue(v, 3))
-			}
-			fmt.Fprintf(&b, "    }\n")
-		} else {
-			fmt.Fprintf(&b, "    inputs = new {}\n")
+		b.WriteString("  new {\n")
+		fmt.Fprintf(&b, "    type = %s\n", pklString(res.Type))
+		fmt.Fprintf(&b, "    name = %s\n", pklString(res.Name))
+		fmt.Fprintf(&b, "    provider = %s\n", pklString(res.Provider))
+		writeDynamic(&b, "inputs", res.Inputs, 2)
+		hash := res.InputsHash
+		if hash == "" {
+			hash = HashInputs(res.Inputs)
 		}
-
-		fmt.Fprintf(&b, "    inputsHash = %q\n", res.InputsHash)
-
-		// Serialize outputs
-		if len(res.Outputs) > 0 {
-			fmt.Fprintf(&b, "    outputs {\n")
-			for k, v := range res.Outputs {
-				fmt.Fprintf(&b, "      [%q] = %s\n", k, serializePklValue(v, 3))
+		fmt.Fprintf(&b, "    inputsHash = %s\n", pklString(hash))
+		writeDynamic(&b, "outputs", res.Outputs, 2)
+		if len(res.Dependencies) > 0 {
+			b.WriteString("    dependencies {\n")
+			for _, d := range res.Dependencies {
+				fmt.Fprintf(&b, "      %s\n", pklString(d))
 			}
-			fmt.Fprintf(&b, "    }\n")
-		} else {
-			fmt.Fprintf(&b, "    outputs = new {}\n")
+			b.WriteString("    }\n")
 		}
-
-		fmt.Fprintf(&b, "  }\n")
+		b.WriteString("  }\n")
 	}
-	fmt.Fprintf(&b, "}\n")
+	b.WriteString("}\n")
 
 	return b.String()
+}
+
+// NewLineage returns a random v4 UUID identifying a state's lineage.
+func NewLineage() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	b[6] = (b[6] & 0x0f) | 0x40 // Version 4
+	b[8] = (b[8] & 0x3f) | 0x80 // Variant 10
+	return fmt.Sprintf("%08x-%04x-%04x-%04x-%12x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
+// HashInputs returns a stable SHA-256 of a resource's inputs.
+func HashInputs(inputs map[string]any) string {
+	data, err := json.Marshal(normalize(inputs))
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+func writeDynamic(b *strings.Builder, field string, m map[string]any, indentLevel int) {
+	indent := strings.Repeat("  ", indentLevel)
+	if len(m) == 0 {
+		fmt.Fprintf(b, "%s%s {}\n", indent, field)
+		return
+	}
+	fmt.Fprintf(b, "%s%s {\n", indent, field)
+	writeEntries(b, m, indentLevel+1)
+	fmt.Fprintf(b, "%s}\n", indent)
+}
+
+func writeEntries(b *strings.Builder, m map[string]any, indentLevel int) {
+	indent := strings.Repeat("  ", indentLevel)
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		fmt.Fprintf(b, "%s[%s] = %s\n", indent, pklString(k), serializePklValue(m[k], indentLevel))
+	}
 }
 
 // serializePklValue recursively serializes a Go value to PKL syntax.
@@ -157,55 +205,124 @@ func serializePklValue(v any, indentLevel int) string {
 	indent := strings.Repeat("  ", indentLevel)
 
 	switch val := v.(type) {
-	case string:
-		return fmt.Sprintf("%q", val)
-	case bool:
-		return fmt.Sprintf("%t", val)
-	case int:
-		return fmt.Sprintf("%d", val)
-	case int64:
-		return fmt.Sprintf("%d", val)
-	case float64:
-		if val == float64(int64(val)) {
-			return fmt.Sprintf("%d", int64(val))
-		}
-		return fmt.Sprintf("%g", val)
 	case nil:
 		return "null"
+	case string:
+		return pklString(val)
+	case bool:
+		return strconv.FormatBool(val)
+	case int:
+		return strconv.Itoa(val)
+	case int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
+		return fmt.Sprintf("%d", val)
+	case float32:
+		return formatFloat(float64(val))
+	case float64:
+		return formatFloat(val)
 	case map[string]any:
 		if len(val) == 0 {
-			return "new {}"
+			return "new Mapping {}"
 		}
 		var b strings.Builder
-		b.WriteString("new {\n")
-		for k, v := range val {
-			b.WriteString(fmt.Sprintf("%s  [%q] = %s\n", indent, k, serializePklValue(v, indentLevel+1)))
-		}
+		b.WriteString("new Mapping {\n")
+		writeEntries(&b, val, indentLevel+1)
 		b.WriteString(indent + "}")
 		return b.String()
 	case map[any]any:
-		if len(val) == 0 {
-			return "new {}"
-		}
-		var b strings.Builder
-		b.WriteString("new {\n")
-		for k, v := range val {
-			b.WriteString(fmt.Sprintf("%s  [%q] = %s\n", indent, fmt.Sprintf("%v", k), serializePklValue(v, indentLevel+1)))
-		}
-		b.WriteString(indent + "}")
-		return b.String()
+		return serializePklValue(normalize(val), indentLevel)
 	case []any:
 		if len(val) == 0 {
 			return "new Listing {}"
 		}
 		var b strings.Builder
 		b.WriteString("new Listing {\n")
-		for _, v := range val {
-			b.WriteString(fmt.Sprintf("%s  %s\n", indent, serializePklValue(v, indentLevel+1)))
+		for _, item := range val {
+			fmt.Fprintf(&b, "%s  %s\n", indent, serializePklValue(item, indentLevel+1))
 		}
 		b.WriteString(indent + "}")
 		return b.String()
 	default:
-		return fmt.Sprintf("%q", fmt.Sprintf("%v", val))
+		// Fall back to the JSON shape of the value (structs, typed slices, ...).
+		data, err := json.Marshal(val)
+		if err != nil {
+			return pklString(fmt.Sprintf("%v", val))
+		}
+		var generic any
+		if err := json.Unmarshal(data, &generic); err != nil {
+			return pklString(string(data))
+		}
+		return serializePklValue(generic, indentLevel)
+	}
+}
+
+func formatFloat(f float64) string {
+	if math.IsNaN(f) {
+		return "NaN"
+	}
+	if math.IsInf(f, 1) {
+		return "Infinity"
+	}
+	if math.IsInf(f, -1) {
+		return "-Infinity"
+	}
+	if f == math.Trunc(f) && math.Abs(f) < 1e15 {
+		return strconv.FormatInt(int64(f), 10)
+	}
+	return strconv.FormatFloat(f, 'g', -1, 64)
+}
+
+// pklString renders s as a PKL string literal. PKL escapes differ from Go's
+// (e.g. `\u{...}` instead of `\uXXXX`, and `\(` starts interpolation), so
+// Go's %q cannot be used.
+func pklString(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '"':
+			b.WriteString(`\"`)
+		case '\\':
+			b.WriteString(`\\`)
+		case '\n':
+			b.WriteString(`\n`)
+		case '\r':
+			b.WriteString(`\r`)
+		case '\t':
+			b.WriteString(`\t`)
+		default:
+			if r < 0x20 || r == 0x7f || r == utf8.RuneError {
+				fmt.Fprintf(&b, `\u{%x}`, r)
+			} else {
+				b.WriteRune(r)
+			}
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
+}
+
+// normalize converts PKL-decoded map[any]any values into JSON-friendly maps.
+func normalize(v any) any {
+	switch val := v.(type) {
+	case map[any]any:
+		m := make(map[string]any, len(val))
+		for k, item := range val {
+			m[fmt.Sprintf("%v", k)] = normalize(item)
+		}
+		return m
+	case map[string]any:
+		m := make(map[string]any, len(val))
+		for k, item := range val {
+			m[k] = normalize(item)
+		}
+		return m
+	case []any:
+		out := make([]any, len(val))
+		for i, item := range val {
+			out[i] = normalize(item)
+		}
+		return out
+	default:
+		return val
 	}
 }

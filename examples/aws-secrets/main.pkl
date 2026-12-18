@@ -14,6 +14,7 @@ aws {
 
   secretVersions = new Listing {
     new SecretsManager.SecretVersion {
+      name = "secret-version"
       secretId = "ptr://aws:SecretsManager.Secret/my-app-secret/name" // Name reference
       secretString = "{\"username\":\"admin\",\"password\":\"password123\"}"
     }

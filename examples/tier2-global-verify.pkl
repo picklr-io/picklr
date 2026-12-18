@@ -26,6 +26,7 @@ aws {
 
   globalAcceleratorListeners = new Listing {
     new GlobalAccelerator.Listener {
+      name = "listener"
       acceleratorArn = "arn:aws:globalaccelerator::123456789012:accelerator/a-12345678" // Placeholder ARN
       protocol = "TCP"
       clientAffinity = "NONE"
@@ -44,6 +45,7 @@ aws {
 
   endpointGroups = new Listing {
     new GlobalAccelerator.EndpointGroup {
+      name = "endpoint-group"
       listenerArn = "arn:aws:globalaccelerator::123456789012:accelerator/a-12345678/listener/l-12345678" // Placeholder ARN
       endpointGroupRegion = "us-east-1"
       trafficDialPercentage = 100.0

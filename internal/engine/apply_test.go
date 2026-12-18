@@ -271,10 +271,10 @@ func TestApplyPlan_ResolveReferences(t *testing.T) {
 	}
 
 	// Test resolving a ptr:// reference
-	result := resolveReferences("ptr://null:null_resource/test/id", state)
+	result := resolveReferences("ptr://null_resource/test/id", state)
 	assert.Equal(t, "null-test", result)
 
-	result = resolveReferences("ptr://null:null_resource/test/value", state)
+	result = resolveReferences("ptr://null_resource/test/value", state)
 	assert.Equal(t, "resolved", result)
 
 	// Test non-reference stays unchanged
@@ -283,7 +283,7 @@ func TestApplyPlan_ResolveReferences(t *testing.T) {
 
 	// Test nested map resolution
 	result = resolveReferences(map[string]any{
-		"ref":  "ptr://null:null_resource/test/id",
+		"ref":  "ptr://null_resource/test/id",
 		"name": "test",
 	}, state)
 	m, ok := result.(map[string]any)
@@ -293,7 +293,7 @@ func TestApplyPlan_ResolveReferences(t *testing.T) {
 
 	// Test list resolution
 	result = resolveReferences([]any{
-		"ptr://null:null_resource/test/id",
+		"ptr://null_resource/test/id",
 		"literal",
 	}, state)
 	list, ok := result.([]any)

@@ -1,10 +1,18 @@
 module picklr.Resource
 
+import "pkl:reflect"
+
 /// Base class for all Picklr resources.
 /// All provider resources must extend this class.
 abstract class Resource {
-  /// The name of this resource.
-  name: String = ""
+  /// The name of this resource. Must be unique among resources of the same type.
+  name: String(!isEmpty)
+
+  /// The fully qualified resource type used by the engine and providers,
+  /// for example "aws:S3.Bucket". Derived from the provider, the schema module,
+  /// and the class name unless a provider sets it explicitly.
+  resourceType: String = let (cls = reflect.Class(this.getClass()))
+    "\(provider):\(cls.enclosingDeclaration.name.split(".").last).\(cls.name)"
 
   /// Provider that manages this resource (e.g., "aws", "docker")
   provider: String
@@ -20,7 +28,7 @@ abstract class Resource {
 
   /// Returns a pointer string to a specific attribute of this resource.
   /// This is used to reference values that are not known until runtime (e.g., IDs).
-  function output(attribute: String): String = "ptr://${provider}:${type}/${name}/${attribute}"
+  function output(attribute: String): String = "ptr://\(resourceType)/\(name)/\(attribute)"
 }
 
 /// Control over how the resource is created, updated, and destroyed.

@@ -69,8 +69,9 @@ func runOutput(cmd *cobra.Command, args []string) error {
 		data, _ := json.MarshalIndent(s.Outputs, "", "  ")
 		fmt.Println(string(data))
 	} else {
-		for k, v := range s.Outputs {
-			fmt.Printf("%s = %v\n", k, v)
+		for _, k := range sortedKeys(s.Outputs) {
+			v := s.Outputs[k]
+			fmt.Printf("%s = %s\n", k, formatValue(v))
 		}
 	}
 

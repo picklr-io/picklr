@@ -13,9 +13,9 @@ import (
 // SES Email Identity
 
 type EmailIdentityConfig struct {
-	EmailIdentity        string               `json:"email_identity"`
+	EmailIdentity         string              `json:"email_identity"`
 	DkimSigningAttributes *DkimSigningAttrCfg `json:"dkim_signing_attributes"`
-	Tags                 map[string]string    `json:"tags"`
+	Tags                  map[string]string   `json:"tags"`
 }
 
 type DkimSigningAttrCfg struct {
@@ -25,9 +25,9 @@ type DkimSigningAttrCfg struct {
 }
 
 type EmailIdentityState struct {
-	EmailIdentity        string `json:"emailIdentity"`
-	IdentityType         string `json:"identityType"`
-	VerifiedForSendingStatus bool `json:"verifiedForSendingStatus"`
+	EmailIdentity            string `json:"emailIdentity"`
+	IdentityType             string `json:"identityType"`
+	VerifiedForSendingStatus bool   `json:"verifiedForSendingStatus"`
 }
 
 func (p *Provider) applyEmailIdentity(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
@@ -83,8 +83,8 @@ func (p *Provider) applyEmailIdentity(ctx context.Context, req *pb.ApplyRequest)
 	}
 
 	newState := EmailIdentityState{
-		EmailIdentity:        desired.EmailIdentity,
-		IdentityType:         string(resp.IdentityType),
+		EmailIdentity:            desired.EmailIdentity,
+		IdentityType:             string(resp.IdentityType),
 		VerifiedForSendingStatus: resp.VerifiedForSendingStatus,
 	}
 	stateJSON, _ := json.Marshal(newState)
@@ -95,11 +95,11 @@ func (p *Provider) applyEmailIdentity(ctx context.Context, req *pb.ApplyRequest)
 // SES Configuration Set
 
 type SESConfigSetConfig struct {
-	ConfigurationSetName    string            `json:"configuration_set_name"`
-	SendingEnabled          bool              `json:"sending_enabled"`
-	ReputationMetricsEnabled bool             `json:"reputation_metrics_enabled"`
-	TlsPolicy              string            `json:"tls_policy"`
-	Tags                   map[string]string  `json:"tags"`
+	ConfigurationSetName     string            `json:"configuration_set_name"`
+	SendingEnabled           bool              `json:"sending_enabled"`
+	ReputationMetricsEnabled bool              `json:"reputation_metrics_enabled"`
+	TlsPolicy                string            `json:"tls_policy"`
+	Tags                     map[string]string `json:"tags"`
 }
 
 type SESConfigSetState struct {

@@ -119,7 +119,11 @@ func (e *Engine) ApplyPlanWithCallback(ctx context.Context, plan *ir.Plan, state
 	}
 
 	state.Serial++
-	state.Outputs = plan.Outputs
+	if plan.Outputs != nil {
+		if resolved, ok := resolveReferences(normalizeValue(plan.Outputs), state).(map[string]any); ok {
+			state.Outputs = resolved
+		}
+	}
 
 	if len(errs) > 0 {
 		return state, fmt.Errorf("%d resource(s) failed: %w", len(errs), errors.Join(errs...))
@@ -298,7 +302,7 @@ func (e *Engine) applyChange(ctx context.Context, change *ir.ResourceChange, sta
 	if idx, ok := (*stateIndex)[addr]; ok {
 		priorState := state.Resources[idx]
 		if priorState.Outputs != nil {
-			priorJSON, _ = json.Marshal(priorState.Outputs)
+			priorJSON, _ = json.Marshal(normalizeValue(priorState.Outputs))
 		}
 	}
 	mu.Unlock()
@@ -342,11 +346,12 @@ func (e *Engine) applyChange(ctx context.Context, change *ir.ResourceChange, sta
 		}
 
 		newResState := &ir.ResourceState{
-			Type:     typ,
-			Name:     name,
-			Provider: provName,
-			Inputs:   change.Desired.Properties,
-			Outputs:  outputs,
+			Type:         typ,
+			Name:         name,
+			Provider:     provName,
+			Inputs:       change.Desired.Properties,
+			Outputs:      outputs,
+			Dependencies: ResourceDependencies(change.Desired),
 		}
 
 		mu.Lock()
@@ -401,7 +406,7 @@ func resolveReferences(val any, state *ir.State) any {
 	case string:
 		if len(v) > 6 && v[:6] == "ptr://" {
 			for _, res := range state.Resources {
-				matchPrefix := fmt.Sprintf("ptr://%s:%s/%s/", res.Provider, res.Type, res.Name)
+				matchPrefix := fmt.Sprintf("ptr://%s/%s/", res.Type, res.Name)
 				if len(v) > len(matchPrefix) && v[:len(matchPrefix)] == matchPrefix {
 					attr := v[len(matchPrefix):]
 					if val, ok := res.Outputs[attr]; ok {

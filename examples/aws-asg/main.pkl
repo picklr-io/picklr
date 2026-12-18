@@ -9,6 +9,7 @@ aws {
   // 1. VPC & Subnet (Dependencies)
   vpcs = new Listing {
     new EC2.Vpc {
+      name = "asg-vpc"
       cidrBlock = "10.0.0.0/16"
       tags = new Mapping { ["Name"] = "asg-vpc" }
     }
@@ -16,6 +17,7 @@ aws {
 
   subnets = new Listing {
     new EC2.Subnet {
+      name = "asg-subnet-1"
       vpcId = "ptr://aws:EC2.Vpc/asg-vpc/id"
       cidrBlock = "10.0.1.0/24"
       availabilityZone = "us-east-1a"

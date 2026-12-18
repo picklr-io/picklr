@@ -13,21 +13,21 @@ import (
 // ElastiCache Replication Group
 
 type ReplicationGroupConfig struct {
-	ReplicationGroupId          string   `json:"replication_group_id"`
-	ReplicationGroupDescription string   `json:"replication_group_description"`
-	NodeType                    string   `json:"node_type"`
-	NumCacheClusters            int32    `json:"num_cache_clusters"`
-	Port                        int32    `json:"port"`
-	ParameterGroupName          string   `json:"parameter_group_name"`
-	SubnetGroupName             string   `json:"subnet_group_name"`
-	SecurityGroupIds            []string `json:"security_group_ids"`
-	AutomaticFailoverEnabled    bool     `json:"automatic_failover_enabled"`
-	MultiAzEnabled              bool     `json:"multi_az_enabled"`
-	AtRestEncryptionEnabled     bool     `json:"at_rest_encryption_enabled"`
-	TransitEncryptionEnabled    bool     `json:"transit_encryption_enabled"`
-	EngineVersion               string   `json:"engine_version"`
-	SnapshotRetentionLimit      *int32   `json:"snapshot_retention_limit"`
-	SnapshotWindow              string   `json:"snapshot_window"`
+	ReplicationGroupId          string            `json:"replication_group_id"`
+	ReplicationGroupDescription string            `json:"replication_group_description"`
+	NodeType                    string            `json:"node_type"`
+	NumCacheClusters            int32             `json:"num_cache_clusters"`
+	Port                        int32             `json:"port"`
+	ParameterGroupName          string            `json:"parameter_group_name"`
+	SubnetGroupName             string            `json:"subnet_group_name"`
+	SecurityGroupIds            []string          `json:"security_group_ids"`
+	AutomaticFailoverEnabled    bool              `json:"automatic_failover_enabled"`
+	MultiAzEnabled              bool              `json:"multi_az_enabled"`
+	AtRestEncryptionEnabled     bool              `json:"at_rest_encryption_enabled"`
+	TransitEncryptionEnabled    bool              `json:"transit_encryption_enabled"`
+	EngineVersion               string            `json:"engine_version"`
+	SnapshotRetentionLimit      *int32            `json:"snapshot_retention_limit"`
+	SnapshotWindow              string            `json:"snapshot_window"`
 	Tags                        map[string]string `json:"tags"`
 }
 
@@ -122,24 +122,24 @@ func (p *Provider) applyReplicationGroup(ctx context.Context, req *pb.ApplyReque
 // ElastiCache Cluster
 
 type CacheClusterConfig struct {
-	ClusterId          string   `json:"cluster_id"`
-	Engine             string   `json:"engine"`
-	NodeType           string   `json:"node_type"`
-	NumCacheNodes      int32    `json:"num_cache_nodes"`
-	Port               int32    `json:"port"`
-	ParameterGroupName string   `json:"parameter_group_name"`
-	SubnetGroupName    string   `json:"subnet_group_name"`
-	SecurityGroupIds   []string `json:"security_group_ids"`
-	EngineVersion      string   `json:"engine_version"`
-	AvailabilityZone   string   `json:"availability_zone"`
+	ClusterId          string            `json:"cluster_id"`
+	Engine             string            `json:"engine"`
+	NodeType           string            `json:"node_type"`
+	NumCacheNodes      int32             `json:"num_cache_nodes"`
+	Port               int32             `json:"port"`
+	ParameterGroupName string            `json:"parameter_group_name"`
+	SubnetGroupName    string            `json:"subnet_group_name"`
+	SecurityGroupIds   []string          `json:"security_group_ids"`
+	EngineVersion      string            `json:"engine_version"`
+	AvailabilityZone   string            `json:"availability_zone"`
 	Tags               map[string]string `json:"tags"`
 }
 
 type CacheClusterState struct {
-	ClusterId        string `json:"clusterId"`
-	ARN              string `json:"arn"`
-	Endpoint         string `json:"endpoint"`
-	ConfigEndpoint   string `json:"configEndpoint"`
+	ClusterId      string `json:"clusterId"`
+	ARN            string `json:"arn"`
+	Endpoint       string `json:"endpoint"`
+	ConfigEndpoint string `json:"configEndpoint"`
 }
 
 func (p *Provider) applyCacheCluster(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
@@ -218,9 +218,9 @@ func (p *Provider) applyCacheCluster(ctx context.Context, req *pb.ApplyRequest) 
 // ElastiCache Subnet Group
 
 type CacheSubnetGroupConfig struct {
-	SubnetGroupName string   `json:"subnet_group_name"`
-	Description     string   `json:"description"`
-	SubnetIds       []string `json:"subnet_ids"`
+	SubnetGroupName string            `json:"subnet_group_name"`
+	Description     string            `json:"description"`
+	SubnetIds       []string          `json:"subnet_ids"`
 	Tags            map[string]string `json:"tags"`
 }
 
@@ -284,11 +284,11 @@ func (p *Provider) applyCacheSubnetGroup(ctx context.Context, req *pb.ApplyReque
 // ElastiCache Parameter Group
 
 type CacheParameterGroupConfig struct {
-	ParameterGroupName string              `json:"parameter_group_name"`
-	Family             string              `json:"family"`
-	Description        string              `json:"description"`
-	Parameters         []CacheParamEntry   `json:"parameters"`
-	Tags               map[string]string   `json:"tags"`
+	ParameterGroupName string            `json:"parameter_group_name"`
+	Family             string            `json:"family"`
+	Description        string            `json:"description"`
+	Parameters         []CacheParamEntry `json:"parameters"`
+	Tags               map[string]string `json:"tags"`
 }
 
 type CacheParamEntry struct {

@@ -167,13 +167,13 @@ func TestSerializePklValue(t *testing.T) {
 		{
 			name:     "empty map",
 			input:    map[string]any{},
-			contains: []string{"new {}"},
+			contains: []string{"new Mapping {}"},
 		},
 		{
 			name:  "nested map",
 			input: map[string]any{"key": "val"},
 			contains: []string{
-				"new {",
+				"new Mapping {",
 				`"key"`,
 				`"val"`,
 			},

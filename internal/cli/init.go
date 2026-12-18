@@ -1,11 +1,12 @@
 package cli
 
 import (
-	"crypto/rand"
 	"fmt"
 	"os"
 	"path/filepath"
 
+	"github.com/picklr-io/picklr/internal/ir"
+	"github.com/picklr-io/picklr/internal/state"
 	"github.com/spf13/cobra"
 )
 
@@ -28,19 +29,22 @@ func runInit(cmd *cobra.Command, args []string) error {
 		content := `// Picklr configuration
 // See: https://github.com/picklr-io/picklr
 
-amends "picklr:Config"
+amends "picklr:/Config.pkl"
 
-providers {
-  // Add your provider configurations here
-}
+// Import resource schemas from the schemas bundled with picklr, e.g.:
+// import "picklr:/aws/S3.pkl"
+// import "picklr:/null/Resource.pkl"
 
-resources {
-  // Add your resources here
-}
+// Provider blocks group typed resources, e.g.:
+// aws {
+//   region = "us-east-1"
+//   buckets { new S3.Bucket { name = "logs"; bucket = "my-logs-bucket" } }
+// }
 
-outputs {
-  // Add your outputs here
-}
+// Resources that don't belong to a provider block can be listed directly.
+resources {}
+
+outputs {}
 `
 		if err := os.WriteFile(mainPkl, []byte(content), 0644); err != nil {
 			return fmt.Errorf("failed to create %s: %w", mainPkl, err)
@@ -51,18 +55,7 @@ outputs {
 	// Create empty state file with UUID lineage
 	statePath := filepath.Join(".picklr", "state.pkl")
 	if _, err := os.Stat(statePath); os.IsNotExist(err) {
-		lineage := generateUUID()
-		content := fmt.Sprintf(`// Picklr state file - DO NOT EDIT MANUALLY unless you know what you're doing
-amends "picklr:State"
-
-version = 1
-serial = 0
-lineage = %q
-
-resources {}
-
-outputs {}
-`, lineage)
+		content := state.SerializeState(&ir.State{Version: 1, Lineage: state.NewLineage()})
 		if err := os.WriteFile(statePath, []byte(content), 0644); err != nil {
 			return fmt.Errorf("failed to create state file: %w", err)
 		}
@@ -76,14 +69,4 @@ outputs {}
 	fmt.Println("  3. Run 'picklr apply' to create your infrastructure")
 
 	return nil
-}
-
-// generateUUID generates a v4 UUID without external dependencies.
-func generateUUID() string {
-	b := make([]byte, 16)
-	rand.Read(b)
-	b[6] = (b[6] & 0x0f) | 0x40 // Version 4
-	b[8] = (b[8] & 0x3f) | 0x80 // Variant 10
-	return fmt.Sprintf("%08x-%04x-%04x-%04x-%12x",
-		b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }

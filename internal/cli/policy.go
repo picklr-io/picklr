@@ -57,7 +57,7 @@ type PolicyRule struct {
 	Name         string `json:"name"`
 	Description  string `json:"description"`
 	ResourceType string `json:"resource_type"` // empty = all types
-	Condition    string `json:"condition"`      // deny_action, property_equals, property_not_equals, require_property
+	Condition    string `json:"condition"`     // deny_action, property_equals, property_not_equals, require_property
 	Property     string `json:"property"`
 	Value        string `json:"value"`
 	Severity     string `json:"severity"` // "error", "warning"

@@ -7,7 +7,7 @@ Picklr uses [PKL](https://pkl-lang.org/) as its configuration language, providin
 A Picklr configuration file amends the `Config.pkl` schema:
 
 ```pkl
-amends "../../pkg/schemas/Config.pkl"
+amends "picklr:/Config.pkl"
 
 // Provider-specific resource blocks
 aws {
@@ -40,7 +40,7 @@ Resources are the core building blocks. Each resource has:
 Provider schemas define typed resource classes. Using typed resources gives you autocompletion and compile-time validation:
 
 ```pkl
-import "../../pkg/schemas/aws/S3.pkl"
+import "picklr:/aws/S3.pkl"
 
 new S3.Bucket {
   name = "logs"
@@ -183,7 +183,7 @@ new {
 Picklr supports a module schema (`Module.pkl`) for creating reusable infrastructure packages:
 
 ```pkl
-amends "../../pkg/schemas/Module.pkl"
+amends "picklr:/Module.pkl"
 
 moduleName = "vpc-network"
 moduleVersion = "1.0.0"

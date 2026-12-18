@@ -5,19 +5,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/netip"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/docker/docker/api/types"
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/image"
-	"github.com/docker/docker/api/types/network"
-	"github.com/docker/docker/api/types/volume"
-	"github.com/docker/docker/client"
-	"github.com/docker/docker/pkg/archive"
-	"github.com/docker/go-connections/nat"
-	v1 "github.com/opencontainers/image-spec/specs-go/v1"
+	cerrdefs "github.com/containerd/errdefs"
+	"github.com/moby/go-archive"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
+	"github.com/moby/moby/client"
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
 	"github.com/picklr-io/picklr/providers/internal/changes"
 )
@@ -35,7 +32,7 @@ func (p *Provider) ensureClient() error {
 	if p.client != nil {
 		return nil
 	}
-	cli, err := client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())
+	cli, err := client.New(client.FromEnv)
 	if err != nil {
 		return err
 	}
@@ -100,8 +97,8 @@ func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadRespo
 		if err := p.ensureClient(); err != nil {
 			return nil, err
 		}
-		if _, err := p.client.ContainerInspect(ctx, req.Id); err != nil {
-			if client.IsErrNotFound(err) {
+		if _, err := p.client.ContainerInspect(ctx, req.Id, client.ContainerInspectOptions{}); err != nil {
+			if cerrdefs.IsNotFound(err) {
 				return &pb.ReadResponse{Exists: false}, nil
 			}
 			return nil, fmt.Errorf("failed to inspect container: %w", err)
@@ -137,9 +134,9 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
 		}
 		if prior.ID != "" {
-			_, err := p.client.ImageRemove(ctx, prior.ID, image.RemoveOptions{Force: true})
+			_, err := p.client.ImageRemove(ctx, prior.ID, client.ImageRemoveOptions{Force: true})
 			if err != nil {
-				if !client.IsErrNotFound(err) {
+				if !cerrdefs.IsNotFound(err) {
 					return nil, fmt.Errorf("failed to remove image: %w", err)
 				}
 			}
@@ -159,7 +156,7 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 			return nil, fmt.Errorf("failed to create build context tar: %w", err)
 		}
 
-		opts := types.ImageBuildOptions{
+		opts := client.ImageBuildOptions{
 			Tags:       []string{desired.Name},
 			Dockerfile: desired.Dockerfile,
 			Remove:     true,
@@ -175,7 +172,7 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		io.Copy(io.Discard, resp.Body)
 	} else {
 		// PULL only
-		reader, err := p.client.ImagePull(ctx, desired.Name, image.PullOptions{})
+		reader, err := p.client.ImagePull(ctx, desired.Name, client.ImagePullOptions{})
 		if err != nil {
 			return nil, fmt.Errorf("failed to pull image: %w", err)
 		}
@@ -184,7 +181,7 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 	}
 
 	// Inspect to get ID
-	inspect, _, err := p.client.ImageInspectWithRaw(ctx, desired.Name)
+	inspect, err := p.client.ImageInspect(ctx, desired.Name)
 	if err != nil {
 		return nil, fmt.Errorf("failed to inspect built image: %w", err)
 	}
@@ -207,9 +204,9 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 
 		if prior.ID != "" {
 			timeout := 10 // seconds
-			_ = p.client.ContainerStop(ctx, prior.ID, container.StopOptions{Timeout: &timeout})
-			if err := p.client.ContainerRemove(ctx, prior.ID, container.RemoveOptions{Force: true}); err != nil {
-				if !client.IsErrNotFound(err) {
+			_, _ = p.client.ContainerStop(ctx, prior.ID, client.ContainerStopOptions{Timeout: &timeout})
+			if _, err := p.client.ContainerRemove(ctx, prior.ID, client.ContainerRemoveOptions{Force: true}); err != nil {
+				if !cerrdefs.IsNotFound(err) {
 					return nil, fmt.Errorf("failed to remove container: %w", err)
 				}
 			}
@@ -222,22 +219,25 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
 	}
 
-	reader, err := p.client.ImagePull(ctx, desired.Image, image.PullOptions{})
+	reader, err := p.client.ImagePull(ctx, desired.Image, client.ImagePullOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("failed to pull image %s: %w", desired.Image, err)
 	}
 	io.Copy(io.Discard, reader)
 	reader.Close()
 
-	portBindings := nat.PortMap{}
+	portBindings := network.PortMap{}
+	exposed := network.PortSet{}
 	for hostPort, containerPort := range desired.Ports {
-		p := nat.Port(fmt.Sprintf("%d/tcp", containerPort))
-		portBindings[p] = []nat.PortBinding{
-			{
-				HostIP:   "0.0.0.0",
-				HostPort: hostPort,
-			},
+		port, err := network.ParsePort(fmt.Sprintf("%d/tcp", containerPort))
+		if err != nil {
+			return nil, fmt.Errorf("invalid container port %d: %w", containerPort, err)
 		}
+		exposed[port] = struct{}{}
+		portBindings[port] = append(portBindings[port], network.PortBinding{
+			HostIP:   netip.IPv4Unspecified(),
+			HostPort: hostPort,
+		})
 	}
 
 	var binds []string
@@ -287,12 +287,13 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	}
 
 	config := &container.Config{
-		Image:      desired.Image,
-		Cmd:        desired.Command,
-		Env:        mapToEnvList(desired.Env),
-		Labels:     desired.Labels,
-		WorkingDir: desired.WorkingDir,
-		User:       desired.User,
+		Image:        desired.Image,
+		ExposedPorts: exposed,
+		Cmd:          desired.Command,
+		Env:          mapToEnvList(desired.Env),
+		Labels:       desired.Labels,
+		WorkingDir:   desired.WorkingDir,
+		User:         desired.User,
 	}
 
 	if desired.Healthcheck != nil {
@@ -314,18 +315,16 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		}
 	}
 
-	resp, err := p.client.ContainerCreate(ctx,
-		config,
-		hostConfig,
-		&network.NetworkingConfig{},
-		&v1.Platform{},
-		desired.Name,
-	)
+	resp, err := p.client.ContainerCreate(ctx, client.ContainerCreateOptions{
+		Config:     config,
+		HostConfig: hostConfig,
+		Name:       desired.Name,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create container: %w", err)
 	}
 
-	if err := p.client.ContainerStart(ctx, resp.ID, container.StartOptions{}); err != nil {
+	if _, err := p.client.ContainerStart(ctx, resp.ID, client.ContainerStartOptions{}); err != nil {
 		return nil, fmt.Errorf("failed to start container: %w", err)
 	}
 
@@ -346,8 +345,8 @@ func (p *Provider) applyNetwork(ctx context.Context, req *pb.ApplyRequest) (*pb.
 			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
 		}
 		if prior.ID != "" {
-			if err := p.client.NetworkRemove(ctx, prior.ID); err != nil {
-				if !client.IsErrNotFound(err) {
+			if _, err := p.client.NetworkRemove(ctx, prior.ID, client.NetworkRemoveOptions{}); err != nil {
+				if !cerrdefs.IsNotFound(err) {
 					return nil, fmt.Errorf("failed to remove network: %w", err)
 				}
 			}
@@ -360,11 +359,10 @@ func (p *Provider) applyNetwork(ctx context.Context, req *pb.ApplyRequest) (*pb.
 		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
 	}
 
-	resp, err := p.client.NetworkCreate(ctx, desired.Name, types.NetworkCreate{
+	resp, err := p.client.NetworkCreate(ctx, desired.Name, client.NetworkCreateOptions{
 		Driver:   desired.Driver,
 		Internal: desired.Internal,
 		Labels:   desired.Labels,
-		// CheckDuplicate removed in newer SDK
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create network: %w", err)
@@ -387,8 +385,8 @@ func (p *Provider) applyVolume(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
 		}
 		if prior.Name != "" {
-			if err := p.client.VolumeRemove(ctx, prior.Name, true); err != nil {
-				if !client.IsErrNotFound(err) {
+			if _, err := p.client.VolumeRemove(ctx, prior.Name, client.VolumeRemoveOptions{Force: true}); err != nil {
+				if !cerrdefs.IsNotFound(err) {
 					return nil, fmt.Errorf("failed to remove volume: %w", err)
 				}
 			}
@@ -401,7 +399,7 @@ func (p *Provider) applyVolume(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
 	}
 
-	vol, err := p.client.VolumeCreate(ctx, volume.CreateOptions{
+	vol, err := p.client.VolumeCreate(ctx, client.VolumeCreateOptions{
 		Name:   desired.Name,
 		Driver: desired.Driver,
 	})
@@ -410,8 +408,8 @@ func (p *Provider) applyVolume(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 	}
 
 	newState := VolumeState{
-		Name:   vol.Name,
-		Driver: vol.Driver,
+		Name:   vol.Volume.Name,
+		Driver: vol.Volume.Driver,
 	}
 	stateJSON, _ := json.Marshal(newState)
 

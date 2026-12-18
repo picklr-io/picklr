@@ -47,7 +47,7 @@ picklr apply           # apply them (asks for confirmation)
 picklr destroy         # tear everything down
 ```
 
-Schemas are bundled in the binary and imported through the `picklr:` scheme, for example `import "picklr:/aws/S3.pkl"`.
+Schemas are bundled in the binary and imported through the `picklr:` scheme, for example `import "picklr:/aws/S3.pkl"`. For editor completion, import the same schemas from the Pkl package published with each release (see [editor support](docs/getting-started.md#editor-support)).
 
 ## Commands
 

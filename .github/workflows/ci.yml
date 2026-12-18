@@ -35,6 +35,9 @@ jobs:
             echo "These files need gofmt:"; echo "$unformatted"; exit 1
           fi
 
+      - name: Check the schemas package
+        run: pkl project package pkg/schemas --skip-publish-check --output-path "$RUNNER_TEMP/pkl-package"
+
       - name: Vet
         run: go vet ./...
 

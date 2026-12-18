@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "resolvedDependencies": {
-    "package://github.com/picklr-io/picklr/pkg/schemas@0": {
+    "package://github.com/picklr-io/picklr/releases/download/v0.0.0-dev/picklr@0": {
       "type": "local",
-      "uri": "projectpackage://github.com/picklr-io/picklr/pkg/schemas@0.0.1",
+      "uri": "projectpackage://github.com/picklr-io/picklr/releases/download/v0.0.0-dev/picklr@0.0.0-dev",
       "path": "../../pkg/schemas"
     }
   }

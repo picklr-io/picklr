@@ -5,7 +5,7 @@ This guide walks you through installing Picklr, creating your first project, and
 ## Prerequisites
 
 - **PKL CLI 0.25+** on your `PATH` — Picklr evaluates configurations with it. Install from [pkl-lang.org](https://pkl-lang.org/main/current/pkl-cli/index.html)
-- **Go 1.24+** — only if you install with `go install` or build from source
+- **Go 1.26+** — only if you install with `go install` or build from source
 - **Cloud credentials** — AWS credentials configured (for AWS resources)
 
 ## Installation

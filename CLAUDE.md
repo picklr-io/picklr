@@ -5,7 +5,7 @@
 Picklr is a type-safe Infrastructure as Code (IaC) tool built on Apple's [PKL](https://pkl-lang.org/) configuration language and Go. It provides a declarative way to manage cloud infrastructure with type-safe resource definitions, Git-native state management, and human-readable plans and state files.
 
 **Module path:** `github.com/picklr-io/picklr`
-**Go version:** 1.24.1
+**Go version:** 1.25
 **Key dependencies:** pkl-go, aws-sdk-go-v2, docker/docker, cobra, protobuf/gRPC, testify
 
 ## Repository Structure

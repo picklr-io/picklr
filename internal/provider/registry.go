@@ -1,8 +1,14 @@
 package provider
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
+	"sort"
 	"sync"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/picklr-io/picklr/pkg/proto/provider"
 	"github.com/picklr-io/picklr/providers/aws"
@@ -59,4 +65,42 @@ func (r *Registry) Get(name string) (provider.ProviderServer, error) {
 		return nil, fmt.Errorf("provider not loaded: %s", name)
 	}
 	return p, nil
+}
+
+// Configure passes each loaded provider its settings (from the config's
+// provider blocks or from state). Providers without settings are left alone,
+// as are providers that don't implement Configure.
+func (r *Registry) Configure(ctx context.Context, configs map[string]any) error {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	names := make([]string, 0, len(r.providers))
+	for name := range r.providers {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	for _, name := range names {
+		cfg, ok := configs[name]
+		if !ok || cfg == nil {
+			continue
+		}
+		data, err := json.Marshal(cfg)
+		if err != nil {
+			return fmt.Errorf("provider %s: invalid configuration: %w", name, err)
+		}
+		resp, err := r.providers[name].Configure(ctx, &provider.ConfigureRequest{ConfigJson: data})
+		if err != nil {
+			if status.Code(err) == codes.Unimplemented {
+				continue
+			}
+			return fmt.Errorf("configuring provider %s: %w", name, err)
+		}
+		for _, d := range resp.GetDiagnostics() {
+			if d.Severity == provider.Diagnostic_ERROR {
+				return fmt.Errorf("configuring provider %s: %s: %s", name, d.Summary, d.Detail)
+			}
+		}
+	}
+	return nil
 }

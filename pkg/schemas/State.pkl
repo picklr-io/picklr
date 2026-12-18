@@ -8,6 +8,9 @@ lineage: String
 resources: Listing<ResourceState> = new {}
 outputs: Mapping<String, Any>?
 
+/// Provider settings used by the last apply, keyed by provider name.
+providers: Mapping<String, Mapping<String, Any>>?
+
 /// The state of a single managed resource.
 class ResourceState {
   /// The resource type (e.g., "aws.s3.Bucket")

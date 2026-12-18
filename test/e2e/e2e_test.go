@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -203,6 +204,24 @@ aws {
 	assert.Contains(t, out, "aws:S3.Bucket.logs will be created")
 	assert.Contains(t, out, "aws:EC2.Vpc.main will be created")
 	assert.Less(t, strings.Index(out, "aws:EC2.Vpc.main"), strings.Index(out, "aws:EC2.Subnet.a"))
+}
+
+func TestProviderSettings_AWSRegion(t *testing.T) {
+	dir := t.TempDir()
+	writeConfig(t, dir, `amends "picklr:/Config.pkl"
+import "picklr:/aws/S3.pkl"
+
+aws {
+  region = "eu-west-1"
+  buckets { new S3.Bucket { name = "logs"; bucket = "picklr-e2e-logs" } }
+}
+`)
+	out := mustRun(t, dir, "plan", "--json")
+	var plan struct {
+		Providers map[string]map[string]any `json:"providers"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &plan), out)
+	assert.Equal(t, "eu-west-1", plan.Providers["aws"]["region"])
 }
 
 // TestExamples plans every example configuration in the repository.

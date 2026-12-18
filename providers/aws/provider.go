@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/acm"
@@ -61,6 +60,12 @@ import (
 
 type Provider struct {
 	pb.UnimplementedProviderServer
+
+	// region and profile come from Configure; empty means the SDK default chain.
+	region  string
+	profile string
+	// clientsReady is set once clients are built for the current region/profile.
+	clientsReady bool
 	s3Client                *s3.Client
 	ec2Client               *ec2.Client
 	iamClient               *iam.Client
@@ -115,15 +120,27 @@ func New() *Provider {
 	return &Provider{}
 }
 
-func (p *Provider) ensureClient(ctx context.Context, region string) error {
-	if p.s3Client != nil && p.ec2Client != nil && p.iamClient != nil && p.lambdaClient != nil && p.dynamodbClient != nil && p.rdsClient != nil && p.sqsClient != nil && p.snsClient != nil && p.ecrClient != nil && p.ecsClient != nil && p.elbv2Client != nil && p.route53Client != nil && p.apigatewayClient != nil && p.cloudfrontClient != nil && p.cloudwatchClient != nil && p.cloudwatchlogsClient != nil && p.kmsClient != nil && p.secretsmanagerClient != nil {
+func (p *Provider) ensureClient(ctx context.Context) error {
+	if p.clientsReady {
 		return nil
 	}
 
-	cfg, err := config.LoadDefaultConfig(ctx, config.WithRegion(region))
-	if err != nil {
-		return fmt.Errorf("unable to load SDK config, %v", err)
+	var opts []func(*config.LoadOptions) error
+	if p.region != "" {
+		opts = append(opts, config.WithRegion(p.region))
 	}
+	if p.profile != "" {
+		opts = append(opts, config.WithSharedConfigProfile(p.profile))
+	}
+	cfg, err := config.LoadDefaultConfig(ctx, opts...)
+	if err != nil {
+		return fmt.Errorf("unable to load AWS SDK config: %w", err)
+	}
+	if cfg.Region == "" {
+		// Nothing configured anywhere (config, AWS_REGION, shared config).
+		cfg.Region = defaultRegion
+	}
+	p.region = cfg.Region
 
 	p.s3Client = s3.NewFromConfig(cfg)
 	p.ec2Client = ec2.NewFromConfig(cfg)
@@ -173,30 +190,34 @@ func (p *Provider) ensureClient(ctx context.Context, region string) error {
 	p.sesv2Client = sesv2.NewFromConfig(cfg)
 	p.cloudtrailClient = cloudtrail.NewFromConfig(cfg)
 
+	p.clientsReady = true
 	return nil
 }
 
-func (p *Provider) Configure(ctx context.Context, req *pb.ConfigureRequest) (*pb.ConfigureResponse, error) {
-	region := "us-east-1"
+const defaultRegion = "us-east-1"
 
-	// Extract region/profile from config JSON if provided
+func (p *Provider) Configure(ctx context.Context, req *pb.ConfigureRequest) (*pb.ConfigureResponse, error) {
+	var provConfig struct {
+		Region  string `json:"region"`
+		Profile string `json:"profile"`
+	}
 	if len(req.ConfigJson) > 0 {
-		var provConfig struct {
-			Region  string `json:"region"`
-			Profile string `json:"profile"`
-		}
-		if err := json.Unmarshal(req.ConfigJson, &provConfig); err == nil {
-			if provConfig.Region != "" {
-				region = provConfig.Region
-			}
-			if provConfig.Profile != "" {
-				// Profile-based config loading is handled by AWS SDK env vars
-				os.Setenv("AWS_PROFILE", provConfig.Profile)
-			}
+		if err := json.Unmarshal(req.ConfigJson, &provConfig); err != nil {
+			return &pb.ConfigureResponse{Diagnostics: []*pb.Diagnostic{{
+				Severity: pb.Diagnostic_ERROR,
+				Summary:  "Invalid AWS provider configuration",
+				Detail:   err.Error(),
+			}}}, nil
 		}
 	}
 
-	if err := p.ensureClient(ctx, region); err != nil {
+	if provConfig.Region != p.region || provConfig.Profile != p.profile || !p.clientsReady {
+		p.region = provConfig.Region
+		p.profile = provConfig.Profile
+		p.clientsReady = false
+	}
+
+	if err := p.ensureClient(ctx); err != nil {
 		return &pb.ConfigureResponse{
 			Diagnostics: []*pb.Diagnostic{
 				{
@@ -210,8 +231,34 @@ func (p *Provider) Configure(ctx context.Context, req *pb.ConfigureRequest) (*pb
 	return &pb.ConfigureResponse{}, nil
 }
 
+// Region returns the region the provider's clients are configured for.
+func (p *Provider) Region() string { return p.region }
+
+// Delete removes a resource. Each apply<Resource> function deletes when it
+// receives no desired configuration, so deletion is routed through Apply.
+func (p *Provider) Delete(ctx context.Context, req *pb.DeleteRequest) (*pb.DeleteResponse, error) {
+	prior := req.CurrentStateJson
+	if len(prior) == 0 && req.Id != "" {
+		prior, _ = json.Marshal(map[string]string{"id": req.Id})
+	}
+	if _, err := p.Apply(ctx, &pb.ApplyRequest{
+		Type:           req.Type,
+		PriorStateJson: prior,
+	}); err != nil {
+		return nil, err
+	}
+	return &pb.DeleteResponse{}, nil
+}
+
+// Read returns the last known state of a resource. Live reads are not yet
+// implemented per resource type, so this reports the resource as present
+// with its recorded state (no drift is detected).
+func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadResponse, error) {
+	return &pb.ReadResponse{NewStateJson: req.CurrentStateJson, Exists: true}, nil
+}
+
 func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanResponse, error) {
-	if err := p.ensureClient(ctx, "us-east-1"); err != nil {
+	if err := p.ensureClient(ctx); err != nil {
 		return nil, err
 	}
 
@@ -239,7 +286,7 @@ func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanRespo
 }
 
 func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
-	if err := p.ensureClient(ctx, "us-east-1"); err != nil {
+	if err := p.ensureClient(ctx); err != nil {
 		return nil, err
 	}
 

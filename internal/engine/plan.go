@@ -50,6 +50,19 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 		}
 	}
 
+	// Configure providers: settings from config win over those recorded in state.
+	providerConfigs := make(map[string]any)
+	for k, v := range state.Providers {
+		providerConfigs[k] = v
+	}
+	for k, v := range cfg.Providers {
+		providerConfigs[k] = v
+	}
+	if err := e.registry.Configure(ctx, providerConfigs); err != nil {
+		return nil, err
+	}
+	plan.Providers = providerConfigs
+
 	// 1.5 Expand for_each/count resources
 	cfg.Resources = ExpandForEach(cfg.Resources)
 

@@ -87,6 +87,7 @@ func (e *Evaluator) LoadConfig(ctx context.Context, entryPoint string, propertie
 	}
 
 	cfg.Outputs = normalizeMap(cfg.Outputs)
+	cfg.Providers = normalizeMap(cfg.Providers)
 	for _, res := range cfg.Resources {
 		res.Properties = normalizeMap(res.Properties)
 		res.ForEach = normalizeMap(res.ForEach)
@@ -111,6 +112,7 @@ func (e *Evaluator) LoadState(ctx context.Context, stateFile string) (*ir.State,
 	// PKL mappings decode as map[any]any, which encoding/json can't marshal.
 	// Normalize once here so every consumer sees JSON-friendly values.
 	state.Outputs = normalizeMap(state.Outputs)
+	state.Providers = normalizeMap(state.Providers)
 	for _, res := range state.Resources {
 		res.Inputs = normalizeMap(res.Inputs)
 		res.Outputs = normalizeMap(res.Outputs)

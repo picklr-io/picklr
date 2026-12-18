@@ -46,6 +46,23 @@ func (e *Engine) ApplyPlanWithCallback(ctx context.Context, plan *ir.Plan, state
 		}
 	}
 
+	// Saved plans carry the provider settings they were made with.
+	if len(plan.Providers) > 0 {
+		for _, change := range plan.Changes {
+			for _, r := range []*ir.Resource{change.Desired, change.Prior} {
+				if r != nil && r.Provider != "" {
+					if err := e.registry.LoadProvider(r.Provider); err != nil {
+						return nil, err
+					}
+				}
+			}
+		}
+		if err := e.registry.Configure(ctx, plan.Providers); err != nil {
+			return nil, err
+		}
+		state.Providers = plan.Providers
+	}
+
 	// Build a lookup map for existing resources in state by address
 	stateIndex := make(map[string]int)
 	for i, res := range state.Resources {

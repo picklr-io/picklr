@@ -80,6 +80,5 @@ func (p *Provider) applyRedshiftCluster(ctx context.Context, req *pb.ApplyReques
 }
 
 func (p *Provider) applyRedshiftSubnetGroup(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
-	// Simplified stub for now
-	return &pb.ApplyResponse{}, nil
+	return nil, fmt.Errorf("%s is not implemented yet", req.Type)
 }

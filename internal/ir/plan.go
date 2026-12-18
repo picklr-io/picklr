@@ -12,6 +12,10 @@ type PlanMetadata struct {
 	Timestamp      string  `pkl:"timestamp" json:"timestamp"`
 	ConfigHash     string  `pkl:"configHash" json:"config_hash,omitempty"`
 	PriorStateHash *string `pkl:"priorStateHash" json:"prior_state_hash,omitempty"`
+	// StateLineage and StateSerial identify the state the plan was made against,
+	// so a saved plan can be rejected once that state has moved on.
+	StateLineage string `pkl:"stateLineage" json:"state_lineage,omitempty"`
+	StateSerial  *int   `pkl:"stateSerial" json:"state_serial,omitempty"`
 }
 
 type ResourceChange struct {

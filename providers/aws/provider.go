@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/acm"
 	"github.com/aws/aws-sdk-go-v2/service/apigateway"
 	"github.com/aws/aws-sdk-go-v2/service/appconfig"
@@ -61,9 +62,13 @@ import (
 type Provider struct {
 	pb.UnimplementedProviderServer
 
-	// region and profile come from Configure; empty means the SDK default chain.
-	region  string
-	profile string
+	// Settings from Configure; empty values mean the SDK default chain.
+	region                string
+	profile               string
+	endpoint              string
+	accessKey             string
+	secretKey             string
+	sharedCredentialsFile string
 	// clientsReady is set once clients are built for the current region/profile.
 	clientsReady            bool
 	s3Client                *s3.Client
@@ -132,6 +137,16 @@ func (p *Provider) ensureClient(ctx context.Context) error {
 	if p.profile != "" {
 		opts = append(opts, config.WithSharedConfigProfile(p.profile))
 	}
+	if p.sharedCredentialsFile != "" {
+		opts = append(opts, config.WithSharedCredentialsFiles([]string{p.sharedCredentialsFile}))
+	}
+	if p.accessKey != "" && p.secretKey != "" {
+		opts = append(opts, config.WithCredentialsProvider(
+			credentials.NewStaticCredentialsProvider(p.accessKey, p.secretKey, "")))
+	}
+	if p.endpoint != "" {
+		opts = append(opts, config.WithBaseEndpoint(p.endpoint))
+	}
 	cfg, err := config.LoadDefaultConfig(ctx, opts...)
 	if err != nil {
 		return fmt.Errorf("unable to load AWS SDK config: %w", err)
@@ -142,7 +157,13 @@ func (p *Provider) ensureClient(ctx context.Context) error {
 	}
 	p.region = cfg.Region
 
-	p.s3Client = s3.NewFromConfig(cfg)
+	p.s3Client = s3.NewFromConfig(cfg, func(o *s3.Options) {
+		// Emulators (LocalStack, moto) and most custom endpoints need path-style
+		// bucket addressing.
+		if p.endpoint != "" || cfg.BaseEndpoint != nil {
+			o.UsePathStyle = true
+		}
+	})
 	p.ec2Client = ec2.NewFromConfig(cfg)
 	p.iamClient = iam.NewFromConfig(cfg)
 	p.lambdaClient = lambda.NewFromConfig(cfg)
@@ -198,8 +219,12 @@ const defaultRegion = "us-east-1"
 
 func (p *Provider) Configure(ctx context.Context, req *pb.ConfigureRequest) (*pb.ConfigureResponse, error) {
 	var provConfig struct {
-		Region  string `json:"region"`
-		Profile string `json:"profile"`
+		Region                string `json:"region"`
+		Profile               string `json:"profile"`
+		Endpoint              string `json:"endpoint"`
+		AccessKey             string `json:"accessKey"`
+		SecretKey             string `json:"secretKey"`
+		SharedCredentialsFile string `json:"sharedCredentialsFile"`
 	}
 	if len(req.ConfigJson) > 0 {
 		if err := json.Unmarshal(req.ConfigJson, &provConfig); err != nil {
@@ -211,11 +236,13 @@ func (p *Provider) Configure(ctx context.Context, req *pb.ConfigureRequest) (*pb
 		}
 	}
 
-	if provConfig.Region != p.region || provConfig.Profile != p.profile || !p.clientsReady {
-		p.region = provConfig.Region
-		p.profile = provConfig.Profile
-		p.clientsReady = false
-	}
+	p.region = provConfig.Region
+	p.profile = provConfig.Profile
+	p.endpoint = provConfig.Endpoint
+	p.accessKey = provConfig.AccessKey
+	p.secretKey = provConfig.SecretKey
+	p.sharedCredentialsFile = provConfig.SharedCredentialsFile
+	p.clientsReady = false
 
 	if err := p.ensureClient(ctx); err != nil {
 		return &pb.ConfigureResponse{

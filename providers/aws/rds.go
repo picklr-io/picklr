@@ -14,10 +14,10 @@ import (
 type DBInstanceConfig struct {
 	Identifier         string `json:"identifier"`
 	Engine             string `json:"engine"`
-	InstanceClass      string `json:"instanceClass"`
-	AllocatedStorage   int    `json:"allocatedStorage"`
-	MasterUsername     string `json:"masterUsername"`
-	MasterUserPassword string `json:"masterUserPassword"`
+	InstanceClass      string `json:"instance_class"`
+	AllocatedStorage   int    `json:"allocated_storage"`
+	MasterUsername     string `json:"master_username"`
+	MasterUserPassword string `json:"master_user_password"`
 }
 
 type DBInstanceState struct {

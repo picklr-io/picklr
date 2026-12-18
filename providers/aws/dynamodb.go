@@ -11,10 +11,10 @@ import (
 )
 
 type TableConfig struct {
-	TableName   string                `json:"tableName"`
+	TableName   string                `json:"table_name"`
 	Attributes  []AttributeDefinition `json:"attributes"`
-	KeySchema   []KeySchemaElement    `json:"keySchema"`
-	BillingMode string                `json:"billingMode"`
+	KeySchema   []KeySchemaElement    `json:"key_schema"`
+	BillingMode string                `json:"billing_mode"`
 }
 
 type AttributeDefinition struct {

@@ -26,6 +26,18 @@ providers: Mapping<String, Mapping<String, Any>> = new {
       when (aws.profile != null) {
         ["profile"] = aws.profile
       }
+      when (aws.endpoint != null) {
+        ["endpoint"] = aws.endpoint
+      }
+      when (aws.accessKey != null) {
+        ["accessKey"] = aws.accessKey
+      }
+      when (aws.secretKey != null) {
+        ["secretKey"] = aws.secretKey
+      }
+      when (aws.sharedCredentialsFile != null) {
+        ["sharedCredentialsFile"] = aws.sharedCredentialsFile
+      }
     }
   }
 }

@@ -12,14 +12,14 @@ import (
 )
 
 type AutoScalingGroupConfig struct {
-	Name           string `json:"name"`
+	Name           string `json:"auto_scaling_group_name"`
 	LaunchTemplate struct {
 		LaunchTemplateName *string `json:"launchTemplateName"`
-	} `json:"launchTemplate"`
-	MinSize           int      `json:"minSize"`
-	MaxSize           int      `json:"maxSize"`
-	DesiredCapacity   *int     `json:"desiredCapacity"`
-	VPCZoneIdentifier *string  `json:"vpcZoneIdentifier"`
+	} `json:"launch_template"`
+	MinSize           int      `json:"min_size"`
+	MaxSize           int      `json:"max_size"`
+	DesiredCapacity   *int     `json:"desired_capacity"`
+	VPCZoneIdentifier *string  `json:"vpc_zone_identifier"`
 	TargetGroupARNs   []string `json:"target_group_arns"`
 }
 

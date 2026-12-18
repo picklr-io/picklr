@@ -12,8 +12,8 @@ import (
 )
 
 type CertificateConfig struct {
-	DomainName       string            `json:"domainName"`
-	ValidationMethod string            `json:"validationMethod"`
+	DomainName       string            `json:"domain_name"`
+	ValidationMethod string            `json:"validation_method"`
 	Tags             map[string]string `json:"tags"`
 }
 
@@ -73,7 +73,7 @@ func (p *Provider) applyCertificate(ctx context.Context, req *pb.ApplyRequest) (
 }
 
 type CertificateValidationConfig struct {
-	CertificateArn string `json:"certificateArn"`
+	CertificateArn string `json:"certificate_arn"`
 }
 
 type CertificateValidationState struct {

@@ -11,7 +11,7 @@ import (
 )
 
 type VpcConfig struct {
-	CidrBlock string            `json:"cidrBlock"`
+	CidrBlock string            `json:"cidr_block"`
 	Tags      map[string]string `json:"tags"`
 }
 
@@ -21,10 +21,10 @@ type VpcState struct {
 }
 
 type SubnetConfig struct {
-	VpcID               string            `json:"vpcId"`
-	CidrBlock           string            `json:"cidrBlock"`
-	AvailabilityZone    string            `json:"availabilityZone"`
-	MapPublicIpOnLaunch bool              `json:"mapPublicIpOnLaunch"`
+	VpcID               string            `json:"vpc_id"`
+	CidrBlock           string            `json:"cidr_block"`
+	AvailabilityZone    string            `json:"availability_zone"`
+	MapPublicIpOnLaunch bool              `json:"map_public_ip_on_launch"`
 	Tags                map[string]string `json:"tags"`
 }
 
@@ -36,7 +36,7 @@ type SubnetState struct {
 type SecurityGroupConfig struct {
 	Name        string              `json:"name"`
 	Description string              `json:"description"`
-	VpcID       string              `json:"vpcId"`
+	VpcID       string              `json:"vpc_id"`
 	Ingress     []SecurityGroupRule `json:"ingress"`
 	Egress      []SecurityGroupRule `json:"egress"`
 }
@@ -229,7 +229,7 @@ func (p *Provider) applySecurityGroup(ctx context.Context, req *pb.ApplyRequest)
 
 // InternetGateway
 type InternetGatewayConfig struct {
-	VpcID string            `json:"vpcId"`
+	VpcID string            `json:"vpc_id"`
 	Tags  map[string]string `json:"tags"`
 }
 
@@ -342,8 +342,8 @@ func (p *Provider) applyElasticIP(ctx context.Context, req *pb.ApplyRequest) (*p
 
 // NatGateway
 type NatGatewayConfig struct {
-	SubnetID     string            `json:"subnetId"`
-	AllocationID string            `json:"allocationId"`
+	SubnetID     string            `json:"subnet_id"`
+	AllocationID string            `json:"allocation_id"`
 	Tags         map[string]string `json:"tags"`
 }
 
@@ -393,7 +393,7 @@ type RouteConfig struct {
 }
 
 type RouteTableConfig struct {
-	VpcID  string            `json:"vpcId"`
+	VpcID  string            `json:"vpc_id"`
 	Routes []RouteConfig     `json:"routes"`
 	Tags   map[string]string `json:"tags"`
 }

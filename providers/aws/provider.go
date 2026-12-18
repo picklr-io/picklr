@@ -65,7 +65,7 @@ type Provider struct {
 	region  string
 	profile string
 	// clientsReady is set once clients are built for the current region/profile.
-	clientsReady bool
+	clientsReady            bool
 	s3Client                *s3.Client
 	ec2Client               *ec2.Client
 	iamClient               *iam.Client

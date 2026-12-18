@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -58,42 +57,48 @@ func (p *Provider) Configure(ctx context.Context, req *pb.ConfigureRequest) (*pb
 	return &pb.ConfigureResponse{}, nil
 }
 
+// Plan is only consulted when a resource's inputs differ from what was last
+// applied (the engine short-circuits unchanged resources). Docker networks,
+// volumes, images and containers can't be modified in place, so any change
+// replaces the resource.
 func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanResponse, error) {
 	if req.DesiredConfigJson == nil && req.PriorStateJson != nil {
 		return &pb.PlanResponse{Action: pb.PlanResponse_DELETE}, nil
 	}
-
 	if req.PriorStateJson == nil {
 		return &pb.PlanResponse{Action: pb.PlanResponse_CREATE}, nil
 	}
+	return &pb.PlanResponse{Action: pb.PlanResponse_REPLACE}, nil
+}
 
-	switch req.Type {
-	case "docker_container":
-		var desired ContainerConfig
-		if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
-			return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
-		}
-
-		var prior ContainerState
-		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
-			return nil, fmt.Errorf("failed to unmarshal prior: %w", err)
-		}
-
-		if desired.Image != prior.ImageName {
-			return &pb.PlanResponse{
-				Action:            pb.PlanResponse_REPLACE,
-				ChangedAttributes: []string{"image"},
-			}, nil
-		}
-		return &pb.PlanResponse{Action: pb.PlanResponse_NOOP}, nil
-
-	case "docker_network":
-		return &pb.PlanResponse{Action: pb.PlanResponse_NOOP}, nil
-	case "docker_volume":
-		return &pb.PlanResponse{Action: pb.PlanResponse_NOOP}, nil
+// Delete removes a resource by routing to its apply function with no desired
+// configuration, which performs the deletion.
+func (p *Provider) Delete(ctx context.Context, req *pb.DeleteRequest) (*pb.DeleteResponse, error) {
+	prior := req.CurrentStateJson
+	if len(prior) == 0 && req.Id != "" {
+		prior, _ = json.Marshal(map[string]string{"id": req.Id})
 	}
+	if _, err := p.Apply(ctx, &pb.ApplyRequest{Type: req.Type, PriorStateJson: prior}); err != nil {
+		return nil, err
+	}
+	return &pb.DeleteResponse{}, nil
+}
 
-	return &pb.PlanResponse{Action: pb.PlanResponse_NOOP}, nil
+// Read reports whether a container still exists; other resource types return
+// their recorded state.
+func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadResponse, error) {
+	if req.Type == "docker_container" && req.Id != "" {
+		if err := p.ensureClient(); err != nil {
+			return nil, err
+		}
+		if _, err := p.client.ContainerInspect(ctx, req.Id); err != nil {
+			if client.IsErrNotFound(err) {
+				return &pb.ReadResponse{Exists: false}, nil
+			}
+			return nil, fmt.Errorf("failed to inspect container: %w", err)
+		}
+	}
+	return &pb.ReadResponse{NewStateJson: req.CurrentStateJson, Exists: true}, nil
 }
 
 func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
@@ -158,14 +163,14 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		defer resp.Body.Close()
 
 		// Drain output to prevent blocking
-		io.Copy(os.Stdout, resp.Body)
+		io.Copy(io.Discard, resp.Body)
 	} else {
 		// PULL only
 		reader, err := p.client.ImagePull(ctx, desired.Name, image.PullOptions{})
 		if err != nil {
 			return nil, fmt.Errorf("failed to pull image: %w", err)
 		}
-		io.Copy(os.Stdout, reader)
+		io.Copy(io.Discard, reader)
 		reader.Close()
 	}
 
@@ -212,7 +217,7 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	if err != nil {
 		return nil, fmt.Errorf("failed to pull image %s: %w", desired.Image, err)
 	}
-	io.Copy(os.Stdout, reader)
+	io.Copy(io.Discard, reader)
 	reader.Close()
 
 	portBindings := nat.PortMap{}

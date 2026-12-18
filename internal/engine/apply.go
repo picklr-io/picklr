@@ -182,6 +182,23 @@ func (e *Engine) applyParallel(ctx context.Context, changes []*ir.ResourceChange
 		}
 	}
 
+	// Deletions run in reverse dependency order: a resource is only destroyed
+	// after everything recorded in state as depending on it has been destroyed.
+	mu.Lock()
+	for _, res := range state.Resources {
+		dependent := fmt.Sprintf("%s.%s", res.Type, res.Name)
+		dc, ok := changeMap[dependent]
+		if !ok || dc.Action != "DELETE" {
+			continue
+		}
+		for _, dep := range res.Dependencies {
+			if c, ok := changeMap[dep]; ok && c.Action == "DELETE" {
+				deps[dep][dependent] = true
+			}
+		}
+	}
+	mu.Unlock()
+
 	// Parallel execution using a semaphore and dependency tracking
 	completed := make(map[string]bool)
 	failed := make(map[string]bool)
@@ -340,6 +357,46 @@ func (e *Engine) applyChange(ctx context.Context, change *ir.ResourceChange, sta
 
 	switch change.Action {
 	case "CREATE", "UPDATE", "REPLACE":
+		replace := change.Action == "REPLACE" && len(priorJSON) > 0
+		createFirst := replace && change.Desired.Lifecycle != nil && change.Desired.Lifecycle.CreateBeforeDestroy
+		deletePrior := func() error {
+			priorType := typ
+			if change.Prior != nil && change.Prior.Type != "" {
+				priorType = change.Prior.Type
+			}
+			var priorID string
+			var priorOutputs map[string]any
+			if err := json.Unmarshal(priorJSON, &priorOutputs); err == nil {
+				if id, ok := priorOutputs["id"]; ok {
+					priorID = fmt.Sprintf("%v", id)
+				}
+			}
+			err := RetryWithBackoff(ctx, retryPolicy, func() error {
+				_, deleteErr := prov.Delete(ctx, &pb.DeleteRequest{
+					Type:             priorType,
+					Id:               priorID,
+					CurrentStateJson: priorJSON,
+				})
+				return deleteErr
+			}, IsTransientError)
+			if err != nil {
+				return fmt.Errorf("replace failed for %s: destroying the old resource: %w", addr, err)
+			}
+			return nil
+		}
+
+		// A replacement destroys the old resource and creates a new one; the
+		// provider sees a plain create. With createBeforeDestroy the order flips.
+		applyPrior := priorJSON
+		if replace {
+			applyPrior = nil
+			if !createFirst {
+				if err := deletePrior(); err != nil {
+					return err
+				}
+			}
+		}
+
 		var resp *pb.ApplyResponse
 		err := RetryWithBackoff(ctx, retryPolicy, func() error {
 			var applyErr error
@@ -347,12 +404,18 @@ func (e *Engine) applyChange(ctx context.Context, change *ir.ResourceChange, sta
 				Type:              typ,
 				Name:              name,
 				DesiredConfigJson: desiredJSON,
-				PriorStateJson:    priorJSON,
+				PriorStateJson:    applyPrior,
 			})
 			return applyErr
 		}, IsTransientError)
 		if err != nil {
 			return fmt.Errorf("apply failed for %s: %w", addr, err)
+		}
+
+		if createFirst {
+			if err := deletePrior(); err != nil {
+				return err
+			}
 		}
 
 		var outputs map[string]any

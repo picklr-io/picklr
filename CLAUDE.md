@@ -206,7 +206,7 @@ picklr validate examples/<example-name>/main.pkl
 
 ## Releasing
 
-Push a `vX.Y.Z` tag; `.github/workflows/release.yml` runs GoReleaser (`.goreleaser.yaml`) and publishes binaries. The version is injected into `internal/cli.Version`.
+Push a `vX.Y.Z` tag (or dispatch the Release workflow with an existing tag); `.github/workflows/release.yml` packages `pkg/schemas` as a Pkl package (`PICKLR_VERSION` env drives `PklProject`'s version/URIs), then runs GoReleaser (`.goreleaser.yaml`) and publishes binaries. The version is injected into `internal/cli.Version`.
 
 ## Known Limitations and TODOs
 

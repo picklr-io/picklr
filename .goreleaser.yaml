@@ -24,6 +24,11 @@ archives:
 checksum:
   name_template: checksums.txt
 
+release:
+  # Pkl package for the schemas (see the "Package Pkl schemas" workflow step).
+  extra_files:
+    - glob: "{{ .Env.PKL_PACKAGE_DIR }}/*"
+
 changelog:
   sort: asc
   filters:

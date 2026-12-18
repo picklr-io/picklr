@@ -78,6 +78,18 @@ aws {
 }
 ```
 
+## Editor Support
+
+The `picklr:` scheme is only understood by the picklr binary, so editors with Pkl support (pkl-lsp, IntelliJ, VS Code) can't follow it. From v0.2.0 each release also publishes the schemas as a Pkl package. To get completion and type checking in your editor, import the schemas from the package that matches your picklr version instead:
+
+```pkl
+amends "package://github.com/picklr-io/picklr/releases/download/v0.2.0/picklr@0.2.0#/Config.pkl"
+
+import "package://github.com/picklr-io/picklr/releases/download/v0.2.0/picklr@0.2.0#/aws/S3.pkl"
+```
+
+Both forms evaluate the same schemas; `picklr:` works offline and always matches the binary.
+
 ## Validate Configuration
 
 Check your PKL configuration for syntax and type errors:

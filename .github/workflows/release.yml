@@ -13,6 +13,9 @@ on:
 permissions:
   contents: write
 
+env:
+  PKL_VERSION: "0.30.0"
+
 concurrency:
   group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
@@ -30,6 +33,22 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+
+      - name: Install pkl
+        run: |
+          curl -sSfL -o /usr/local/bin/pkl \
+            "https://github.com/apple/pkl/releases/download/${PKL_VERSION}/pkl-linux-amd64"
+          chmod +x /usr/local/bin/pkl
+
+      # Publish the schemas as a Pkl package next to the binaries so editors
+      # (pkl-lsp, IntelliJ) can resolve them. Output goes outside the checkout
+      # because GoReleaser refuses to release from a dirty tree.
+      - name: Package Pkl schemas
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          export PICKLR_VERSION="${TAG#v}"
+          pkl project package pkg/schemas --output-path "$RUNNER_TEMP/pkl-package"
+          echo "PKL_PACKAGE_DIR=$RUNNER_TEMP/pkl-package" >> "$GITHUB_ENV"
 
       # The AWS SDK makes each cross-compile memory hungry; building every
       # target at once exhausted the runner, so cap concurrent builds.

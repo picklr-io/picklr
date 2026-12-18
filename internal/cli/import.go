@@ -66,9 +66,17 @@ func runImport(cmd *cobra.Command, args []string) error {
 	}
 	defer stateMgr.Unlock()
 
+	currentState, err := stateMgr.Read(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to read state: %w", err)
+	}
 	// Load provider
 	if err := registry.LoadProvider(providerName); err != nil {
 		return fmt.Errorf("failed to load provider %s: %w", providerName, err)
+	}
+
+	if err := registry.Configure(ctx, currentState.Providers); err != nil {
+		return err
 	}
 
 	prov, err := registry.Get(providerName)
@@ -99,10 +107,6 @@ func runImport(cmd *cobra.Command, args []string) error {
 	}
 
 	// Read current state
-	currentState, err := stateMgr.Read(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to read state: %w", err)
-	}
 
 	// Check for duplicate
 	for _, res := range currentState.Resources {

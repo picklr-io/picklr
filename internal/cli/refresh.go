@@ -58,6 +58,9 @@ func runRefresh(cmd *cobra.Command, args []string) error {
 	if err := loadStateProviders(registry, currentState); err != nil {
 		return err
 	}
+	if err := registry.Configure(ctx, currentState.Providers); err != nil {
+		return err
+	}
 
 	fmt.Printf("Refreshing %d resource(s)...\n\n", len(currentState.Resources))
 

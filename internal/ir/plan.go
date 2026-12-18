@@ -2,10 +2,11 @@ package ir
 
 // Plan represents a calculated execution plan.
 type Plan struct {
-	Metadata *PlanMetadata     `pkl:"metadata" json:"metadata"`
-	Changes  []*ResourceChange `pkl:"changes" json:"changes"`
-	Summary  *PlanSummary      `pkl:"summary" json:"summary"`
-	Outputs  map[string]any    `pkl:"outputs" json:"outputs,omitempty"`
+	Metadata  *PlanMetadata     `pkl:"metadata" json:"metadata"`
+	Changes   []*ResourceChange `pkl:"changes" json:"changes"`
+	Summary   *PlanSummary      `pkl:"summary" json:"summary"`
+	Outputs   map[string]any    `pkl:"outputs" json:"outputs,omitempty"`
+	Providers map[string]any    `pkl:"providers" json:"providers,omitempty"`
 }
 
 type PlanMetadata struct {

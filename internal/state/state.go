@@ -131,6 +131,12 @@ func SerializeState(state *ir.State) string {
 		b.WriteString("outputs {}\n\n")
 	}
 
+	if len(state.Providers) > 0 {
+		b.WriteString("providers {\n")
+		writeEntries(&b, state.Providers, 1)
+		b.WriteString("}\n\n")
+	}
+
 	b.WriteString("resources {\n")
 	for _, res := range state.Resources {
 		b.WriteString("  new {\n")

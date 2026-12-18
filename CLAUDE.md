@@ -192,6 +192,10 @@ picklr validate examples/<example-name>/main.pkl
 - The `serial` field increments on each apply
 - Resource addresses follow the pattern `<type>.<name>` (e.g., `null_resource.my_test`)
 
+## Provider settings
+
+`Config.pkl` derives a `providers` mapping (e.g. `["aws"] { ["region"] = ... }`) from the provider blocks. The engine calls `Registry.Configure` with it (falling back to the copy persisted in state) before planning; `destroy`, `refresh` and `import` configure from state. The AWS provider resolves region from that setting, then `AWS_REGION`/shared config, then `us-east-1`.
+
 ## Schemas at runtime
 
 `pkg/schemas/embed.go` embeds every schema; the evaluator serves them under the `picklr:` scheme (`amends "picklr:/Config.pkl"`, `import "picklr:/aws/S3.pkl"`). State files amend `picklr:/State.pkl`. In-repo examples still use relative paths or their `PklProject` dependency so the plain `pkl` CLI can evaluate them too. The `pkl` CLI must be on `PATH` (pkl-go shells out to it).
@@ -207,6 +211,8 @@ Push a `vX.Y.Z` tag; `.github/workflows/release.yml` runs GoReleaser (`.goreleas
 ## Known Limitations and TODOs
 
 - PKL evaluation requires the external `pkl` CLI on `PATH`
+- AWS `Read` returns the recorded state, so `refresh` doesn't detect drift for AWS resources yet
+- Glue jobs/triggers and Redshift subnet groups plan but fail on apply ("not implemented yet")
 - Most AWS resources use a generic plan fallback (replace on input change); only a few have dedicated `plan<Resource>` logic
 - The S3 state backend exists; GCS and HTTP backends are not implemented
 - Saved plans (`plan --out`) are not checked for staleness against the current state before apply

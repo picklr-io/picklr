@@ -129,9 +129,9 @@ func (p *Provider) applyCrawler(ctx context.Context, req *pb.ApplyRequest) (*pb.
 // Adding placeholders.
 
 func (p *Provider) applyJob(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
-	return &pb.ApplyResponse{}, nil
+	return nil, fmt.Errorf("%s is not implemented yet", req.Type)
 }
 
 func (p *Provider) applyTrigger(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
-	return &pb.ApplyResponse{}, nil
+	return nil, fmt.Errorf("%s is not implemented yet", req.Type)
 }

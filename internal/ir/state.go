@@ -7,6 +7,7 @@ type State struct {
 	Lineage   string           `pkl:"lineage"`
 	Resources []*ResourceState `pkl:"resources"`
 	Outputs   map[string]any   `pkl:"outputs"`
+	Providers map[string]any   `pkl:"providers"`
 }
 
 type ResourceState struct {

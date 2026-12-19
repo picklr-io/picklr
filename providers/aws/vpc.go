@@ -194,28 +194,11 @@ func (p *Provider) applySecurityGroup(ctx context.Context, req *pb.ApplyRequest)
 	}
 	groupID := *resp.GroupId
 
-	// Ingress
-	if len(desired.Ingress) > 0 {
-		var perms []types.IpPermission
-		for _, rule := range desired.Ingress {
-			ipRanges := []types.IpRange{}
-			for _, cidr := range rule.CidrBlocks {
-				ipRanges = append(ipRanges, types.IpRange{CidrIp: &cidr})
-			}
-			perms = append(perms, types.IpPermission{
-				IpProtocol: &rule.Protocol,
-				FromPort:   func(i int32) *int32 { return &i }(int32(rule.FromPort)),
-				ToPort:     func(i int32) *int32 { return &i }(int32(rule.ToPort)),
-				IpRanges:   ipRanges,
-			})
-		}
-		_, err := p.ec2Client.AuthorizeSecurityGroupIngress(ctx, &ec2.AuthorizeSecurityGroupIngressInput{
-			GroupId:       &groupID,
-			IpPermissions: perms,
-		})
-		if err != nil {
-			// Log error
-		}
+	if err := p.setSecurityGroupRules(ctx, groupID, false, nil, rulePermissions(desired.Ingress)); err != nil {
+		return nil, err
+	}
+	if err := p.setSecurityGroupRules(ctx, groupID, true, egressPermissions(nil), egressPermissions(desired.Egress)); err != nil {
+		return nil, err
 	}
 
 	newState := SecurityGroupState{

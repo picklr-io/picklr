@@ -63,7 +63,8 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		update: (*Provider).updateFunction,
 	},
 	"aws:DynamoDB.Table": {
-		attrs:  attrSet("billing_mode"),
+		attrs: attrSet("billing_mode", "read_capacity", "write_capacity", "ttl_attribute",
+			"point_in_time_recovery", "deletion_protection", "tags"),
 		update: (*Provider).updateTable,
 	},
 	"aws:CloudWatch.LogGroup": {
@@ -379,13 +380,52 @@ func (p *Provider) updateTable(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 	if err := decodeUpdate(req, &prior, &desired, &state); err != nil {
 		return nil, err
 	}
-	if _, err := p.dynamodbClient.UpdateTable(ctx, &dynamodb.UpdateTableInput{
-		TableName:   &state.Name,
-		BillingMode: dynamodbtypes.BillingMode(desired.BillingMode),
-	}); err != nil {
-		return nil, fmt.Errorf("failed to update table: %w", err)
+	// DynamoDB takes one kind of change per UpdateTable call.
+	if prior.BillingMode != desired.BillingMode || !equalInt64(prior.ReadCapacity, desired.ReadCapacity) ||
+		!equalInt64(prior.WriteCapacity, desired.WriteCapacity) {
+		if _, err := p.dynamodbClient.UpdateTable(ctx, &dynamodb.UpdateTableInput{
+			TableName:             &state.Name,
+			BillingMode:           dynamodbtypes.BillingMode(desired.BillingMode),
+			ProvisionedThroughput: tableThroughput(desired),
+		}); err != nil {
+			return nil, fmt.Errorf("failed to update table capacity: %w", err)
+		}
+	}
+	if aws.ToBool(prior.DeletionProtection) != aws.ToBool(desired.DeletionProtection) {
+		if _, err := p.dynamodbClient.UpdateTable(ctx, &dynamodb.UpdateTableInput{
+			TableName:                 &state.Name,
+			DeletionProtectionEnabled: aws.Bool(aws.ToBool(desired.DeletionProtection)),
+		}); err != nil {
+			return nil, fmt.Errorf("failed to update table deletion protection: %w", err)
+		}
+	}
+	if err := p.setTableTTL(ctx, state.Name, prior.TTLAttribute, desired.TTLAttribute); err != nil {
+		return nil, err
+	}
+	if aws.ToBool(prior.PointInTimeRecovery) != aws.ToBool(desired.PointInTimeRecovery) {
+		if err := p.setTableBackups(ctx, state.Name, desired.PointInTimeRecovery); err != nil {
+			return nil, err
+		}
+	}
+	set, remove := tagChanges(prior.Tags, desired.Tags)
+	if len(set) > 0 {
+		if _, err := p.dynamodbClient.TagResource(ctx, &dynamodb.TagResourceInput{ResourceArn: &state.ARN,
+			Tags: tagList(set, func(k, v string) dynamodbtypes.Tag {
+				return dynamodbtypes.Tag{Key: aws.String(k), Value: aws.String(v)}
+			})}); err != nil {
+			return nil, fmt.Errorf("failed to tag table: %w", err)
+		}
+	}
+	if len(remove) > 0 {
+		if _, err := p.dynamodbClient.UntagResource(ctx, &dynamodb.UntagResourceInput{ResourceArn: &state.ARN, TagKeys: remove}); err != nil {
+			return nil, fmt.Errorf("failed to untag table: %w", err)
+		}
 	}
 	return unchanged(req)
+}
+
+func equalInt64(a, b *int64) bool {
+	return (a == nil) == (b == nil) && (a == nil || *a == *b)
 }
 
 func (p *Provider) updateLogGroup(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {

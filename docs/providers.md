@@ -86,6 +86,24 @@ aws {
 
 Without explicit credentials the standard SDK chain applies (environment variables, shared credentials, SSO, instance or task roles). The settings are saved in state, so `destroy`, `refresh` and `import` use the same account and region.
 
+### DynamoDB tables
+
+A table's `billingMode`, `readCapacity` and `writeCapacity` (for `PROVISIONED` billing), `ttlAttribute`, `pointInTimeRecovery`, `deletionProtection` and `tags` all change in place; only the name, attributes and key schema force a new table. With `deletionProtection = true`, turn it off (and apply) before destroying the table.
+
+```pkl
+new DynamoDB.Table {
+  name = "jobs"
+  tableName = "jobs"
+  attributes { new DynamoDB.AttributeDefinition { name = "id"; type = "S" } }
+  keySchema { new DynamoDB.KeySchemaElement { name = "id"; type = "HASH" } }
+  billingMode = "PROVISIONED"
+  readCapacity = 10
+  writeCapacity = 5
+  ttlAttribute = "expiresAt"
+  pointInTimeRecovery = true
+}
+```
+
 ### RDS instances
 
 An instance's `instanceClass`, `allocatedStorage`, `masterUserPassword`, `backupRetentionPeriod`, `multiAz`, `deletionProtection`, `publiclyAccessible` and `tags` change in place (`ModifyDBInstance` with immediate apply); the identifier, engine and master username force a new instance. With `deletionProtection = true`, turn it off (and apply) before destroying the instance.

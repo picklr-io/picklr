@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/kms"
 	"github.com/aws/aws-sdk-go-v2/service/kms/types"
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
@@ -15,6 +16,7 @@ type KeyConfig struct {
 	KeyUsage    string `json:"key_usage"`
 	Policy      string `json:"policy"`
 	Enabled     bool   `json:"enabled"`
+	Rotation    *bool  `json:"enable_key_rotation"`
 }
 
 type KeyState struct {
@@ -55,13 +57,21 @@ func (p *Provider) applyKey(ctx context.Context, req *pb.ApplyRequest) (*pb.Appl
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
-	resp, err := p.kmsClient.CreateKey(ctx, &kms.CreateKeyInput{
-		Description: &desired.Description,
-		KeyUsage:    types.KeyUsageType(desired.KeyUsage),
-		Policy:      &desired.Policy,
-	})
+	input := &kms.CreateKeyInput{KeyUsage: types.KeyUsageType(desired.KeyUsage)}
+	if desired.Description != "" {
+		input.Description = &desired.Description
+	}
+	if desired.Policy != "" {
+		input.Policy = &desired.Policy
+	}
+	resp, err := p.kmsClient.CreateKey(ctx, input)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create key: %w", err)
+	}
+	if desired.Rotation != nil && *desired.Rotation {
+		if err := p.setKeyRotation(ctx, aws.ToString(resp.KeyMetadata.KeyId), true); err != nil {
+			return nil, err
+		}
 	}
 
 	if !desired.Enabled {

@@ -91,7 +91,17 @@ func (p *Provider) applyPolicy(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
 		}
 		if prior.ARN != "" {
-			_, err := p.iamClient.DeletePolicy(ctx, &iam.DeletePolicyInput{
+			// IAM refuses to delete a policy that still has other versions.
+			versions, err := p.nonDefaultPolicyVersions(ctx, prior.ARN)
+			if err != nil {
+				return nil, err
+			}
+			for _, v := range versions {
+				if err := p.deletePolicyVersion(ctx, prior.ARN, v); err != nil {
+					return nil, err
+				}
+			}
+			_, err = p.iamClient.DeletePolicy(ctx, &iam.DeletePolicyInput{
 				PolicyArn: &prior.ARN,
 			})
 			if err != nil {

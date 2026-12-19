@@ -137,6 +137,10 @@ An SSM parameter's `value`, `description`, `tier`, type, KMS key and tags change
 
 Changing an instance's `instanceType` resizes it in place: Picklr stops the instance, changes its type and starts it again, so it keeps its ID, volumes and private address (expect a short outage). An instance that was already stopped stays stopped. Tag changes alone don't stop it. The AMI still forces a new instance.
 
+### IAM policies and KMS keys
+
+Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.
+
 ### Schedules and workflows
 
 An EventBridge rule's `scheduleExpression`, `eventPattern`, `description` and `state` change in place and keep its targets. Set `state = "DISABLED"` to pause a schedule without deleting it. A Step Functions state machine's `definition`, `roleArn` and tags change in place, keeping its ARN and execution history. The machine's name and type force a new one.

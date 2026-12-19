@@ -49,9 +49,11 @@ var inputReaders = map[string]inputReader{
 	"aws:ELBv2.TargetGroup":          readTargetGroupInputs,
 	"aws:SSM.Parameter":              readSSMParameterInputs,
 	"aws:SecretsManager.Secret":      readSecretInputs,
+	"aws:IAM.Policy":                 readPolicyInputs,
+	"aws:KMS.Key":                    readKeyInputs,
+	"aws:EC2.Instance":               readInstanceInputs,
 	"aws:EventBridge.Rule":           readRuleInputs,
 	"aws:StepFunctions.StateMachine": readStateMachineInputs,
-	"aws:EC2.Instance":               readInstanceInputs,
 }
 
 func init() {

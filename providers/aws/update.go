@@ -105,6 +105,15 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		update: (*Provider).applySecretVersion,
 	},
 	// Tags are added by the EC2 tag updater (ec2Tagged).
+	// A new default version keeps the policy's attachments.
+	"aws:IAM.Policy": {
+		attrs:  attrSet("policy"),
+		update: (*Provider).updatePolicy,
+	},
+	"aws:KMS.Key": {
+		attrs:  attrSet("description", "policy", "enabled", "enable_key_rotation"),
+		update: (*Provider).updateKey,
+	},
 	"aws:EventBridge.Rule": {
 		attrs:  attrSet("EventPattern", "ScheduleExpression", "Description", "State"),
 		update: (*Provider).applyRule,

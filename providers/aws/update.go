@@ -114,6 +114,11 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("description", "policy", "enabled", "enable_key_rotation"),
 		update: (*Provider).updateKey,
 	},
+	// Tags are added by the repository's tagger (ecr_update.go).
+	"aws:ECR.Repository": {
+		attrs:  attrSet("image_tag_mutability", "scan_on_push", "lifecycle_policy"),
+		update: (*Provider).updateRepository,
+	},
 	"aws:EC2.Instance": {
 		attrs:  attrSet("instance_type"),
 		update: (*Provider).updateInstanceType,

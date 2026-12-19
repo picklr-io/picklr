@@ -11,8 +11,11 @@ import (
 )
 
 type RepositoryConfig struct {
-	RepositoryName     string `json:"repository_name"`
-	ImageTagMutability string `json:"image_tag_mutability"`
+	RepositoryName     string            `json:"repository_name"`
+	ImageTagMutability string            `json:"image_tag_mutability"`
+	ScanOnPush         bool              `json:"scan_on_push"`
+	LifecyclePolicy    string            `json:"lifecycle_policy"`
+	Tags               map[string]string `json:"tags"`
 }
 
 type RepositoryState struct {
@@ -44,11 +47,18 @@ func (p *Provider) applyRepository(ctx context.Context, req *pb.ApplyRequest) (*
 	}
 
 	resp, err := p.ecrClient.CreateRepository(ctx, &ecr.CreateRepositoryInput{
-		RepositoryName:     &desired.RepositoryName,
-		ImageTagMutability: types.ImageTagMutability(desired.ImageTagMutability),
+		RepositoryName:             &desired.RepositoryName,
+		ImageTagMutability:         types.ImageTagMutability(desired.ImageTagMutability),
+		ImageScanningConfiguration: &types.ImageScanningConfiguration{ScanOnPush: desired.ScanOnPush},
+		Tags:                       ecrTags(desired.Tags),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create repository: %w", err)
+	}
+	if desired.LifecyclePolicy != "" {
+		if err := p.putLifecyclePolicy(ctx, desired.RepositoryName, desired.LifecyclePolicy); err != nil {
+			return nil, err
+		}
 	}
 
 	newState := RepositoryState{

@@ -1,0 +1,209 @@
+package state
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"time"
+
+	"github.com/picklr-io/picklr/internal/eval"
+	"github.com/picklr-io/picklr/internal/ir"
+)
+
+// httpBackend keeps state on an HTTP server using the protocol of
+// Terraform's http backend: GET reads the state, the update method (POST by
+// default) writes it, and optional lock and unlock requests carry a JSON
+// lock description.
+type httpBackend struct {
+	address       string
+	updateMethod  string
+	lockAddress   string
+	lockMethod    string
+	unlockAddress string
+	unlockMethod  string
+	username      string
+	password      string
+
+	evaluator *eval.Evaluator
+	client    *http.Client
+	lock      *httpLockInfo
+}
+
+// httpLockInfo is the lock description sent with LOCK and UNLOCK requests.
+type httpLockInfo struct {
+	ID        string `json:"ID"`
+	Operation string `json:"Operation"`
+	Info      string `json:"Info"`
+	Who       string `json:"Who"`
+	Version   string `json:"Version"`
+	Created   string `json:"Created"`
+	Path      string `json:"Path"`
+}
+
+func newHTTPBackend(config map[string]string, evaluator *eval.Evaluator) (Backend, error) {
+	address := config["address"]
+	if address == "" {
+		return nil, fmt.Errorf("http backend requires 'address' configuration")
+	}
+	if _, err := url.ParseRequestURI(address); err != nil {
+		return nil, fmt.Errorf("http backend: invalid address %q: %w", address, err)
+	}
+
+	b := &httpBackend{
+		address:       address,
+		updateMethod:  orDefault(config["update_method"], http.MethodPost),
+		lockAddress:   config["lock_address"],
+		lockMethod:    orDefault(config["lock_method"], "LOCK"),
+		unlockAddress: orDefault(config["unlock_address"], config["lock_address"]),
+		unlockMethod:  orDefault(config["unlock_method"], "UNLOCK"),
+		username:      orDefault(config["username"], os.Getenv("PICKLR_HTTP_USERNAME")),
+		password:      orDefault(config["password"], os.Getenv("PICKLR_HTTP_PASSWORD")),
+		evaluator:     evaluator,
+		client:        &http.Client{Timeout: 30 * time.Second},
+	}
+	return b, nil
+}
+
+func orDefault(v, def string) string {
+	if v == "" {
+		return def
+	}
+	return v
+}
+
+func (b *httpBackend) do(ctx context.Context, method, address string, body []byte) (*http.Response, error) {
+	var reader io.Reader
+	if body != nil {
+		reader = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, address, reader)
+	if err != nil {
+		return nil, err
+	}
+	if b.username != "" || b.password != "" {
+		req.SetBasicAuth(b.username, b.password)
+	}
+	return b.client.Do(req)
+}
+
+func (b *httpBackend) Read(ctx context.Context) (*ir.State, error) {
+	resp, err := b.do(ctx, http.MethodGet, b.address, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read state from %s: %w", b.address, err)
+	}
+	defer resp.Body.Close()
+
+	switch {
+	case resp.StatusCode == http.StatusNoContent || resp.StatusCode == http.StatusNotFound:
+		return &ir.State{Version: 1, Serial: 0}, nil
+	case resp.StatusCode != http.StatusOK:
+		return nil, fmt.Errorf("failed to read state from %s: %s%s", b.address, resp.Status, responseDetail(resp))
+	}
+
+	content, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read state from %s: %w", b.address, err)
+	}
+	if len(bytes.TrimSpace(content)) == 0 {
+		return &ir.State{Version: 1, Serial: 0}, nil
+	}
+	return loadStateBytes(ctx, b.evaluator, content)
+}
+
+func (b *httpBackend) Write(ctx context.Context, state *ir.State) error {
+	data, err := encodeState(state)
+	if err != nil {
+		return err
+	}
+
+	address := b.address
+	if b.lock != nil {
+		// Tell the server which lock this write belongs to.
+		u, err := url.Parse(address)
+		if err != nil {
+			return fmt.Errorf("invalid address %q: %w", address, err)
+		}
+		q := u.Query()
+		q.Set("ID", b.lock.ID)
+		u.RawQuery = q.Encode()
+		address = u.String()
+	}
+
+	resp, err := b.do(ctx, b.updateMethod, address, data)
+	if err != nil {
+		return fmt.Errorf("failed to write state to %s: %w", b.address, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return fmt.Errorf("failed to write state to %s: %s%s", b.address, resp.Status, responseDetail(resp))
+	}
+	return nil
+}
+
+func (b *httpBackend) Lock() error {
+	if b.lockAddress == "" {
+		return nil
+	}
+
+	who, _ := os.Hostname()
+	info := &httpLockInfo{
+		ID:        NewLineage(),
+		Operation: "picklr",
+		Who:       fmt.Sprintf("pid %d@%s", os.Getpid(), who),
+		Created:   time.Now().UTC().Format(time.RFC3339),
+		Path:      b.address,
+	}
+	body, _ := json.Marshal(info)
+
+	resp, err := b.do(context.Background(), b.lockMethod, b.lockAddress, body)
+	if err != nil {
+		return fmt.Errorf("failed to lock state at %s: %w", b.lockAddress, err)
+	}
+	defer resp.Body.Close()
+
+	switch resp.StatusCode {
+	case http.StatusOK, http.StatusNoContent:
+		b.lock = info
+		return nil
+	case http.StatusLocked, http.StatusConflict:
+		holder := ""
+		var existing httpLockInfo
+		if data, err := io.ReadAll(resp.Body); err == nil && json.Unmarshal(data, &existing) == nil && existing.ID != "" {
+			holder = fmt.Sprintf(" (lock %s held by %s since %s)", existing.ID, existing.Who, existing.Created)
+		}
+		return fmt.Errorf("state is locked by another process%s. If this is an error, release the lock on the server at %s", holder, b.lockAddress)
+	default:
+		return fmt.Errorf("failed to lock state at %s: %s%s", b.lockAddress, resp.Status, responseDetail(resp))
+	}
+}
+
+func (b *httpBackend) Unlock() error {
+	if b.lock == nil || b.unlockAddress == "" {
+		return nil
+	}
+	body, _ := json.Marshal(b.lock)
+	resp, err := b.do(context.Background(), b.unlockMethod, b.unlockAddress, body)
+	if err != nil {
+		return fmt.Errorf("failed to unlock state at %s: %w", b.unlockAddress, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return fmt.Errorf("failed to unlock state at %s: %s%s", b.unlockAddress, resp.Status, responseDetail(resp))
+	}
+	b.lock = nil
+	return nil
+}
+
+// responseDetail returns the start of an error response body, for messages.
+func responseDetail(resp *http.Response) string {
+	data, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+	if s := string(bytes.TrimSpace(data)); s != "" {
+		return ": " + s
+	}
+	return ""
+}

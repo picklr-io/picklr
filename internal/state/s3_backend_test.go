@@ -91,9 +91,3 @@ func TestNewBackendGCSNotImplemented(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "not yet implemented")
 }
-
-func TestNewBackendHTTPNotImplemented(t *testing.T) {
-	_, err := NewBackend(&BackendConfig{Type: "http"}, nil)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "not yet implemented")
-}

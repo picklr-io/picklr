@@ -1,0 +1,113 @@
+/// Where Picklr keeps state.
+///
+/// Without a backend, state lives in `.picklr/state.pkl` next to the
+/// configuration. Set `backend` in your configuration to keep it elsewhere:
+///
+/// ```
+/// amends "picklr:/Config.pkl"
+/// import "picklr:/Backend.pkl"
+///
+/// backend = new Backend.S3 {
+///   bucket = "my-picklr-state"
+///   key = "prod/state.pkl"
+///   dynamodbTable = "picklr-locks"
+/// }
+/// ```
+module picklr.Backend
+
+/// Base class of every state backend.
+abstract class Backend {
+  /// The settings the CLI reads, as strings.
+  hidden fixed settings: Mapping<String, String>
+}
+
+/// State in a local file (the default).
+class Local extends Backend {
+  /// Path of the state file, relative to the configuration.
+  path: String = ".picklr/state.pkl"
+
+  hidden fixed settings = new {
+    ["type"] = "local"
+    ["path"] = path
+  }
+}
+
+/// State in an S3 object, optionally locked with a DynamoDB table whose
+/// partition key is the string attribute `LockID`.
+class S3 extends Backend {
+  /// Bucket that holds the state object.
+  bucket: String(!isEmpty)
+
+  /// Object key of the state file. Workspaces other than `default` use
+  /// `<key without .pkl>.<workspace>.pkl`.
+  key: String = "picklr/state.pkl"
+
+  /// AWS region of the bucket.
+  region: String = "us-east-1"
+
+  /// DynamoDB table used for locking. Without one, state is not locked.
+  dynamodbTable: String?
+
+  /// Ask S3 to encrypt the object at rest (SSE-S3).
+  encrypt: Boolean = false
+
+  /// Named profile from the shared AWS config.
+  profile: String?
+
+  /// Custom endpoint for S3 and DynamoDB, e.g. an emulator such as moto.
+  endpoint: String?
+
+  hidden fixed settings = new {
+    ["type"] = "s3"
+    ["bucket"] = bucket
+    ["key"] = key
+    ["region"] = region
+    ["encrypt"] = encrypt.toString()
+    when (dynamodbTable != null) { ["dynamodb_table"] = dynamodbTable }
+    when (profile != null) { ["profile"] = profile }
+    when (endpoint != null) { ["endpoint"] = endpoint }
+  }
+}
+
+/// State on an HTTP server: GET reads it, POST writes it, and LOCK/UNLOCK
+/// requests (or the methods and addresses set below) lock it. This is the
+/// protocol of Terraform's `http` backend; the state itself is Pkl, so the
+/// server must store the request body as it is.
+class Http extends Backend {
+  /// URL of the state.
+  address: String(startsWith("http://") || startsWith("https://"))
+
+  /// URL to lock the state. Without one, state is not locked.
+  lockAddress: String?
+
+  /// URL to unlock the state. Defaults to `lockAddress`.
+  unlockAddress: String?
+
+  /// HTTP method used to lock.
+  lockMethod: String = "LOCK"
+
+  /// HTTP method used to unlock.
+  unlockMethod: String = "UNLOCK"
+
+  /// HTTP method used to write state.
+  updateMethod: String = "POST"
+
+  /// Basic auth user name. `PICKLR_HTTP_USERNAME` is used when unset.
+  username: String?
+
+  /// Basic auth password. Prefer the `PICKLR_HTTP_PASSWORD` environment
+  /// variable over writing it here.
+  password: String?
+
+  hidden fixed settings = new {
+    ["type"] = "http"
+    ["address"] = address
+    ["lock_method"] = lockMethod
+    ["unlock_method"] = unlockMethod
+    ["update_method"] = updateMethod
+    when (lockAddress != null) { ["lock_address"] = lockAddress }
+    when (unlockAddress != null) { ["unlock_address"] = unlockAddress }
+    when (username != null) { ["username"] = username }
+    when (password != null) { ["password"] = password }
+  }
+}

@@ -3,10 +3,8 @@ package cli
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/picklr-io/picklr/internal/eval"
-	"github.com/picklr-io/picklr/internal/state"
 	"github.com/spf13/cobra"
 )
 
@@ -35,7 +33,10 @@ func runTaint(cmd *cobra.Command, args []string) error {
 
 	ctx := cmd.Context()
 	evaluator := eval.NewEvaluator(wd)
-	stateMgr := state.NewManager(filepath.Join(wd, WorkspaceStatePath()), evaluator)
+	stateMgr, err := openState(cmd.Context(), wd, evaluator, nil)
+	if err != nil {
+		return err
+	}
 
 	if err := stateMgr.Lock(); err != nil {
 		return err
@@ -74,7 +75,10 @@ func runUntaint(cmd *cobra.Command, args []string) error {
 
 	ctx := cmd.Context()
 	evaluator := eval.NewEvaluator(wd)
-	stateMgr := state.NewManager(filepath.Join(wd, WorkspaceStatePath()), evaluator)
+	stateMgr, err := openState(cmd.Context(), wd, evaluator, nil)
+	if err != nil {
+		return err
+	}
 
 	if err := stateMgr.Lock(); err != nil {
 		return err

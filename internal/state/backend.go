@@ -69,7 +69,7 @@ func NewBackend(cfg *BackendConfig, evaluator *eval.Evaluator) (Backend, error) 
 	case "gcs":
 		return nil, fmt.Errorf("GCS backend not yet implemented")
 	case "http":
-		return nil, fmt.Errorf("HTTP backend not yet implemented")
+		return newHTTPBackend(cfg.Config, evaluator)
 	default:
 		return nil, fmt.Errorf("unknown backend type: %s", cfg.Type)
 	}

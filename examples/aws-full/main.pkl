@@ -59,6 +59,9 @@ aws {
       keySchema = new Listing {
         new DynamoDB.KeySchemaElement { name = "UserId"; type = "HASH" }
       }
+      ttlAttribute = "expiresAt"
+      pointInTimeRecovery = true
+      tags = new Mapping { ["app"] = "users" }
     }
   }
 

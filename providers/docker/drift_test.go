@@ -1,0 +1,56 @@
+package docker
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestMergeLive(t *testing.T) {
+	recorded := `{"image":"nginx:1.27","env":{"MODE":"prod"},"labels":{"team":"web"},"ports":{"8080":80},"restart":"always","user":null}`
+	live := map[string]any{
+		"image":   "nginx:1.27",
+		"env":     map[string]string{"MODE": "dev", "PATH": "/usr/bin"},
+		"labels":  map[string]string{"maintainer": "nginx"},
+		"ports":   map[string]int{"8080": 80},
+		"restart": "no",
+		"user":    "root",
+	}
+	out, err := mergeLive([]byte(recorded), live)
+	require.NoError(t, err)
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(out, &got))
+
+	assert.Equal(t, "nginx:1.27", got["image"])
+	assert.Equal(t, map[string]any{"MODE": "dev"}, got["env"], "only configured env keys are compared")
+	assert.Equal(t, map[string]any{}, got["labels"], "a removed label shows as drift")
+	assert.Equal(t, map[string]any{"8080": float64(80)}, got["ports"])
+	assert.Equal(t, "no", got["restart"])
+	assert.Nil(t, got["user"], "an unset attribute is not drift")
+
+	none, err := mergeLive(nil, live)
+	require.NoError(t, err)
+	assert.Nil(t, none, "nothing recorded, nothing to compare")
+}
+
+func TestLiveContainer(t *testing.T) {
+	port, err := network.ParsePort("80/tcp")
+	require.NoError(t, err)
+	c := container.InspectResponse{
+		Config: &container.Config{Image: "alpine:3.20", Env: []string{"A=1", "B=x=y"}, Cmd: []string{"sleep", "1"}},
+		HostConfig: &container.HostConfig{
+			RestartPolicy: container.RestartPolicy{Name: "on-failure"},
+			PortBindings:  network.PortMap{port: {{HostPort: "18080"}}},
+		},
+	}
+	live := liveContainer(c)
+	assert.Equal(t, "alpine:3.20", live["image"])
+	assert.Equal(t, map[string]string{"A": "1", "B": "x=y"}, live["env"])
+	assert.Equal(t, []string{"sleep", "1"}, live["command"])
+	assert.Equal(t, "on-failure", live["restart"])
+	assert.Equal(t, map[string]int{"18080": 80}, live["ports"])
+}

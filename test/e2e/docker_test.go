@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // dockerAvailable reports whether a Docker daemon answers.
@@ -40,6 +41,10 @@ docker {
       image = "alpine:3.20"
       command { "sleep"; "300" }
       env { ["GREETING"] = "%s" }
+      labels { ["team"] = "e2e" }
+      ports { ["18089"] = 80 }
+      restart = "unless-stopped"
+      workingDir = "/data"
       networks { "picklr-e2e-net" }
       volumes { "picklr-e2e-vol:/data" }
     }
@@ -74,6 +79,25 @@ func TestLifecycle_Docker(t *testing.T) {
 	assert.True(t, ok, "volume exists")
 
 	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "No changes")
+
+	// Refresh reads every attribute back without reporting drift.
+	out = mustRun(t, dir, "refresh")
+	assert.NotContains(t, out, "DRIFTED")
+	assert.Contains(t, out, "0 drifted, 0 deleted")
+
+	// A change made outside Picklr is drift: refresh reports it and the next
+	// apply replaces the container to restore the configuration.
+	require.NoError(t, exec.Command("docker", "update", "--restart=always", "picklr-e2e-app").Run())
+	out = mustRun(t, dir, "refresh")
+	assert.Contains(t, out, "docker_container.picklr-e2e-app: DRIFTED")
+	assert.Contains(t, out, `restart: "unless-stopped" -> "always"`)
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "docker_container.picklr-e2e-app will be replaced")
+	mustRun(t, dir, "apply", "--auto-approve")
+	policy, _ := dockerInspect(t, "container", "picklr-e2e-app", "{{.HostConfig.RestartPolicy.Name}}")
+	assert.Equal(t, "unless-stopped", policy)
+	out = mustRun(t, dir, "plan", "--refresh")
 	assert.Contains(t, out, "No changes")
 
 	// Changing the container's environment replaces only the container.

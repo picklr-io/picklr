@@ -64,7 +64,7 @@ func (p *Provider) applyEKSCluster(ctx context.Context, req *pb.ApplyRequest) (*
 	}
 
 	var desired EKSClusterConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -170,7 +170,7 @@ func (p *Provider) applyEKSNodeGroup(ctx context.Context, req *pb.ApplyRequest) 
 	}
 
 	var desired EKSNodeGroupConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -259,7 +259,7 @@ func (p *Provider) applyEKSFargateProfile(ctx context.Context, req *pb.ApplyRequ
 	}
 
 	var desired EKSFargateProfileConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -331,7 +331,7 @@ func (p *Provider) applyEKSAddon(ctx context.Context, req *pb.ApplyRequest) (*pb
 	}
 
 	var desired EKSAddonConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

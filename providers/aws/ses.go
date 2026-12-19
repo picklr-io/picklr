@@ -48,7 +48,7 @@ func (p *Provider) applyEmailIdentity(ctx context.Context, req *pb.ApplyRequest)
 	}
 
 	var desired EmailIdentityConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -124,7 +124,7 @@ func (p *Provider) applyConfigurationSet(ctx context.Context, req *pb.ApplyReque
 	}
 
 	var desired SESConfigSetConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

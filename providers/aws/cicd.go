@@ -62,7 +62,7 @@ func (p *Provider) applyProject(ctx context.Context, req *pb.ApplyRequest) (*pb.
 	}
 
 	var desired ProjectConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -158,7 +158,7 @@ func (p *Provider) applyPipeline(ctx context.Context, req *pb.ApplyRequest) (*pb
 	}
 
 	var desired PipelineConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -243,7 +243,7 @@ func (p *Provider) applyApplication(ctx context.Context, req *pb.ApplyRequest) (
 	}
 
 	var desired ApplicationConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -281,6 +281,7 @@ type EC2TagFilter struct {
 }
 
 type DeploymentGroupState struct {
+	ApplicationName     string `json:"application_name,omitempty"`
 	DeploymentGroupName string `json:"deployment_group_name"`
 	DeploymentGroupID   string `json:"deployment_group_id"`
 }
@@ -288,18 +289,23 @@ type DeploymentGroupState struct {
 func (p *Provider) applyDeploymentGroup(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
 	if req.DesiredConfigJson == nil {
 		var prior DeploymentGroupState
-		if err := json.Unmarshal(req.PriorStateJson, &prior); err == nil && prior.DeploymentGroupName != "" {
-			// Deployment Group requires app name to delete
-			// We might need to store app name in state if not easily derivable
-			// For now assuming we can't easily delete without app name from state :(
-			// But wait, the prior state SHOULD have enough info.
-			// Let's add ApplicationName to state.
+		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
+		}
+		// State written before application_name was recorded can't be deleted.
+		if prior.ApplicationName != "" && prior.DeploymentGroupName != "" {
+			if _, err := p.codedeployClient.DeleteDeploymentGroup(ctx, &codedeploy.DeleteDeploymentGroupInput{
+				ApplicationName:     &prior.ApplicationName,
+				DeploymentGroupName: &prior.DeploymentGroupName,
+			}); err != nil {
+				return nil, fmt.Errorf("failed to delete deployment group: %w", err)
+			}
 		}
 		return &pb.ApplyResponse{}, nil
 	}
 
 	var desired DeploymentGroupConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -323,6 +329,7 @@ func (p *Provider) applyDeploymentGroup(ctx context.Context, req *pb.ApplyReques
 	}
 
 	newState := DeploymentGroupState{
+		ApplicationName:     desired.ApplicationName,
 		DeploymentGroupName: desired.DeploymentGroupName,
 		DeploymentGroupID:   *resp.DeploymentGroupId,
 	}
@@ -356,7 +363,7 @@ func (p *Provider) applyCodeCommitRepository(ctx context.Context, req *pb.ApplyR
 	}
 
 	var desired CodeCommitRepositoryConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

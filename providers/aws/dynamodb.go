@@ -50,7 +50,7 @@ func (p *Provider) applyTable(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 	}
 
 	var desired TableConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

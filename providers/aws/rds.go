@@ -45,7 +45,7 @@ func (p *Provider) applyDBInstance(ctx context.Context, req *pb.ApplyRequest) (*
 	}
 
 	var desired DBInstanceConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -110,7 +110,7 @@ func (p *Provider) applyDBSubnetGroup(ctx context.Context, req *pb.ApplyRequest)
 	}
 
 	var desired DBSubnetGroupConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -172,7 +172,7 @@ func (p *Provider) applyDBCluster(ctx context.Context, req *pb.ApplyRequest) (*p
 	}
 
 	var desired DBClusterConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -250,7 +250,7 @@ func (p *Provider) applyDBParameterGroup(ctx context.Context, req *pb.ApplyReque
 	}
 
 	var desired DBParameterGroupConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

@@ -69,7 +69,7 @@ func (p *Provider) applyVpc(ctx context.Context, req *pb.ApplyRequest) (*pb.Appl
 	}
 
 	var desired VpcConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -116,7 +116,7 @@ func (p *Provider) applySubnet(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 	}
 
 	var desired SubnetConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -176,7 +176,7 @@ func (p *Provider) applySecurityGroup(ctx context.Context, req *pb.ApplyRequest)
 	}
 
 	var desired SecurityGroupConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -261,7 +261,7 @@ func (p *Provider) applyInternetGateway(ctx context.Context, req *pb.ApplyReques
 	}
 
 	var desired InternetGatewayConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -320,7 +320,7 @@ func (p *Provider) applyElasticIP(ctx context.Context, req *pb.ApplyRequest) (*p
 	}
 
 	var desired ElasticIPConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -364,7 +364,7 @@ func (p *Provider) applyNatGateway(ctx context.Context, req *pb.ApplyRequest) (*
 	}
 
 	var desired NatGatewayConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -415,7 +415,7 @@ func (p *Provider) applyRouteTable(ctx context.Context, req *pb.ApplyRequest) (*
 	}
 
 	var desired RouteTableConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

@@ -3,6 +3,7 @@ package aws
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/aws/aws-sdk-go-v2/service/eventbridge"
@@ -37,7 +38,7 @@ func (p *Provider) applyEventBus(ctx context.Context, req *pb.ApplyRequest) (*pb
 	}
 
 	var desired EventBusConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -45,8 +46,7 @@ func (p *Provider) applyEventBus(ctx context.Context, req *pb.ApplyRequest) (*pb
 		Name: &desired.Name,
 	})
 	if err != nil {
-		// Ignore if already exists for now, or handle update
-		// return nil, fmt.Errorf("failed to create event bus: %w", err)
+		return nil, fmt.Errorf("failed to create event bus: %w", err)
 	}
 
 	arn := ""
@@ -89,7 +89,7 @@ func (p *Provider) applyRule(ctx context.Context, req *pb.ApplyRequest) (*pb.App
 	}
 
 	var desired RuleConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -126,18 +126,35 @@ type TargetConfig struct {
 }
 
 type TargetState struct {
-	Rule string   `json:"rule"`
-	Ids  []string `json:"ids"`
+	Rule         string   `json:"rule"`
+	EventBusName string   `json:"event_bus_name,omitempty"`
+	Ids          []string `json:"ids"`
 }
 
 func (p *Provider) applyTarget(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
 	if req.DesiredConfigJson == nil {
-		// Removal logic complex (RemoveTargets), skip for MVP
+		var prior TargetState
+		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
+		}
+		if prior.Rule == "" || len(prior.Ids) == 0 {
+			return &pb.ApplyResponse{}, nil
+		}
+		input := &eventbridge.RemoveTargetsInput{Rule: &prior.Rule, Ids: prior.Ids}
+		if prior.EventBusName != "" {
+			input.EventBusName = &prior.EventBusName
+		}
+		if _, err := p.eventbridgeClient.RemoveTargets(ctx, input); err != nil {
+			var nf *types.ResourceNotFoundException
+			if !errors.As(err, &nf) {
+				return nil, fmt.Errorf("failed to remove targets: %w", err)
+			}
+		}
 		return &pb.ApplyResponse{}, nil
 	}
 
 	var desired TargetConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -161,6 +178,9 @@ func (p *Provider) applyTarget(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 	}
 
 	newState := TargetState{Rule: desired.Rule, Ids: ids}
+	if desired.EventBusName != nil {
+		newState.EventBusName = *desired.EventBusName
+	}
 	stateJSON, _ := json.Marshal(newState)
 	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
 }

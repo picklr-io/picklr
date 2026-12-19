@@ -16,6 +16,29 @@ aws {
     }
   }
 
+  subnets = new Listing {
+    new EC2.Subnet {
+      name = "app-a"
+      vpcId = "ptr://aws:EC2.Vpc/vpc/id"
+      cidrBlock = "10.0.1.0/24"
+      availabilityZone = "us-east-1a"
+    }
+    new EC2.Subnet {
+      name = "app-b"
+      vpcId = "ptr://aws:EC2.Vpc/vpc/id"
+      cidrBlock = "10.0.2.0/24"
+      availabilityZone = "us-east-1b"
+    }
+  }
+
+  securityGroups = new Listing {
+    new EC2.SecurityGroup {
+      name = "app-web"
+      description = "Web traffic to the app"
+      vpcId = "ptr://aws:EC2.Vpc/vpc/id"
+    }
+  }
+
   // Assuming we get VPC ID and subnet IDs from output or data source in real life
   // Here we just reference mock IDs for the plan
 
@@ -37,11 +60,11 @@ aws {
     new ELBv2.LoadBalancer {
       name = "my-alb"
       subnets = new Listing {
-        "subnet-123"
-        "subnet-456"
+        "ptr://aws:EC2.Subnet/app-a/id"
+        "ptr://aws:EC2.Subnet/app-b/id"
       }
       securityGroups = new Listing {
-        "sg-123"
+        "ptr://aws:EC2.SecurityGroup/app-web/id"
       }
       type = "application"
     }
@@ -52,7 +75,7 @@ aws {
       name = "my-tg"
       port = 80
       protocol = "HTTP"
-      vpcId = "vpc-123"
+      vpcId = "ptr://aws:EC2.Vpc/vpc/id"
       targetType = "ip"
     }
   }
@@ -60,15 +83,13 @@ aws {
   listeners = new Listing {
     new ELBv2.Listener {
       name = "listener"
-      loadBalancerArn =
-        "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/my-alb/123"
+      loadBalancerArn = "ptr://aws:ELBv2.LoadBalancer/my-alb/arn"
       port = 80
       protocol = "HTTP"
       defaultActions = new Listing {
         new ELBv2.Action {
           type = "forward"
-          targetGroupArn =
-            "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/my-tg/123"
+          targetGroupArn = "ptr://aws:ELBv2.TargetGroup/my-tg/arn"
         }
       }
     }
@@ -101,24 +122,23 @@ aws {
     new ECS.Service {
       name = "my-service"
       serviceName = "my-service"
-      cluster = "my-cluster"
-      taskDefinition = "my-app"
+      cluster = "ptr://aws:ECS.Cluster/my-cluster/arn"
+      taskDefinition = "ptr://aws:ECS.TaskDefinition/task-definition/arn"
       desiredCount = 2
       launchType = "FARGATE"
       networkConfiguration = new ECS.NetworkConfiguration {
         subnets = new Listing {
-          "subnet-123"
-          "subnet-456"
+          "ptr://aws:EC2.Subnet/app-a/id"
+          "ptr://aws:EC2.Subnet/app-b/id"
         }
         securityGroups = new Listing {
-          "sg-123"
+          "ptr://aws:EC2.SecurityGroup/app-web/id"
         }
         assignPublicIp = true
       }
       loadBalancers = new Listing {
         new ECS.LoadBalancer {
-          targetGroupArn =
-            "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/my-tg/123"
+          targetGroupArn = "ptr://aws:ELBv2.TargetGroup/my-tg/arn"
           containerName = "app"
           containerPort = 80
         }

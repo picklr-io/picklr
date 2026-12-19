@@ -41,7 +41,7 @@ func (p *Provider) applyStateMachine(ctx context.Context, req *pb.ApplyRequest) 
 	}
 
 	var desired StateMachineConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

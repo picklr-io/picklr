@@ -51,7 +51,7 @@ func (p *Provider) applyKey(ctx context.Context, req *pb.ApplyRequest) (*pb.Appl
 	}
 
 	var desired KeyConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -100,7 +100,7 @@ func (p *Provider) applyAlias(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 	}
 
 	var desired AliasConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

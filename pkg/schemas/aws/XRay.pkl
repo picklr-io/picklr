@@ -14,6 +14,12 @@ class Group extends Resource.Resource {
 
     /// Key-value pairs of tags.
     tags: Mapping<String, String>?
+
+    properties = new Mapping {
+        ["name"] = name
+        ["filter_expression"] = filterExpression
+        ["tags"] = tags
+    }
 }
 
 /// An X-Ray Sampling Rule.
@@ -55,4 +61,19 @@ class SamplingRule extends Resource.Resource {
 
     /// Key-value pairs of tags.
     tags: Mapping<String, String>?
+
+    properties = new Mapping {
+        ["name"] = name
+        ["arn"] = arn
+        ["priority"] = priority
+        ["fixed_rate"] = fixedRate
+        ["reservoir_size"] = reservoirSize
+        ["host"] = host
+        ["http_method"] = httpMethod
+        ["url_path"] = urlPath
+        ["service_name"] = serviceName
+        ["service_type"] = serviceType
+        ["attributes"] = attributes
+        ["tags"] = tags
+    }
 }

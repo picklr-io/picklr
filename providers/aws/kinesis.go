@@ -42,7 +42,7 @@ func (p *Provider) applyStream(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 	}
 
 	var desired StreamConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -67,9 +67,7 @@ func (p *Provider) applyStream(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 
 	_, err := p.kinesisClient.CreateStream(ctx, input)
 	if err != nil {
-		// handle existing or error
-		// For now simple create
-		// return nil, fmt.Errorf("failed to create stream: %w", err)
+		return nil, fmt.Errorf("failed to create stream: %w", err)
 	}
 
 	// Wait for stream to be active? Kinesis is slow.

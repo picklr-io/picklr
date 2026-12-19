@@ -107,7 +107,7 @@ func decodeUpdate(req *pb.ApplyRequest, prior, desired, state any) error {
 			return fmt.Errorf("failed to unmarshal prior inputs: %w", err)
 		}
 	}
-	if err := json.Unmarshal(req.DesiredConfigJson, desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, desired); err != nil {
 		return fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 	if err := json.Unmarshal(req.PriorStateJson, state); err != nil {

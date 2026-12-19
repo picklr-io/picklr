@@ -37,7 +37,7 @@ func (p *Provider) applyFileSystem(ctx context.Context, req *pb.ApplyRequest) (*
 	}
 
 	var desired FileSystemConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -94,7 +94,7 @@ func (p *Provider) applyMountTarget(ctx context.Context, req *pb.ApplyRequest) (
 	}
 
 	var desired MountTargetConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

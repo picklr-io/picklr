@@ -38,7 +38,7 @@ func (p *Provider) applyCatalogDatabase(ctx context.Context, req *pb.ApplyReques
 	}
 
 	var desired CatalogDatabaseConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -94,7 +94,7 @@ func (p *Provider) applyCrawler(ctx context.Context, req *pb.ApplyRequest) (*pb.
 	}
 
 	var desired CrawlerConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -116,7 +116,7 @@ func (p *Provider) applyCrawler(ctx context.Context, req *pb.ApplyRequest) (*pb.
 		Tags:         desired.Tags,
 	})
 	if err != nil {
-		// return nil, fmt.Errorf("failed to create crawler: %w", err)
+		return nil, fmt.Errorf("failed to create crawler: %w", err)
 	}
 
 	newState := CrawlerState{Name: desired.Name}

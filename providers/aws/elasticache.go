@@ -55,7 +55,7 @@ func (p *Provider) applyReplicationGroup(ctx context.Context, req *pb.ApplyReque
 	}
 
 	var desired ReplicationGroupConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -160,7 +160,7 @@ func (p *Provider) applyCacheCluster(ctx context.Context, req *pb.ApplyRequest) 
 	}
 
 	var desired CacheClusterConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -247,7 +247,7 @@ func (p *Provider) applyCacheSubnetGroup(ctx context.Context, req *pb.ApplyReque
 	}
 
 	var desired CacheSubnetGroupConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -319,7 +319,7 @@ func (p *Provider) applyCacheParameterGroup(ctx context.Context, req *pb.ApplyRe
 	}
 
 	var desired CacheParameterGroupConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

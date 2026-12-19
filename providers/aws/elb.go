@@ -14,7 +14,7 @@ type LoadBalancerConfig struct {
 	Name           string   `json:"name"`
 	Type           string   `json:"type"`
 	Subnets        []string `json:"subnets"`
-	SecurityGroups []string `json:"securityGroups"`
+	SecurityGroups []string `json:"security_groups"`
 	Scheme         string   `json:"scheme"`
 }
 
@@ -28,8 +28,8 @@ type TargetGroupConfig struct {
 	Name       string `json:"name"`
 	Port       int    `json:"port"`
 	Protocol   string `json:"protocol"`
-	VpcID      string `json:"vpcId"`
-	TargetType string `json:"targetType"`
+	VpcID      string `json:"vpc_id"`
+	TargetType string `json:"target_type"`
 }
 
 type TargetGroupState struct {
@@ -38,15 +38,15 @@ type TargetGroupState struct {
 }
 
 type ListenerConfig struct {
-	LoadBalancerArn string   `json:"loadBalancerArn"`
+	LoadBalancerArn string   `json:"load_balancer_arn"`
 	Port            int      `json:"port"`
 	Protocol        string   `json:"protocol"`
-	DefaultActions  []Action `json:"defaultActions"`
+	DefaultActions  []Action `json:"default_actions"`
 }
 
 type Action struct {
 	Type           string `json:"type"`
-	TargetGroupArn string `json:"targetGroupArn"`
+	TargetGroupArn string `json:"target_group_arn"`
 }
 
 type ListenerState struct {
@@ -71,7 +71,7 @@ func (p *Provider) applyLoadBalancer(ctx context.Context, req *pb.ApplyRequest) 
 	}
 
 	var desired LoadBalancerConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -116,7 +116,7 @@ func (p *Provider) applyTargetGroup(ctx context.Context, req *pb.ApplyRequest) (
 	}
 
 	var desired TargetGroupConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -160,7 +160,7 @@ func (p *Provider) applyListener(ctx context.Context, req *pb.ApplyRequest) (*pb
 	}
 
 	var desired ListenerConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -232,7 +232,7 @@ func (p *Provider) applyListenerRule(ctx context.Context, req *pb.ApplyRequest) 
 	}
 
 	var desired ListenerRuleConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

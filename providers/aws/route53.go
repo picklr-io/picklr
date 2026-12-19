@@ -3,8 +3,12 @@ package aws
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
 
 	"github.com/aws/aws-sdk-go-v2/service/route53"
 	"github.com/aws/aws-sdk-go-v2/service/route53/types"
@@ -59,7 +63,7 @@ func (p *Provider) applyHostedZone(ctx context.Context, req *pb.ApplyRequest) (*
 	}
 
 	var desired HostedZoneConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -88,15 +92,14 @@ func (p *Provider) applyRecordSet(ctx context.Context, req *pb.ApplyRequest) (*p
 		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
 			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
 		}
-		// Basic deletion attempts to simply delete based on prior knowledge if we stored enough.
-		// For records, we need Name, Type, TTL, ResourceRecords (or Alias) to delete.
-		// State currently stores ID/Name, we might need to expand State to store enough info for Delete.
-		// For this implementation, we skip complex deletion logic.
+		if err := p.deleteRecordSet(ctx, prior.ID); err != nil {
+			return nil, err
+		}
 		return &pb.ApplyResponse{}, nil
 	}
 
 	var desired RecordSetConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -150,12 +153,12 @@ func (p *Provider) applyRecordSet(ctx context.Context, req *pb.ApplyRequest) (*p
 }
 
 type HealthCheckConfig struct {
-	IPAddress                string `json:"ipAddress"`
+	IPAddress                string `json:"ip_address"`
 	Port                     int    `json:"port"`
 	Type                     string `json:"type"`
-	ResourcePath             string `json:"resourcePath"`
-	FullyQualifiedDomainName string `json:"fullyQualifiedDomainName"`
-	FailureThreshold         int    `json:"failureThreshold"`
+	ResourcePath             string `json:"resource_path"`
+	FullyQualifiedDomainName string `json:"fully_qualified_domain_name"`
+	FailureThreshold         int    `json:"failure_threshold"`
 }
 
 type HealthCheckState struct {
@@ -180,7 +183,7 @@ func (p *Provider) applyHealthCheck(ctx context.Context, req *pb.ApplyRequest) (
 	}
 
 	var desired HealthCheckConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -220,4 +223,45 @@ func (p *Provider) applyHealthCheck(ctx context.Context, req *pb.ApplyRequest) (
 	}
 	stateJSON, _ := json.Marshal(newState)
 	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
+}
+
+// deleteRecordSet removes the record set identified by "zoneID:name:type". A
+// DELETE change must repeat the record exactly, so it is read back first.
+func (p *Provider) deleteRecordSet(ctx context.Context, id string) error {
+	parts := strings.SplitN(id, ":", 3)
+	if len(parts) != 3 {
+		return nil
+	}
+	zoneID, name, rrType := parts[0], parts[1], parts[2]
+	out, err := p.route53Client.ListResourceRecordSets(ctx, &route53.ListResourceRecordSetsInput{
+		HostedZoneId:    &zoneID,
+		StartRecordName: &name,
+		StartRecordType: types.RRType(rrType),
+		MaxItems:        aws.Int32(1),
+	})
+	if err != nil {
+		var nf *types.NoSuchHostedZone
+		if errors.As(err, &nf) {
+			return nil
+		}
+		return fmt.Errorf("failed to read record set: %w", err)
+	}
+	if len(out.ResourceRecordSets) == 0 {
+		return nil
+	}
+	rs := out.ResourceRecordSets[0]
+	if strings.TrimSuffix(aws.ToString(rs.Name), ".") != strings.TrimSuffix(name, ".") || string(rs.Type) != rrType {
+		return nil // already gone
+	}
+	_, err = p.route53Client.ChangeResourceRecordSets(ctx, &route53.ChangeResourceRecordSetsInput{
+		HostedZoneId: &zoneID,
+		ChangeBatch: &types.ChangeBatch{Changes: []types.Change{{
+			Action:            types.ChangeActionDelete,
+			ResourceRecordSet: &rs,
+		}}},
+	})
+	if err != nil {
+		return fmt.Errorf("failed to delete record set: %w", err)
+	}
+	return nil
 }

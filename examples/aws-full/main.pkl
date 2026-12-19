@@ -68,8 +68,8 @@ aws {
       functionName = "ProcessUser"
       runtime = "nodejs18.x"
       handler = "index.handler"
-      role = "arn:aws:iam::123456789012:role/LambdaExecutionRole" // Mock ARN reference
-      code = "./structs.go" // Just pointing to a file that exists for now
+      role = "ptr://aws:IAM.Role/LambdaExecutionRole/arn"
+      code = "./function.zip" // relative to the directory picklr runs in
     }
   }
 

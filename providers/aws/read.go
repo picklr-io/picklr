@@ -250,3 +250,10 @@ func found(err error) (bool, error) {
 	}
 	return false, err
 }
+
+// HasExistenceCheck reports whether Read can tell that a resource of the type
+// was deleted outside Picklr.
+func HasExistenceCheck(typ string) bool {
+	_, ok := existenceChecks[typ]
+	return ok
+}

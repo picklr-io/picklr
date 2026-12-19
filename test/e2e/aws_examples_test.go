@@ -5,11 +5,14 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	awsprovider "github.com/picklr-io/picklr/providers/aws"
 )
 
 // TestExamples_AWS applies, re-plans and destroys every examples/aws-*
@@ -45,11 +48,51 @@ aws {
 			mustRun(t, dir, "apply", "--auto-approve")
 			out := mustRun(t, dir, "plan")
 			assert.Contains(t, out, "No changes", "re-plan after apply")
+			// Refresh finds everything that was just created.
+			out = mustRun(t, dir, "refresh")
+			assert.NotContains(t, out, "DELETED")
+			assert.NotContains(t, out, "ERROR")
 			mustRun(t, dir, "destroy", "--auto-approve")
 			out = mustRun(t, dir, "plan")
 			assert.NotContains(t, out, "No changes", "everything is planned again after destroy")
+
+			// Everything deleted behind Picklr's back: refresh reports each
+			// resource whose type has an existence check as deleted. (Reset
+			// first: destroy can leave final snapshots that block re-creation.)
+			resetEmulator(t, endpoint)
+			mustRun(t, dir, "apply", "--auto-approve")
+			addrs := stateAddresses(t, dir)
+			resetEmulator(t, endpoint)
+			out = mustRun(t, dir, "refresh")
+			assert.NotContains(t, out, "ERROR")
+			for _, addr := range addrs {
+				m := awsAddress.FindStringSubmatch(addr)
+				require.NotNil(t, m, "address %s", addr)
+				if awsprovider.HasExistenceCheck(m[1]) {
+					assert.Contains(t, out, addr+": DELETED", "refresh notices %s is gone", addr)
+				} else {
+					assert.NotContains(t, out, addr+": DELETED")
+				}
+			}
 		})
 	}
+}
+
+// awsAddress splits an AWS resource address into its type and name.
+var awsAddress = regexp.MustCompile(`^(aws:[A-Za-z0-9]+\.[A-Za-z0-9]+)\.(.+)$`)
+
+// stateAddresses returns the addresses `picklr state list` prints.
+func stateAddresses(t *testing.T, dir string) []string {
+	t.Helper()
+	var addrs []string
+	for _, line := range strings.Split(mustRun(t, dir, "state", "list"), "\n") {
+		line = strings.TrimSpace(line)
+		if i := strings.Index(line, " (provider: "); i > 0 {
+			addrs = append(addrs, line[:i])
+		}
+	}
+	require.NotEmpty(t, addrs)
+	return addrs
 }
 
 // resetEmulator clears moto's state between examples, when the endpoint is moto.

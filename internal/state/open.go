@@ -41,6 +41,12 @@ func Open(settings map[string]string, dir, workspace string, evaluator *eval.Eva
 			key = "picklr/state.pkl"
 		}
 		cfg["key"] = WorkspaceKey(key, workspace)
+	case "gcs":
+		key := cfg["key"]
+		if key == "" {
+			key = strings.TrimSuffix(orDefault(cfg["prefix"], "picklr"), "/") + "/state.pkl"
+		}
+		cfg["key"] = WorkspaceKey(key, workspace)
 	case "http":
 		if workspace != "" && workspace != "default" {
 			return nil, fmt.Errorf("the http backend has one state per address; workspaces are not supported (current workspace %q)", workspace)

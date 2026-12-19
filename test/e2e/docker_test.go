@@ -43,7 +43,7 @@ docker {
       env { ["GREETING"] = "%s" }
       labels { ["team"] = "e2e" }
       ports { ["18089"] = 80 }
-      restart = "unless-stopped"
+      restart = "RESTART"
       workingDir = "/data"
       networks { "picklr-e2e-net" }
       volumes { "picklr-e2e-vol:/data" }
@@ -51,6 +51,11 @@ docker {
   }
 }
 `
+
+// dockerConf is dockerConfig with the container's greeting and restart policy.
+func dockerConf(greeting, restart string) string {
+	return strings.NewReplacer("%s", greeting, "RESTART", restart).Replace(dockerConfig)
+}
 
 func TestLifecycle_Docker(t *testing.T) {
 	if !dockerAvailable() {
@@ -65,7 +70,7 @@ func TestLifecycle_Docker(t *testing.T) {
 	t.Cleanup(cleanup)
 
 	dir := t.TempDir()
-	writeConfig(t, dir, strings.Replace(dockerConfig, "%s", "hello", 1))
+	writeConfig(t, dir, dockerConf("hello", "unless-stopped"))
 
 	out := mustRun(t, dir, "apply", "--auto-approve")
 	assert.Contains(t, out, "Resources: 3 added")
@@ -87,21 +92,35 @@ func TestLifecycle_Docker(t *testing.T) {
 	assert.Contains(t, out, "0 drifted, 0 deleted")
 
 	// A change made outside Picklr is drift: refresh reports it and the next
-	// apply replaces the container to restore the configuration.
+	// apply restores the configuration. The restart policy changes in place,
+	// keeping the container.
+	id, _ := dockerInspect(t, "container", "picklr-e2e-app", "{{.Id}}")
 	require.NoError(t, exec.Command("docker", "update", "--restart=always", "picklr-e2e-app").Run())
 	out = mustRun(t, dir, "refresh")
 	assert.Contains(t, out, "docker_container.picklr-e2e-app: DRIFTED")
 	assert.Contains(t, out, `restart: "unless-stopped" -> "always"`)
 	out = mustRun(t, dir, "plan")
-	assert.Contains(t, out, "docker_container.picklr-e2e-app will be replaced")
-	mustRun(t, dir, "apply", "--auto-approve")
+	assert.Contains(t, out, "docker_container.picklr-e2e-app will be updated in-place")
+	out = mustRun(t, dir, "apply", "--auto-approve")
+	assert.Contains(t, out, "0 added, 1 changed, 0 destroyed")
 	policy, _ := dockerInspect(t, "container", "picklr-e2e-app", "{{.HostConfig.RestartPolicy.Name}}")
 	assert.Equal(t, "unless-stopped", policy)
+	sameID, _ := dockerInspect(t, "container", "picklr-e2e-app", "{{.Id}}")
+	assert.Equal(t, id, sameID, "the container was updated, not replaced")
 	out = mustRun(t, dir, "plan", "--refresh")
 	assert.Contains(t, out, "No changes")
 
+	// Changing the configured restart policy updates in place too.
+	writeConfig(t, dir, dockerConf("hello", "on-failure"))
+	out = mustRun(t, dir, "apply", "--auto-approve")
+	assert.Contains(t, out, "0 added, 1 changed, 0 destroyed")
+	policy, _ = dockerInspect(t, "container", "picklr-e2e-app", "{{.HostConfig.RestartPolicy.Name}}")
+	assert.Equal(t, "on-failure", policy)
+	sameID, _ = dockerInspect(t, "container", "picklr-e2e-app", "{{.Id}}")
+	assert.Equal(t, id, sameID)
+
 	// Changing the container's environment replaces only the container.
-	writeConfig(t, dir, strings.Replace(dockerConfig, "%s", "bonjour", 1))
+	writeConfig(t, dir, dockerConf("bonjour", "on-failure"))
 	out = mustRun(t, dir, "plan")
 	assert.Contains(t, out, "Replace: 1")
 	assert.Contains(t, out, "docker_container.picklr-e2e-app will be replaced")

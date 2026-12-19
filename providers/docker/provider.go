@@ -66,7 +66,8 @@ func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanRespo
 	if req.PriorStateJson == nil {
 		return &pb.PlanResponse{Action: pb.PlanResponse_CREATE}, nil
 	}
-	// Docker objects are immutable once created: every change replaces them.
+	// Docker objects are immutable once created, apart from a container's
+	// restart policy: every other change replaces them.
 	changed, err := changes.Keys(req.PriorInputsJson, req.DesiredConfigJson)
 	if err != nil || len(req.PriorInputsJson) == 0 {
 		return &pb.PlanResponse{Action: pb.PlanResponse_REPLACE}, nil
@@ -74,7 +75,14 @@ func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanRespo
 	if len(changed) == 0 {
 		return &pb.PlanResponse{Action: pb.PlanResponse_NOOP}, nil
 	}
-	return &pb.PlanResponse{Action: pb.PlanResponse_REPLACE, ChangedAttributes: changed, RequiresReplace: changed}, nil
+	forced := changed
+	if req.Type == "docker_container" {
+		forced = changes.Outside(changed, containerInPlace)
+	}
+	if len(forced) == 0 {
+		return &pb.PlanResponse{Action: pb.PlanResponse_UPDATE, ChangedAttributes: changed}, nil
+	}
+	return &pb.PlanResponse{Action: pb.PlanResponse_REPLACE, ChangedAttributes: changed, RequiresReplace: forced}, nil
 }
 
 // Delete removes a resource by routing to its apply function with no desired
@@ -288,6 +296,21 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
 	}
 
+	// An existing container with a desired config is an in-place update,
+	// which Plan allows only for the restart policy.
+	if len(req.PriorStateJson) > 0 {
+		var prior ContainerState
+		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
+		}
+		if _, err := p.client.ContainerUpdate(ctx, prior.ID, client.ContainerUpdateOptions{
+			RestartPolicy: &container.RestartPolicy{Name: restartMode(desired.Restart)},
+		}); err != nil {
+			return nil, fmt.Errorf("failed to update container %s: %w", prior.Name, err)
+		}
+		return &pb.ApplyResponse{NewStateJson: req.PriorStateJson}, nil
+	}
+
 	// Like `docker run`, pull the image only when it isn't present locally
 	// (manage updates with a docker_image resource).
 	if _, err := p.client.ImageInspect(ctx, desired.Image); err != nil {
@@ -341,9 +364,7 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	}
 
 	if desired.Restart != "" {
-		hostConfig.RestartPolicy = container.RestartPolicy{
-			Name: container.RestartPolicyMode(desired.Restart),
-		}
+		hostConfig.RestartPolicy = container.RestartPolicy{Name: restartMode(desired.Restart)}
 	}
 
 	if desired.Logging != nil {
@@ -576,4 +597,17 @@ type ImageConfig struct {
 type ImageState struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+}
+
+// containerInPlace lists the container attributes that change without
+// recreating the container.
+var containerInPlace = map[string]bool{"restart": true}
+
+// restartMode is the Docker restart policy for the configured one; an unset
+// policy is "no", Docker's default.
+func restartMode(restart string) container.RestartPolicyMode {
+	if restart == "" {
+		return container.RestartPolicyDisabled
+	}
+	return container.RestartPolicyMode(restart)
 }

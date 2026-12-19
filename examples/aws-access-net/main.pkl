@@ -1,0 +1,68 @@
+// IAM users, groups and policies, plus a public subnet with an internet
+// gateway, a NAT gateway and its Elastic IP, a route table, a key pair and a Route 53
+// health check.
+amends "../../pkg/schemas/Config.pkl"
+
+import "../../pkg/schemas/aws/IAM.pkl"
+import "../../pkg/schemas/aws/EC2.pkl"
+import "../../pkg/schemas/aws/Route53.pkl"
+
+aws {
+  region = "us-east-1"
+
+  users { new IAM.User { name = "picklr-example-deployer"; tags { ["team"] = "platform" } } }
+  groups { new IAM.Group { name = "picklr-example-deployers" } }
+  policies {
+    new IAM.Policy {
+      name = "picklr-example-read-logs"
+      policy = #"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"logs:Get*","Resource":"*"}]}"#
+    }
+  }
+  policyAttachments {
+    new IAM.PolicyAttachment {
+      name = "read-logs"
+      policyArn = "ptr://aws:IAM.Policy/picklr-example-read-logs/arn"
+      users { "ptr://aws:IAM.User/picklr-example-deployer/name" }
+      groups { "ptr://aws:IAM.Group/picklr-example-deployers/name" }
+    }
+  }
+
+  vpcs { new EC2.Vpc { name = "edge"; cidrBlock = "10.60.0.0/16" } }
+  subnets {
+    new EC2.Subnet { name = "public"; vpcId = "ptr://aws:EC2.Vpc/edge/id"; cidrBlock = "10.60.1.0/24" }
+  }
+  internetGateways {
+    new EC2.InternetGateway { name = "edge-igw"; vpcId = "ptr://aws:EC2.Vpc/edge/id" }
+  }
+  elasticIPs { new EC2.ElasticIP { name = "nat-ip"; tags { ["role"] = "nat" } } }
+  natGateways {
+    new EC2.NatGateway {
+      name = "nat"
+      subnetId = "ptr://aws:EC2.Subnet/public/id"
+      allocationId = "ptr://aws:EC2.ElasticIP/nat-ip/allocationId"
+    }
+  }
+  routeTables {
+    new EC2.RouteTable {
+      name = "public"
+      vpcId = "ptr://aws:EC2.Vpc/edge/id"
+      routes { new { destinationCidrBlock = "0.0.0.0/0"; gatewayId = "ptr://aws:EC2.InternetGateway/edge-igw/id" } }
+    }
+  }
+  keyPairs {
+    new EC2.KeyPair {
+      name = "picklr-example-key"
+      publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGjVKP0tFLJ0hJlZ8m+Qd6z3m0Yy0X7n5j2CwCq3jBqM picklr@example"
+    }
+  }
+
+  healthChecks {
+    new Route53.HealthCheck {
+      name = "web"
+      type = "HTTPS"
+      fullyQualifiedDomainName = "example.com"
+      port = 443
+      resourcePath = "/health"
+    }
+  }
+}

@@ -174,7 +174,8 @@ func (p *Provider) applyPermission(ctx context.Context, req *pb.ApplyRequest) (*
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
-	statementID := fmt.Sprintf("picklr-%s", desired.Principal) // simplistic ID generation
+	// One statement per principal; dots become dashes so the ID is safe in a URL path.
+	statementID := "picklr-" + strings.NewReplacer(".", "-", ":", "-", "/", "-").Replace(desired.Principal)
 
 	input := &lambda.AddPermissionInput{
 		FunctionName: &desired.FunctionName,

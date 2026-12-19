@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/aws/aws-sdk-go-v2/aws"
 
 	"github.com/aws/aws-sdk-go-v2/service/xray"
 	"github.com/aws/aws-sdk-go-v2/service/xray/types"
@@ -124,9 +125,16 @@ func (p *Provider) applySamplingRule(ctx context.Context, req *pb.ApplyRequest) 
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
+	// ResourceARN and Version are required; "*" matches every resource and 1
+	// is the only rule version.
+	resourceARN := desired.ARN
+	if resourceARN == nil || *resourceARN == "" {
+		resourceARN = aws.String("*")
+	}
 	input := &xray.CreateSamplingRuleInput{
 		SamplingRule: &types.SamplingRule{
-			ResourceARN:   desired.ARN,
+			ResourceARN:   resourceARN,
+			Version:       aws.Int32(1),
 			RuleName:      desired.Name,
 			Priority:      func(i int32) *int32 { return &i }(int32(desired.Priority)),
 			FixedRate:     desired.FixedRate,
@@ -155,7 +163,7 @@ func (p *Provider) applySamplingRule(ctx context.Context, req *pb.ApplyRequest) 
 
 	newState := SamplingRuleState{
 		Name: *resp.SamplingRuleRecord.SamplingRule.RuleName,
-		ARN:  *resp.SamplingRuleRecord.SamplingRule.ResourceARN,
+		ARN:  aws.ToString(resp.SamplingRuleRecord.SamplingRule.RuleARN),
 	}
 	stateJSON, _ := json.Marshal(newState)
 	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil

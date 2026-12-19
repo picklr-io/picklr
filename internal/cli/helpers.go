@@ -311,10 +311,14 @@ func cliOutput() io.Writer {
 func refreshStateInPlace(ctx context.Context, state *ir.State, registry *provider.Registry) []DriftChange {
 	var drifted []DriftChange
 
+	// Resources that no longer exist leave the state, so the plan recreates them.
+	kept := state.Resources[:0]
+	defer func() { state.Resources = kept }()
 	for _, res := range state.Resources {
 		addr := fmt.Sprintf("%s.%s", res.Type, res.Name)
 		prov, err := registry.Get(res.Provider)
 		if err != nil {
+			kept = append(kept, res)
 			continue
 		}
 
@@ -334,6 +338,7 @@ func refreshStateInPlace(ctx context.Context, state *ir.State, registry *provide
 			CurrentStateJson: currentJSON,
 		})
 		if err != nil {
+			kept = append(kept, res)
 			continue
 		}
 
@@ -341,6 +346,7 @@ func refreshStateInPlace(ctx context.Context, state *ir.State, registry *provide
 			drifted = append(drifted, DriftChange{Address: addr, Deleted: true})
 			continue
 		}
+		kept = append(kept, res)
 
 		if len(resp.NewStateJson) > 0 {
 			var newOutputs map[string]any

@@ -67,11 +67,13 @@ func runRefresh(cmd *cobra.Command, args []string) error {
 	drifted := 0
 	deleted := 0
 
+	kept := currentState.Resources[:0]
 	for _, res := range currentState.Resources {
 		addr := fmt.Sprintf("%s.%s", res.Type, res.Name)
 		prov, err := registry.Get(res.Provider)
 		if err != nil {
 			fmt.Printf("  %s: SKIP (provider %s not available)\n", addr, res.Provider)
+			kept = append(kept, res)
 			continue
 		}
 
@@ -92,14 +94,16 @@ func runRefresh(cmd *cobra.Command, args []string) error {
 		})
 		if err != nil {
 			fmt.Printf("  %s: ERROR (%v)\n", addr, err)
+			kept = append(kept, res)
 			continue
 		}
 
 		if !resp.Exists {
-			fmt.Printf("  %s%s: DELETED (no longer exists in provider)%s\n", colorize("\033[31m"), addr, colorize("\033[0m"))
+			fmt.Printf("  %s%s: DELETED (no longer exists; removed from state, so the next plan recreates it)%s\n", colorize("\033[31m"), addr, colorize("\033[0m"))
 			deleted++
 			continue
 		}
+		kept = append(kept, res)
 
 		// Compare returned state with stored state
 		if len(resp.NewStateJson) > 0 {
@@ -117,6 +121,8 @@ func runRefresh(cmd *cobra.Command, args []string) error {
 			fmt.Printf("  %s: OK\n", addr)
 		}
 	}
+
+	currentState.Resources = kept
 
 	// Write updated state
 	if drifted > 0 || deleted > 0 {

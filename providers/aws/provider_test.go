@@ -52,9 +52,9 @@ func TestDelete_RoutesThroughApply(t *testing.T) {
 	assert.Contains(t, err.Error(), "aws:Glue.Job is not implemented yet")
 }
 
-func TestRead_ReturnsRecordedState(t *testing.T) {
-	state := []byte(`{"id":"bucket-1"}`)
-	resp, err := New().Read(context.Background(), &pb.ReadRequest{Type: "aws:S3.Bucket", Id: "bucket-1", CurrentStateJson: state})
+func TestRead_UncheckedTypeReturnsRecordedState(t *testing.T) {
+	state := []byte(`{"id":"wg-1"}`)
+	resp, err := New().Read(context.Background(), &pb.ReadRequest{Type: "aws:Athena.Workgroup", Id: "wg-1", CurrentStateJson: state})
 	require.NoError(t, err)
 	assert.True(t, resp.Exists)
 	assert.Equal(t, state, resp.NewStateJson)

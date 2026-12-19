@@ -280,9 +280,6 @@ func (p *Provider) Delete(ctx context.Context, req *pb.DeleteRequest) (*pb.Delet
 // Read returns the last known state of a resource. Live reads are not yet
 // implemented per resource type, so this reports the resource as present
 // with its recorded state (no drift is detected).
-func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadResponse, error) {
-	return &pb.ReadResponse{NewStateJson: req.CurrentStateJson, Exists: true}, nil
-}
 
 func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanResponse, error) {
 	if err := p.ensureClient(ctx); err != nil {

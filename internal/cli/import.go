@@ -4,13 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/picklr-io/picklr/internal/provider"
-	"github.com/picklr-io/picklr/internal/state"
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
 	"github.com/spf13/cobra"
 )
@@ -57,7 +55,10 @@ func runImport(cmd *cobra.Command, args []string) error {
 
 	ctx := cmd.Context()
 	evaluator := eval.NewEvaluator(wd)
-	stateMgr := state.NewManager(filepath.Join(wd, WorkspaceStatePath()), evaluator)
+	stateMgr, err := openState(cmd.Context(), wd, evaluator, nil)
+	if err != nil {
+		return err
+	}
 	registry := provider.NewRegistry()
 
 	// Lock state

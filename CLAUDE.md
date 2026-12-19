@@ -187,7 +187,7 @@ picklr validate examples/<example-name>/main.pkl
 
 ## State Management
 
-- State is stored at `.picklr/state.pkl` relative to the project directory
+- State is stored at `.picklr/state.pkl` relative to the project directory unless the config sets `backend` (`picklr:/Backend.pkl`: Local, S3, Http). Config.pkl derives `stateBackend` (string settings) from it; `internal/cli/backend.go` `openState` opens the store via `state.Open` for every command, evaluating `main.pkl` when the command didn't, and records the settings in `.picklr/backend.json` as a fallback
 - State files are PKL that amend the `State.pkl` schema
 - State serialization is basic (TODOs exist for proper PKL generation of complex types)
 - The `serial` field increments on each apply
@@ -214,5 +214,5 @@ Push a `vX.Y.Z` tag (or dispatch the Release workflow with an existing tag); `.g
 - PKL evaluation requires the external `pkl` CLI on `PATH`
 - AWS `Read` (`providers/aws/read.go`) only checks that core resources still exist (`existenceChecks`); `refresh` and `plan --refresh` drop missing ones from state so the next apply recreates them. Attribute drift isn't detected
 - AWS resources without dedicated `plan<Resource>` logic plan by attribute (`providers/aws/update.go`): an UPDATE when every changed attribute is listed in `inPlaceUpdaters` for that type, otherwise a REPLACE naming the attributes that force it. Updaters exist for SNS topics, SQS queues, IAM roles, Lambda functions (including code via `code_sha256`), DynamoDB tables, log groups, RDS instances, and tags on EC2 resources (`ec2TagUpdater`)
-- The S3 state backend exists; GCS and HTTP backends are not implemented
+- The GCS state backend is not implemented
 - Provider loading is compiled-in; no plugin system yet (future: go-plugin)

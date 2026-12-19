@@ -3,6 +3,7 @@ module picklr.Config
 import "aws/Provider.pkl"
 import "docker/Docker.pkl"
 import "Resource.pkl"
+import "Backend.pkl"
 
 /// Provider configurations.
 /// Docker provider configuration
@@ -41,6 +42,13 @@ providers: Mapping<String, Mapping<String, Any>> = new {
     }
   }
 }
+
+/// Where state is kept. Defaults to `.picklr/state.pkl` next to the configuration.
+/// See `Backend.pkl` for the options.
+hidden backend: Backend.Backend?
+
+/// Backend settings for the CLI, derived from `backend`.
+stateBackend: Mapping<String, String>? = backend?.settings
 
 /// Output values to expose.
 outputs: Mapping<String, Any>?

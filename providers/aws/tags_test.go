@@ -2,6 +2,7 @@ package aws
 
 import (
 	"bufio"
+	"context"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -45,4 +46,16 @@ func TestEveryTaggedTypeUpdatesTagsInPlace(t *testing.T) {
 		fh.Close()
 	}
 	assert.Greater(t, found, 50)
+}
+
+func TestTagReaderSkipsUntaggedResources(t *testing.T) {
+	called := false
+	read := tagReader(tagger{resolve: func(*Provider, context.Context, stateAttrs) (string, error) {
+		called = true
+		return "arn", nil
+	}})
+	live, err := read(&Provider{}, context.Background(), "", map[string]any{}, map[string]any{"name": "x", "tags": nil})
+	require.NoError(t, err)
+	assert.Nil(t, live)
+	assert.False(t, called, "no tagging call for a resource without configured tags")
 }

@@ -38,6 +38,26 @@ type existenceCheck struct {
 	exists existsFunc
 }
 
+// lookupCheck is an existence check for a resource identified by more than one
+// state attribute. key must be non-empty for the check to run.
+type lookupCheck struct {
+	key    string
+	lookup func(p *Provider, ctx context.Context, s stateAttrs) (bool, error)
+}
+
+// lookupChecks holds the lookupCheck for each type that needs one; a type
+// is in this map or in existenceChecks, not both.
+var lookupChecks = map[string]lookupCheck{}
+
+// stateAttrs is a resource's recorded state.
+type stateAttrs map[string]any
+
+// get returns a string attribute, or "" when it is missing.
+func (s stateAttrs) get(key string) string {
+	v, _ := s[key].(string)
+	return v
+}
+
 // existenceChecks covers the resources whose disappearance `refresh` detects.
 // Other types report the recorded state unchanged.
 var existenceChecks = map[string]existenceCheck{
@@ -179,6 +199,10 @@ func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadRespo
 	// The attribute that identifies the resource.
 	check, hasCheck := existenceChecks[req.Type]
 	keyAttr := check.key
+	lc, hasLookup := lookupChecks[req.Type]
+	if hasLookup {
+		hasCheck, keyAttr = true, lc.key
+	}
 	if idKey, ok := ec2Tagged[req.Type]; ok && !hasCheck {
 		keyAttr = idKey
 	}
@@ -195,7 +219,13 @@ func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadRespo
 	}
 
 	if hasCheck {
-		exists, err := check.exists(p, ctx, key)
+		var exists bool
+		var err error
+		if hasLookup {
+			exists, err = lc.lookup(p, ctx, stateAttrs(state))
+		} else {
+			exists, err = check.exists(p, ctx, key)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("failed to read %s %s: %w", req.Type, key, err)
 		}
@@ -255,5 +285,6 @@ func found(err error) (bool, error) {
 // was deleted outside Picklr.
 func HasExistenceCheck(typ string) bool {
 	_, ok := existenceChecks[typ]
-	return ok
+	_, ok2 := lookupChecks[typ]
+	return ok || ok2
 }

@@ -1,0 +1,211 @@
+// A tour of managed services: streams, parameters, state machines, user
+// pools, dashboards, query workgroups, email identities, HTTP APIs, feature
+// flags, file systems, Lambda layers and permissions, topic
+// subscriptions, bucket lifecycle and notification rules, secret policies,
+// database parameter groups and WAF IP sets.
+amends "../../pkg/schemas/Config.pkl"
+
+import "../../pkg/schemas/aws/APIGatewayV2.pkl"
+import "../../pkg/schemas/aws/AppConfig.pkl"
+import "../../pkg/schemas/aws/Athena.pkl"
+import "../../pkg/schemas/aws/CloudWatch.pkl"
+import "../../pkg/schemas/aws/Cognito.pkl"
+import "../../pkg/schemas/aws/EC2.pkl"
+import "../../pkg/schemas/aws/EFS.pkl"
+import "../../pkg/schemas/aws/IAM.pkl"
+import "../../pkg/schemas/aws/Kinesis.pkl"
+import "../../pkg/schemas/aws/Lambda.pkl"
+import "../../pkg/schemas/aws/RDS.pkl"
+import "../../pkg/schemas/aws/S3.pkl"
+import "../../pkg/schemas/aws/SES.pkl"
+import "../../pkg/schemas/aws/SNS.pkl"
+import "../../pkg/schemas/aws/SQS.pkl"
+import "../../pkg/schemas/aws/SSM.pkl"
+import "../../pkg/schemas/aws/SecretsManager.pkl"
+import "../../pkg/schemas/aws/StepFunctions.pkl"
+import "../../pkg/schemas/aws/WAFv2.pkl"
+
+aws {
+  region = "us-east-1"
+
+  // Streaming and configuration
+  streams { new Kinesis.Stream { name = "picklr-example-clicks"; shardCount = 1 } }
+  ssmParameters {
+    new SSM.Parameter { name = "log-level"; parameterName = "/picklr-example/log-level"; value = "info" }
+  }
+  appConfigApplications { new AppConfig.Application { name = "picklr-example-flags" } }
+  appConfigProfiles {
+    new AppConfig.ConfigurationProfile {
+      name = "features"
+      applicationId = "ptr://aws:AppConfig.Application/picklr-example-flags/id"
+      locationUri = "hosted"
+    }
+  }
+
+  // Workflow
+  roles {
+    new IAM.Role {
+      name = "picklr-example-sfn"
+      assumeRolePolicy = #"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"states.amazonaws.com"},"Action":"sts:AssumeRole"}]}"#
+    }
+    new IAM.Role {
+      name = "picklr-example-fn"
+      assumeRolePolicy = #"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}"#
+    }
+  }
+  stateMachines {
+    new StepFunctions.StateMachine {
+      name = "picklr-example-flow"
+      roleArn = "ptr://aws:IAM.Role/picklr-example-sfn/arn"
+      definition = #"{"StartAt":"Done","States":{"Done":{"Type":"Succeed"}}}"#
+    }
+  }
+
+  // Identity
+  userPools { new Cognito.UserPool { name = "users"; poolName = "picklr-example-users" } }
+  userPoolClients {
+    new Cognito.UserPoolClient {
+      name = "web"
+      clientName = "picklr-example-web"
+      userPoolId = "ptr://aws:Cognito.UserPool/users/userPoolId"
+    }
+  }
+  identityPools {
+    new Cognito.IdentityPool { name = "identities"; identityPoolName = "picklr_example_identities" }
+  }
+
+  // Networking for the file system
+  vpcs { new EC2.Vpc { name = "svc"; cidrBlock = "10.61.0.0/16" } }
+  subnets {
+    new EC2.Subnet { name = "svc-a"; vpcId = "ptr://aws:EC2.Vpc/svc/id"; cidrBlock = "10.61.1.0/24" }
+  }
+  fileSystems { new EFS.FileSystem { name = "shared"; creationToken = "picklr-example-shared" } }
+  mountTargets {
+    new EFS.MountTarget {
+      name = "shared-a"
+      fileSystemId = "ptr://aws:EFS.FileSystem/shared/id"
+      subnetId = "ptr://aws:EC2.Subnet/svc-a/id"
+    }
+  }
+  dbParameterGroups {
+    new RDS.DBParameterGroup { name = "picklr-example-pg16"; family = "postgres16"; description = "Postgres settings" }
+  }
+
+  // Observability
+  logGroups { new CloudWatch.LogGroup { name = "app-logs"; logGroupName = "/picklr-example/app" } }
+  logStreams {
+    new CloudWatch.LogStream {
+      name = "web-1"
+      logGroupName = "ptr://aws:CloudWatch.LogGroup/app-logs/log_group_name"
+      logStreamName = "web-1"
+    }
+  }
+  dashboards {
+    new CloudWatch.Dashboard {
+      name = "overview"
+      dashboardName = "picklr-example-overview"
+      dashboardBody = #"{"widgets":[]}"#
+    }
+  }
+
+  // Analytics
+  workgroups { new Athena.Workgroup { name = "picklr-example-analysts" } }
+
+  // Email
+  emailIdentities { new SES.EmailIdentity { name = "sender"; emailIdentity = "noreply@example.com" } }
+
+  // HTTP API backed by a Lambda function
+  functions {
+    new Lambda.Function {
+      name = "api-handler"
+      functionName = "picklr-example-api-handler"
+      runtime = "nodejs20.x"
+      handler = "index.handler"
+      role = "ptr://aws:IAM.Role/picklr-example-fn/arn"
+      code = read("function.zip")
+    }
+  }
+  layers {
+    new Lambda.Layer {
+      name = "picklr-example-shared"
+      code = read("function.zip")
+      compatibleRuntimes { "nodejs20.x" }
+    }
+  }
+  apiV2s { new APIGatewayV2.Api { name = "http-api"; apiName = "picklr-example-http" } }
+  integrationsV2 {
+    new APIGatewayV2.Integration {
+      name = "handler"
+      apiId = "ptr://aws:APIGatewayV2.Api/http-api/apiId"
+      integrationType = "AWS_PROXY"
+      integrationUri = "ptr://aws:Lambda.Function/api-handler/arn"
+    }
+  }
+  routesV2 {
+    new APIGatewayV2.Route {
+      name = "get-items"
+      apiId = "ptr://aws:APIGatewayV2.Api/http-api/apiId"
+      routeKey = "GET /items"
+    }
+  }
+  stagesV2 {
+    new APIGatewayV2.Stage {
+      name = "default"
+      stageName = "$default"
+      apiId = "ptr://aws:APIGatewayV2.Api/http-api/apiId"
+      autoDeploy = true
+    }
+  }
+  permissions {
+    new Lambda.Permission {
+      name = "allow-api"
+      functionName = "ptr://aws:Lambda.Function/api-handler/name"
+      action = "lambda:InvokeFunction"
+      principal = "apigateway.amazonaws.com"
+    }
+  }
+
+  // Messaging, storage and secrets
+  topics { new SNS.Topic { name = "picklr-example-alerts" } }
+  queues { new SQS.Queue { name = "alerts"; queueName = "picklr-example-alerts" } }
+  subscriptions {
+    new SNS.Subscription {
+      name = "alerts-to-queue"
+      topicArn = "ptr://aws:SNS.Topic/picklr-example-alerts/arn"
+      protocol = "sqs"
+      endpoint = "ptr://aws:SQS.Queue/alerts/arn"
+    }
+  }
+  buckets { new S3.Bucket { name = "uploads"; bucket = "picklr-example-uploads" } }
+  bucketLifecycles {
+    new S3.BucketLifecycle {
+      name = "expire-tmp"
+      bucket = "ptr://aws:S3.Bucket/uploads/name"
+      rules { new { id = "expire-tmp"; expiration { days = 7 } } }
+    }
+  }
+  bucketNotifications {
+    new S3.BucketNotification {
+      name = "uploads-to-handler"
+      bucket = "ptr://aws:S3.Bucket/uploads/name"
+      lambdaFunctionConfigurations {
+        new { lambdaFunctionArn = "ptr://aws:Lambda.Function/api-handler/arn"; events { "s3:ObjectCreated:*" } }
+      }
+    }
+  }
+  secrets { new SecretsManager.Secret { name = "picklr-example-api-key" } }
+  secretPolicies {
+    new SecretsManager.SecretPolicy {
+      name = "api-key-policy"
+      secretId = "ptr://aws:SecretsManager.Secret/picklr-example-api-key/arn"
+      resourcePolicy = #"{"Version":"2012-10-17","Statement":[{"Effect":"Deny","Principal":"*","Action":"secretsmanager:DeleteSecret","Resource":"*"}]}"#
+    }
+  }
+  ipSets {
+    new WAFv2.IPSet {
+      name = "office"
+      ipSetName = "picklr-example-office"
+      addresses { "203.0.113.0/24" }
+    }
+  }
+}

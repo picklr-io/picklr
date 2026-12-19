@@ -75,6 +75,8 @@ func (p *Provider) applySSMParameter(ctx context.Context, req *pb.ApplyRequest) 
 			tags = append(tags, types.Tag{Key: strPtr(k), Value: strPtr(v)})
 		}
 		input.Tags = tags
+		// SSM rejects tags together with Overwrite.
+		input.Overwrite = nil
 	}
 
 	resp, err := p.ssmClient.PutParameter(ctx, input)

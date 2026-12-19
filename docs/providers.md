@@ -104,6 +104,10 @@ new DynamoDB.Table {
 }
 ```
 
+### RDS instances
+
+An instance's `instanceClass`, `allocatedStorage`, `masterUserPassword`, `backupRetentionPeriod`, `multiAz`, `deletionProtection`, `publiclyAccessible` and `tags` change in place (`ModifyDBInstance` with immediate apply); the identifier, engine and master username force a new instance. With `deletionProtection = true`, turn it off (and apply) before destroying the instance.
+
 ### Lambda code
 
 Give a function's deployment package with `read()`:

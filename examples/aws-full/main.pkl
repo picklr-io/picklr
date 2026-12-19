@@ -98,6 +98,8 @@ aws {
       instanceClass = "db.t3.micro"
       masterUsername = "admin"
       masterUserPassword = "password123"
+      backupRetentionPeriod = 7
+      tags = new Mapping { ["app"] = "users" }
     }
   }
 }

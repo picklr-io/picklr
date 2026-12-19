@@ -16,6 +16,8 @@ import (
 	ec2types "github.com/aws/aws-sdk-go-v2/service/ec2/types"
 	"github.com/aws/aws-sdk-go-v2/service/iam"
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
+	"github.com/aws/aws-sdk-go-v2/service/rds"
+	rdstypes "github.com/aws/aws-sdk-go-v2/service/rds/types"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/aws-sdk-go-v2/service/sns"
@@ -39,6 +41,7 @@ var inputReaders = map[string]inputReader{
 	"aws:SNS.Topic":       readTopicInputs,
 	"aws:IAM.Role":        readRoleInputs,
 	"aws:Lambda.Function": readFunctionInputs,
+	"aws:RDS.Instance":    readDBInstanceInputs,
 	"aws:DynamoDB.Table":  readTableInputs,
 }
 
@@ -284,6 +287,39 @@ func sameJSON(a, b string) bool {
 	aj, _ := json.Marshal(av)
 	bj, _ := json.Marshal(bv)
 	return string(aj) == string(bj)
+}
+
+func readDBInstanceInputs(p *Provider, ctx context.Context, id string, _, inputs map[string]any) (map[string]any, error) {
+	out, err := p.rdsClient.DescribeDBInstances(ctx, &rds.DescribeDBInstancesInput{DBInstanceIdentifier: &id})
+	if err != nil {
+		return nil, err
+	}
+	if len(out.DBInstances) == 0 {
+		return nil, nil
+	}
+	db := out.DBInstances[0]
+	live := map[string]any{
+		"instance_class":    aws.ToString(db.DBInstanceClass),
+		"allocated_storage": aws.ToInt32(db.AllocatedStorage),
+	}
+	// Optional settings are compared only when configured.
+	if inputs["backup_retention_period"] != nil {
+		live["backup_retention_period"] = aws.ToInt32(db.BackupRetentionPeriod)
+	}
+	if inputs["multi_az"] != nil {
+		live["multi_az"] = aws.ToBool(db.MultiAZ)
+	}
+	if inputs["deletion_protection"] != nil {
+		live["deletion_protection"] = aws.ToBool(db.DeletionProtection)
+	}
+	if inputs["publicly_accessible"] != nil {
+		live["publicly_accessible"] = aws.ToBool(db.PubliclyAccessible)
+	}
+	if inputs["tags"] != nil {
+		live["tags"] = liveTags(inputs["tags"], tagMap(db.TagList,
+			func(t rdstypes.Tag) *string { return t.Key }, func(t rdstypes.Tag) *string { return t.Value }))
+	}
+	return live, nil
 }
 
 func readTableInputs(p *Provider, ctx context.Context, name string, _, inputs map[string]any) (map[string]any, error) {

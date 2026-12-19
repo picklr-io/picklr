@@ -106,6 +106,10 @@ func runPlan(cmd *cobra.Command, args []string) error {
 
 	// 3.5 Auto-refresh if requested
 	if planRefresh && len(currentState.Resources) > 0 {
+		// Read with the same provider settings the plan will use.
+		if err := registry.Configure(ctx, engine.ProviderSettings(cfg, currentState)); err != nil {
+			return err
+		}
 		if !planJSON {
 			fmt.Print("Refreshing state... ")
 		}

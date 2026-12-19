@@ -11,6 +11,7 @@ import (
 
 	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/picklr-io/picklr/internal/provider"
+	"github.com/picklr-io/picklr/internal/state"
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
 )
 
@@ -286,9 +287,14 @@ func renderDriftChanges(drifted []DriftChange) {
 
 	for _, d := range drifted {
 		fmt.Printf("  %s# %s has been changed%s\n", colorize("\033[33m"), d.Address, colorize("\033[0m"))
-		if d.Deleted {
+		switch {
+		case d.Deleted:
 			fmt.Printf("  %s- %s has been deleted%s\n", colorize("\033[31m"), d.Address, colorize("\033[0m"))
-		} else {
+		case len(d.Attributes) > 0:
+			for _, a := range d.Attributes {
+				fmt.Printf("  %s~ %s: %s -> %s%s\n", colorize("\033[33m"), a.Name, formatValue(a.Recorded), formatValue(a.Live), colorize("\033[0m"))
+			}
+		default:
 			fmt.Printf("  %s~ %s has drifted%s\n", colorize("\033[33m"), d.Address, colorize("\033[0m"))
 		}
 	}
@@ -299,6 +305,17 @@ func renderDriftChanges(drifted []DriftChange) {
 type DriftChange struct {
 	Address string
 	Deleted bool
+	// Outputs is set when the provider reported different outputs.
+	Outputs bool
+	// Attributes are the configured attributes whose live values differ.
+	Attributes []AttributeDrift
+}
+
+// AttributeDrift is one attribute changed outside of Picklr.
+type AttributeDrift struct {
+	Name     string
+	Recorded any
+	Live     any
 }
 
 // cliOutput writes to stdout by default, allowing JSON mode switching.
@@ -308,56 +325,98 @@ func cliOutput() io.Writer {
 
 // refreshStateInPlace reads all resources from their providers and updates state in place.
 // Returns a list of drift changes detected.
-func refreshStateInPlace(ctx context.Context, state *ir.State, registry *provider.Registry) []DriftChange {
+func refreshStateInPlace(ctx context.Context, st *ir.State, registry *provider.Registry) []DriftChange {
 	var drifted []DriftChange
 
 	// Resources that no longer exist leave the state, so the plan recreates them.
-	kept := state.Resources[:0]
-	defer func() { state.Resources = kept }()
-	for _, res := range state.Resources {
-		addr := fmt.Sprintf("%s.%s", res.Type, res.Name)
+	kept := st.Resources[:0]
+	defer func() { st.Resources = kept }()
+	for _, res := range st.Resources {
 		prov, err := registry.Get(res.Provider)
 		if err != nil {
 			kept = append(kept, res)
 			continue
 		}
-
-		var resourceID string
-		if id, ok := res.Outputs["id"]; ok {
-			resourceID = fmt.Sprintf("%v", id)
-		}
-
-		var currentJSON []byte
-		if res.Outputs != nil {
-			currentJSON, _ = json.Marshal(res.Outputs)
-		}
-
-		resp, err := prov.Read(ctx, &pb.ReadRequest{
-			Type:             res.Type,
-			Id:               resourceID,
-			CurrentStateJson: currentJSON,
-		})
+		d, err := refreshResource(ctx, res, prov)
 		if err != nil {
 			kept = append(kept, res)
 			continue
 		}
-
-		if !resp.Exists {
-			drifted = append(drifted, DriftChange{Address: addr, Deleted: true})
-			continue
+		if !d.Deleted {
+			kept = append(kept, res)
 		}
-		kept = append(kept, res)
-
-		if len(resp.NewStateJson) > 0 {
-			var newOutputs map[string]any
-			if err := json.Unmarshal(resp.NewStateJson, &newOutputs); err == nil {
-				if fmt.Sprintf("%v", newOutputs) != fmt.Sprintf("%v", res.Outputs) {
-					drifted = append(drifted, DriftChange{Address: addr, Deleted: false})
-					res.Outputs = newOutputs
-				}
-			}
+		if d.Deleted || d.Outputs || len(d.Attributes) > 0 {
+			drifted = append(drifted, d)
 		}
 	}
 
 	return drifted
+}
+
+// refreshResource reads one resource from its provider and updates res in
+// place: live attribute values replace the recorded inputs (so the next plan
+// restores the configuration) and the provider's state replaces the
+// outputs. The result describes what changed; Deleted means the resource is
+// gone and the caller should drop it from state.
+func refreshResource(ctx context.Context, res *ir.ResourceState, prov pb.ProviderServer) (DriftChange, error) {
+	d := DriftChange{Address: fmt.Sprintf("%s.%s", res.Type, res.Name)}
+
+	var resourceID string
+	if id, ok := res.Outputs["id"]; ok {
+		resourceID = fmt.Sprintf("%v", id)
+	}
+	var outputsJSON, inputsJSON []byte
+	if res.Outputs != nil {
+		outputsJSON, _ = json.Marshal(res.Outputs)
+	}
+	if res.Inputs != nil {
+		inputsJSON, _ = json.Marshal(res.Inputs)
+	}
+
+	resp, err := prov.Read(ctx, &pb.ReadRequest{
+		Type:              res.Type,
+		Id:                resourceID,
+		CurrentStateJson:  outputsJSON,
+		CurrentInputsJson: inputsJSON,
+	})
+	if err != nil {
+		return d, err
+	}
+	if !resp.Exists {
+		d.Deleted = true
+		return d, nil
+	}
+
+	if len(resp.NewStateJson) > 0 {
+		var newOutputs map[string]any
+		if err := json.Unmarshal(resp.NewStateJson, &newOutputs); err == nil {
+			if fmt.Sprintf("%v", newOutputs) != fmt.Sprintf("%v", res.Outputs) {
+				d.Outputs = true
+				res.Outputs = newOutputs
+			}
+		}
+	}
+
+	if len(resp.NewInputsJson) > 0 {
+		var live map[string]any
+		if err := json.Unmarshal(resp.NewInputsJson, &live); err == nil {
+			for _, k := range sortedKeys(live) {
+				if !sameValue(res.Inputs[k], live[k]) {
+					d.Attributes = append(d.Attributes, AttributeDrift{Name: k, Recorded: res.Inputs[k], Live: live[k]})
+				}
+			}
+			if len(d.Attributes) > 0 {
+				res.Inputs = live
+				res.InputsHash = state.HashInputs(live)
+			}
+		}
+	}
+	return d, nil
+}
+
+// sameValue compares values by their JSON encoding, so 3 and 3.0 match.
+func sameValue(a, b any) bool {
+	aj, err1 := json.Marshal(a)
+	bj, err2 := json.Marshal(b)
+	return err1 == nil && err2 == nil && string(aj) == string(bj)
 }

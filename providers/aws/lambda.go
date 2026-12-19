@@ -16,12 +16,17 @@ import (
 )
 
 type FunctionConfig struct {
-	FunctionName string `json:"function_name"`
-	Runtime      string `json:"runtime"`
-	Handler      string `json:"handler"`
-	Role         string `json:"role"`
-	Code         string `json:"code"`
-	CodeSHA256   string `json:"code_sha256"`
+	FunctionName string            `json:"function_name"`
+	Runtime      string            `json:"runtime"`
+	Handler      string            `json:"handler"`
+	Role         string            `json:"role"`
+	Code         string            `json:"code"`
+	CodeSHA256   string            `json:"code_sha256"`
+	Description  *string           `json:"description"`
+	MemorySize   *int32            `json:"memory_size"`
+	Timeout      *int32            `json:"timeout"`
+	Environment  map[string]string `json:"environment"`
+	Tags         map[string]string `json:"tags"`
 }
 
 type FunctionState struct {
@@ -63,6 +68,11 @@ func (p *Provider) applyFunction(ctx context.Context, req *pb.ApplyRequest) (*pb
 		Handler:      &desired.Handler,
 		Role:         &desired.Role,
 		Code:         &types.FunctionCode{ZipFile: zipBytes},
+		Description:  desired.Description,
+		MemorySize:   desired.MemorySize,
+		Timeout:      desired.Timeout,
+		Environment:  functionEnvironment(desired.Environment),
+		Tags:         desired.Tags,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create function: %w", err)
@@ -216,4 +226,13 @@ func readCode(code string) ([]byte, error) {
 		}
 	}
 	return os.ReadFile(path)
+}
+
+// functionEnvironment is the Lambda environment for the configured variables;
+// nil when none are configured.
+func functionEnvironment(vars map[string]string) *types.Environment {
+	if vars == nil {
+		return nil
+	}
+	return &types.Environment{Variables: vars}
 }

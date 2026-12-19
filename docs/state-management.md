@@ -262,7 +262,7 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:SQS.Queue` | `visibility_timeout`, `message_retention_period`, `delay_seconds`, `receive_message_wait_time_seconds`, `tags` |
 | `aws:SNS.Topic` | `display_name`, `tags` |
 | `aws:IAM.Role` | `assume_role_policy`, `tags` |
-| `aws:Lambda.Function` | `runtime`, `handler`, `role` |
+| `aws:Lambda.Function` | `runtime`, `handler`, `role`, `description`, `memory_size`, `timeout`, `environment`, `tags` |
 | EC2 resources with tags (VPCs, subnets, instances, gateways, route tables, ...) | `tags` |
 | RDS clusters, parameter and subnet groups; ElastiCache; Redshift clusters and subnet groups; EKS clusters, node groups, Fargate profiles and add-ons; Glue crawlers, jobs and triggers; Kinesis streams; MSK clusters; OpenSearch domains; EFS file systems; Step Functions state machines; SSM parameters; IAM users | `tags` |
 | ACM certificates; API Gateway v2 APIs, stages and domain names; AppConfig applications, environments and configuration profiles; Athena workgroups; CloudTrail trails; Cognito user and identity pools; Global Accelerator accelerators; SES identities and configuration sets; WAFv2 web ACLs, IP sets and rule groups; X-Ray groups and sampling rules; VPN gateways, customer gateways and connections | `tags` |

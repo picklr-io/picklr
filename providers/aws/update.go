@@ -81,6 +81,10 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 	"aws:EC2.TransitGateway":           ec2TagUpdater("id"),
 	"aws:EC2.TransitGatewayAttachment": ec2TagUpdater("id"),
 	"aws:EC2.PlacementGroup":           ec2TagUpdater("id"),
+	"aws:S3.Bucket": {
+		attrs:  attrSet("acl", "versioning", "tags", "force_destroy"),
+		update: (*Provider).updateBucket,
+	},
 	"aws:S3.BucketObject": {
 		attrs: attrSet("source", "source_sha256", "content", "content_type"),
 		update: func(p *Provider, ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {

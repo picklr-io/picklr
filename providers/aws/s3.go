@@ -3,9 +3,13 @@ package aws
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -15,21 +19,23 @@ import (
 )
 
 type BucketConfig struct {
-	Bucket       string `json:"bucket"`
-	ACL          string `json:"acl"`
-	ForceDestroy bool   `json:"force_destroy"`
+	Bucket       string            `json:"bucket"`
+	ACL          string            `json:"acl"`
+	ForceDestroy bool              `json:"force_destroy"`
+	Versioning   bool              `json:"versioning"`
+	Tags         map[string]string `json:"tags"`
 }
 
 type BucketState struct {
-	Name string `json:"name"`
-	ARN  string `json:"arn"`
+	Name         string `json:"name"`
+	ARN          string `json:"arn"`
+	ForceDestroy bool   `json:"force_destroy,omitempty"`
 }
 
 func (p *Provider) planBucket(ctx context.Context, req *pb.PlanRequest) (*pb.PlanResponse, error) {
 	if req.DesiredConfigJson == nil && req.PriorStateJson != nil {
 		return &pb.PlanResponse{Action: pb.PlanResponse_DELETE}, nil
 	}
-
 	if req.PriorStateJson == nil {
 		return &pb.PlanResponse{Action: pb.PlanResponse_CREATE}, nil
 	}
@@ -38,101 +44,228 @@ func (p *Provider) planBucket(ctx context.Context, req *pb.PlanRequest) (*pb.Pla
 	if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
 	}
-
-	var desired BucketConfig
-	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
-		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
-	}
-
-	// 1. Check Drift: Does it exist?
-	_, err := p.s3Client.HeadBucket(ctx, &s3.HeadBucketInput{
-		Bucket: &prior.Name,
-	})
-	if err != nil {
-		var ae smithy.APIError
-		if errors.As(err, &ae) {
-			if ae.ErrorCode() == "NotFound" {
-				// It's gone. We need to create it again.
-				return &pb.PlanResponse{Action: pb.PlanResponse_CREATE}, nil
-			}
+	if prior.Name != "" {
+		_, err := p.s3Client.HeadBucket(ctx, &s3.HeadBucketInput{Bucket: &prior.Name})
+		if exists, err := found(err); err != nil {
+			return nil, fmt.Errorf("failed to check bucket %s: %w", prior.Name, err)
+		} else if !exists {
+			return &pb.PlanResponse{Action: pb.PlanResponse_CREATE}, nil
 		}
-		// Some other error (e.g. Forbidden), assume we can't check, basic diff
-		// or fail? Let's fail safe -> error
-		return nil, fmt.Errorf("failed to check bucket existence: %w", err)
 	}
-
-	// 2. Compare State
-	if prior.Name != desired.Bucket {
-		// Renaming requires replacement
-		return &pb.PlanResponse{Action: pb.PlanResponse_REPLACE}, nil
-	}
-
-	// 3. Compare Mutable Fields (e.g. tags, ACL) - ACL requires API call to check real state
-	// For now, we only support basic existence + name check.
-	// If configs differ (and name is same), it's an UPDATE.
-	if string(req.DesiredConfigJson) != string(req.PriorStateJson) {
-		// TODO: Deep compare to avoid noise
-		return &pb.PlanResponse{Action: pb.PlanResponse_UPDATE}, nil
-	}
-
-	return &pb.PlanResponse{Action: pb.PlanResponse_NOOP}, nil
+	return planByAttributes(req)
 }
 
 func (p *Provider) applyBucket(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
-	// DELETE
 	if req.DesiredConfigJson == nil {
 		var prior BucketState
 		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
 			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
 		}
-		if prior.Name != "" {
-			_, err := p.s3Client.DeleteBucket(ctx, &s3.DeleteBucketInput{
-				Bucket: &prior.Name,
-			})
-			if err != nil {
-				return nil, fmt.Errorf("failed to delete bucket: %w", err)
-			}
-		}
-		return &pb.ApplyResponse{}, nil
+		return &pb.ApplyResponse{}, p.deleteBucket(ctx, prior)
 	}
 
 	var desired BucketConfig
 	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
 	}
+	name := desired.Bucket
+	if name == "" {
+		name = "picklr-" + randomSuffix()
+	}
 
-	// CREATE / UPDATE
-	// S3 buckets are global unique, so 'create' is idempotent if we own it.
-
-	// If it's an update (e.g. ACL changed), we should handle it.
-	// Since CreateBucket doesn't update ACLs, we might need PutBucketAcl here if ACL changed.
-	// For now, CreateBucket is safe for existence check/creation.
-
-	_, err := p.s3Client.CreateBucket(ctx, &s3.CreateBucketInput{
-		Bucket: &desired.Bucket,
-	})
-	if err != nil {
+	input := &s3.CreateBucketInput{Bucket: aws.String(name)}
+	if p.region != "" && p.region != "us-east-1" {
+		input.CreateBucketConfiguration = &types.CreateBucketConfiguration{
+			LocationConstraint: types.BucketLocationConstraint(p.region),
+		}
+	}
+	if acl := desired.ACL; acl != "" && acl != "private" {
+		// New buckets disable ACLs (BucketOwnerEnforced); keep them usable.
+		input.ObjectOwnership = types.ObjectOwnershipBucketOwnerPreferred
+		input.ACL = types.BucketCannedACL(acl)
+	}
+	if _, err := p.s3Client.CreateBucket(ctx, input); err != nil {
 		var ae smithy.APIError
-		if errors.As(err, &ae) {
-			// If already exists and owned by us, it's fine (idempotent for Create).
-			// Code: BucketAlreadyOwnedByYou
-			if ae.ErrorCode() != "BucketAlreadyOwnedByYou" {
-				return nil, fmt.Errorf("failed to create bucket: %w", err)
-			}
-		} else {
+		if !errors.As(err, &ae) || ae.ErrorCode() != "BucketAlreadyOwnedByYou" {
 			return nil, fmt.Errorf("failed to create bucket: %w", err)
 		}
 	}
 
-	// TODO: Apply updates (ACL, Tags) here
-
-	newState := BucketState{
-		Name: desired.Bucket,
-		ARN:  fmt.Sprintf("arn:aws:s3:::%s", desired.Bucket),
+	if desired.Versioning {
+		if err := p.setBucketVersioning(ctx, name, true); err != nil {
+			return nil, err
+		}
 	}
-	stateJSON, _ := json.Marshal(newState)
+	if len(desired.Tags) > 0 {
+		if err := p.setBucketTags(ctx, name, desired.Tags); err != nil {
+			return nil, err
+		}
+	}
 
+	return bucketStateResponse(name, desired)
+}
+
+func bucketStateResponse(name string, desired BucketConfig) (*pb.ApplyResponse, error) {
+	stateJSON, err := json.Marshal(BucketState{
+		Name:         name,
+		ARN:          fmt.Sprintf("arn:aws:s3:::%s", name),
+		ForceDestroy: desired.ForceDestroy,
+	})
+	if err != nil {
+		return nil, err
+	}
 	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
+}
+
+// updateBucket changes a bucket's ACL, versioning, tags and force_destroy in
+// place.
+func (p *Provider) updateBucket(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
+	var prior, desired BucketConfig
+	var state BucketState
+	if err := decodeUpdate(req, &prior, &desired, &state); err != nil {
+		return nil, err
+	}
+	name := state.Name
+
+	if orDefault(prior.ACL, "private") != orDefault(desired.ACL, "private") {
+		if desired.ACL != "" && desired.ACL != "private" {
+			if _, err := p.s3Client.PutBucketOwnershipControls(ctx, &s3.PutBucketOwnershipControlsInput{
+				Bucket: aws.String(name),
+				OwnershipControls: &types.OwnershipControls{Rules: []types.OwnershipControlsRule{
+					{ObjectOwnership: types.ObjectOwnershipBucketOwnerPreferred},
+				}},
+			}); err != nil {
+				return nil, fmt.Errorf("failed to enable ACLs on bucket %s: %w", name, err)
+			}
+		}
+		if _, err := p.s3Client.PutBucketAcl(ctx, &s3.PutBucketAclInput{
+			Bucket: aws.String(name),
+			ACL:    types.BucketCannedACL(orDefault(desired.ACL, "private")),
+		}); err != nil {
+			return nil, fmt.Errorf("failed to set ACL on bucket %s: %w", name, err)
+		}
+	}
+	if prior.Versioning != desired.Versioning {
+		if err := p.setBucketVersioning(ctx, name, desired.Versioning); err != nil {
+			return nil, err
+		}
+	}
+	if !maps.Equal(prior.Tags, desired.Tags) {
+		if err := p.setBucketTags(ctx, name, desired.Tags); err != nil {
+			return nil, err
+		}
+	}
+	return bucketStateResponse(name, desired)
+}
+
+func (p *Provider) setBucketVersioning(ctx context.Context, name string, enabled bool) error {
+	status := types.BucketVersioningStatusSuspended
+	if enabled {
+		status = types.BucketVersioningStatusEnabled
+	}
+	_, err := p.s3Client.PutBucketVersioning(ctx, &s3.PutBucketVersioningInput{
+		Bucket:                  aws.String(name),
+		VersioningConfiguration: &types.VersioningConfiguration{Status: status},
+	})
+	if err != nil {
+		return fmt.Errorf("failed to set versioning on bucket %s: %w", name, err)
+	}
+	return nil
+}
+
+// setBucketTags replaces the bucket's tags (S3 has no per-key tagging).
+func (p *Provider) setBucketTags(ctx context.Context, name string, tags map[string]string) error {
+	if len(tags) == 0 {
+		if _, err := p.s3Client.DeleteBucketTagging(ctx, &s3.DeleteBucketTaggingInput{Bucket: aws.String(name)}); err != nil {
+			return fmt.Errorf("failed to remove tags from bucket %s: %w", name, err)
+		}
+		return nil
+	}
+	var tagSet []types.Tag
+	for _, k := range slices.Sorted(maps.Keys(tags)) {
+		tagSet = append(tagSet, types.Tag{Key: aws.String(k), Value: aws.String(tags[k])})
+	}
+	if _, err := p.s3Client.PutBucketTagging(ctx, &s3.PutBucketTaggingInput{
+		Bucket:  aws.String(name),
+		Tagging: &types.Tagging{TagSet: tagSet},
+	}); err != nil {
+		return fmt.Errorf("failed to tag bucket %s: %w", name, err)
+	}
+	return nil
+}
+
+// deleteBucket deletes a bucket, first removing every object version and
+// delete marker when force_destroy is set.
+func (p *Provider) deleteBucket(ctx context.Context, prior BucketState) error {
+	if prior.Name == "" {
+		return nil
+	}
+	if prior.ForceDestroy {
+		if err := p.emptyBucket(ctx, prior.Name); err != nil {
+			return err
+		}
+	}
+	if _, err := p.s3Client.DeleteBucket(ctx, &s3.DeleteBucketInput{Bucket: aws.String(prior.Name)}); err != nil {
+		if exists, ferr := found(err); ferr == nil && !exists {
+			return nil
+		}
+		var ae smithy.APIError
+		if errors.As(err, &ae) && ae.ErrorCode() == "BucketNotEmpty" {
+			return fmt.Errorf("failed to delete bucket %s: it still has objects (set forceDestroy = true to delete them with the bucket): %w", prior.Name, err)
+		}
+		return fmt.Errorf("failed to delete bucket %s: %w", prior.Name, err)
+	}
+	return nil
+}
+
+func (p *Provider) emptyBucket(ctx context.Context, name string) error {
+	pager := s3.NewListObjectVersionsPaginator(p.s3Client, &s3.ListObjectVersionsInput{Bucket: aws.String(name)})
+	for pager.HasMorePages() {
+		page, err := pager.NextPage(ctx)
+		if err != nil {
+			if exists, ferr := found(err); ferr == nil && !exists {
+				return nil
+			}
+			return fmt.Errorf("failed to list objects in bucket %s: %w", name, err)
+		}
+		var ids []types.ObjectIdentifier
+		for _, v := range page.Versions {
+			ids = append(ids, types.ObjectIdentifier{Key: v.Key, VersionId: v.VersionId})
+		}
+		for _, m := range page.DeleteMarkers {
+			ids = append(ids, types.ObjectIdentifier{Key: m.Key, VersionId: m.VersionId})
+		}
+		if len(ids) == 0 {
+			continue
+		}
+		out, err := p.s3Client.DeleteObjects(ctx, &s3.DeleteObjectsInput{
+			Bucket: aws.String(name),
+			Delete: &types.Delete{Objects: ids, Quiet: aws.Bool(true)},
+		})
+		if err != nil {
+			return fmt.Errorf("failed to delete objects in bucket %s: %w", name, err)
+		}
+		if len(out.Errors) > 0 {
+			e := out.Errors[0]
+			return fmt.Errorf("failed to delete %s from bucket %s: %s", aws.ToString(e.Key), name, aws.ToString(e.Message))
+		}
+	}
+	return nil
+}
+
+func orDefault(v, def string) string {
+	if v == "" {
+		return def
+	}
+	return v
+}
+
+func randomSuffix() string {
+	b := make([]byte, 6)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return hex.EncodeToString(b)
 }
 
 type BucketPolicyConfig struct {

@@ -105,6 +105,15 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		update: (*Provider).applySecretVersion,
 	},
 	// Tags are added by the EC2 tag updater (ec2Tagged).
+	"aws:EventBridge.Rule": {
+		attrs:  attrSet("EventPattern", "ScheduleExpression", "Description", "State"),
+		update: (*Provider).applyRule,
+	},
+	// Tags are added by the state machine's tagger (registerTaggers).
+	"aws:StepFunctions.StateMachine": {
+		attrs:  attrSet("definition", "role_arn"),
+		update: (*Provider).updateStateMachine,
+	},
 	"aws:EC2.Instance": {
 		attrs:  attrSet("instance_type"),
 		update: (*Provider).updateInstanceType,

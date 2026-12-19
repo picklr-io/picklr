@@ -90,6 +90,10 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 			"backup_retention_period", "multi_az", "deletion_protection", "publicly_accessible", "tags"),
 		update: (*Provider).updateDBInstance,
 	},
+	"aws:EC2.SecurityGroup": {
+		attrs:  attrSet("ingress", "egress"),
+		update: (*Provider).updateSecurityGroup,
+	},
 }
 
 // ec2Tagged lists the EC2 resources whose tags change in place (and are read

@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 
@@ -8,6 +9,8 @@ import (
 	"github.com/moby/moby/api/types/network"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	pb "github.com/picklr-io/picklr/pkg/proto/provider"
 )
 
 func TestMergeLive(t *testing.T) {
@@ -53,4 +56,22 @@ func TestLiveContainer(t *testing.T) {
 	assert.Equal(t, []string{"sleep", "1"}, live["command"])
 	assert.Equal(t, "on-failure", live["restart"])
 	assert.Equal(t, map[string]int{"18080": 80}, live["ports"])
+}
+
+func TestPlanRestartPolicyInPlace(t *testing.T) {
+	p := &Provider{}
+	plan := func(prior, desired string) *pb.PlanResponse {
+		resp, err := p.Plan(context.Background(), &pb.PlanRequest{Type: "docker_container",
+			PriorStateJson: []byte(`{"id":"c1"}`), PriorInputsJson: []byte(prior), DesiredConfigJson: []byte(desired)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	if got := plan(`{"image":"a","restart":"no"}`, `{"image":"a","restart":"always"}`).Action; got != pb.PlanResponse_UPDATE {
+		t.Errorf("restart change: got %v, want UPDATE", got)
+	}
+	if got := plan(`{"image":"a","restart":"no"}`, `{"image":"b","restart":"always"}`).Action; got != pb.PlanResponse_REPLACE {
+		t.Errorf("image and restart change: got %v, want REPLACE", got)
+	}
 }

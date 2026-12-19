@@ -29,6 +29,8 @@ func liveContainer(c container.InspectResponse) map[string]any {
 	}
 	if hc := c.HostConfig; hc != nil {
 		live["restart"] = string(hc.RestartPolicy.Name)
+		live["memory"] = hc.Memory
+		live["cpus"] = float64(hc.NanoCPUs) / 1e9
 		ports := map[string]int{}
 		for port, bindings := range hc.PortBindings {
 			for _, b := range bindings {

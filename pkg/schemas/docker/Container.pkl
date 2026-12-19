@@ -43,6 +43,12 @@ class Container extends Core.Resource {
   /// Secrets to expose to the container.
   hidden secrets: Listing<Secret>?
 
+  /// Memory limit, e.g. `512.mb` (at least 6 MiB). Changes in place.
+  hidden memory: DataSize(this >= 6.mib)?
+
+  /// CPU limit in cores, e.g. `0.5`. Changes in place.
+  hidden cpus: Number(this > 0)?
+
   properties = new {
     ["name"] = outer.name
     ["image"] = image
@@ -57,6 +63,8 @@ class Container extends Core.Resource {
     ["workingDir"] = workingDir
     ["user"] = user
     ["restart"] = restart
+    ["memory"] = memory?.toUnit("b")?.value?.toInt()
+    ["cpus"] = cpus
     ["healthcheck"] = healthcheck?.toMap()
     ["logging"] = logging?.toMap()
     ["secrets"] = if (secrets != null) new Listing { for (s in secrets) { s.toMap() } } else null

@@ -75,3 +75,18 @@ func TestPlanRestartPolicyInPlace(t *testing.T) {
 		t.Errorf("image and restart change: got %v, want REPLACE", got)
 	}
 }
+
+func TestPlanResourceLimits(t *testing.T) {
+	p := &Provider{}
+	plan := func(prior, desired string) *pb.PlanResponse {
+		resp, err := p.Plan(context.Background(), &pb.PlanRequest{Type: "docker_container",
+			PriorStateJson: []byte(`{"id":"c1"}`), PriorInputsJson: []byte(prior), DesiredConfigJson: []byte(desired)})
+		require.NoError(t, err)
+		return resp
+	}
+	assert.Equal(t, pb.PlanResponse_UPDATE, plan(`{"image":"a","memory":67108864,"cpus":0.5}`, `{"image":"a","memory":134217728,"cpus":1}`).Action)
+	assert.Equal(t, pb.PlanResponse_UPDATE, plan(`{"image":"a"}`, `{"image":"a","memory":67108864}`).Action, "adding a limit")
+	removed := plan(`{"image":"a","memory":67108864}`, `{"image":"a","memory":null}`)
+	assert.Equal(t, pb.PlanResponse_REPLACE, removed.Action, "removing a limit")
+	assert.Contains(t, removed.RequiresReplace, "memory")
+}

@@ -186,23 +186,22 @@ The Docker provider manages containers, networks, volumes, and images on a Docke
 ### Example
 
 ```pkl
-import "picklr:/docker/Container.pkl"
+amends "picklr:/Config.pkl"
 
 docker {
-  containers = new Listing {
-    new Container.Container {
-      name = "nginx"
+  containers {
+    ["nginx"] {
       image = "nginx:latest"
-      ports {
-        new {
-          internal = 80
-          external = 8080
-        }
-      }
+      ports { ["8080"] = 80 }
+      restart = "unless-stopped"
+      memory = 256.mb
+      cpus = 0.5
     }
   }
 }
 ```
+
+A container's `restart` policy and its `memory` and `cpus` limits change in place on the running container; removing a limit, or changing anything else, replaces the container.
 
 ## Null Provider
 

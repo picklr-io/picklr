@@ -77,7 +77,7 @@ func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanRespo
 	}
 	forced := changed
 	if req.Type == "docker_container" {
-		forced = changes.Outside(changed, containerInPlace)
+		forced = append(changes.Outside(changed, containerInPlace), removedLimits(req.PriorInputsJson, req.DesiredConfigJson)...)
 	}
 	if len(forced) == 0 {
 		return &pb.PlanResponse{Action: pb.PlanResponse_UPDATE, ChangedAttributes: changed}, nil
@@ -297,14 +297,16 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	}
 
 	// An existing container with a desired config is an in-place update,
-	// which Plan allows only for the restart policy.
+	// which Plan allows only for the restart policy and resource limits.
 	if len(req.PriorStateJson) > 0 {
 		var prior ContainerState
 		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
 			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
 		}
+		resources := containerResources(desired)
 		if _, err := p.client.ContainerUpdate(ctx, prior.ID, client.ContainerUpdateOptions{
 			RestartPolicy: &container.RestartPolicy{Name: restartMode(desired.Restart)},
+			Resources:     &resources,
 		}); err != nil {
 			return nil, fmt.Errorf("failed to update container %s: %w", prior.Name, err)
 		}
@@ -366,6 +368,7 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	if desired.Restart != "" {
 		hostConfig.RestartPolicy = container.RestartPolicy{Name: restartMode(desired.Restart)}
 	}
+	hostConfig.Resources = containerResources(desired)
 
 	if desired.Logging != nil {
 		hostConfig.LogConfig = container.LogConfig{
@@ -533,6 +536,8 @@ type ContainerConfig struct {
 	WorkingDir  string             `json:"workingDir"`
 	User        string             `json:"user"`
 	Restart     string             `json:"restart"`
+	Memory      *int64             `json:"memory"`
+	CPUs        *float64           `json:"cpus"`
 	Healthcheck *HealthcheckConfig `json:"healthcheck"`
 	Logging     *LoggingConfig     `json:"logging"`
 	Secrets     []SecretConfig     `json:"secrets"`
@@ -601,7 +606,39 @@ type ImageState struct {
 
 // containerInPlace lists the container attributes that change without
 // recreating the container.
-var containerInPlace = map[string]bool{"restart": true}
+var containerInPlace = map[string]bool{"restart": true, "memory": true, "cpus": true}
+
+// containerResources is the memory and CPU limits for a container. Swap is
+// twice the memory, as with docker run --memory, and is set on every update so
+// a later update can raise the memory past the swap set before.
+func containerResources(c ContainerConfig) container.Resources {
+	var r container.Resources
+	if c.Memory != nil {
+		r.Memory = *c.Memory
+		r.MemorySwap = 2 * *c.Memory
+	}
+	if c.CPUs != nil {
+		r.NanoCPUs = int64(*c.CPUs * 1e9)
+	}
+	return r
+}
+
+// removedLimits lists the resource limits set before and unset now: Docker
+// can't lift a limit on a running container, so removing one replaces it.
+func removedLimits(priorJSON, desiredJSON []byte) []string {
+	var prior, desired ContainerConfig
+	if json.Unmarshal(priorJSON, &prior) != nil || json.Unmarshal(desiredJSON, &desired) != nil {
+		return nil
+	}
+	var out []string
+	if prior.Memory != nil && desired.Memory == nil {
+		out = append(out, "memory")
+	}
+	if prior.CPUs != nil && desired.CPUs == nil {
+		out = append(out, "cpus")
+	}
+	return out
+}
 
 // restartMode is the Docker restart policy for the configured one; an unset
 // policy is "no", Docker's default.

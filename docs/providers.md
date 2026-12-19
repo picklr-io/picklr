@@ -86,6 +86,10 @@ aws {
 
 Without explicit credentials the standard SDK chain applies (environment variables, shared credentials, SSO, instance or task roles). The settings are saved in state, so `destroy`, `refresh` and `import` use the same account and region.
 
+### RDS instances
+
+An instance's `instanceClass`, `allocatedStorage`, `masterUserPassword`, `backupRetentionPeriod`, `multiAz`, `deletionProtection`, `publiclyAccessible` and `tags` change in place (`ModifyDBInstance` with immediate apply); the identifier, engine and master username force a new instance. With `deletionProtection = true`, turn it off (and apply) before destroying the instance.
+
 ### Lambda code
 
 Give a function's deployment package with `read()`:

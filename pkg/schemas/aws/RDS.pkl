@@ -24,6 +24,21 @@ class Instance extends Resource.Resource {
   /// The master password for the DB instance.
   masterUserPassword: String
 
+  /// Days to keep automated backups (0 turns them off; AWS defaults to 1).
+  backupRetentionPeriod: Int(isBetween(0, 35))?
+
+  /// Whether to run a standby in another Availability Zone.
+  multiAz: Boolean?
+
+  /// Whether the instance refuses to be deleted. Turn it off before destroying it.
+  deletionProtection: Boolean?
+
+  /// Whether the instance gets a public address.
+  publiclyAccessible: Boolean?
+
+  /// Tags for the instance.
+  tags: Mapping<String, String>?
+
   properties = new {
     ["identifier"] = identifier
     ["engine"] = engine
@@ -31,6 +46,11 @@ class Instance extends Resource.Resource {
     ["allocated_storage"] = allocatedStorage
     ["master_username"] = masterUsername
     ["master_user_password"] = masterUserPassword
+    ["backup_retention_period"] = backupRetentionPeriod
+    ["multi_az"] = multiAz
+    ["deletion_protection"] = deletionProtection
+    ["publicly_accessible"] = publiclyAccessible
+    ["tags"] = tags
   }
 
 }

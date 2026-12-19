@@ -19,6 +19,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
 	lambdatypes "github.com/aws/aws-sdk-go-v2/service/lambda/types"
 	"github.com/aws/aws-sdk-go-v2/service/rds"
+	rdstypes "github.com/aws/aws-sdk-go-v2/service/rds/types"
 	"github.com/aws/aws-sdk-go-v2/service/sns"
 	snstypes "github.com/aws/aws-sdk-go-v2/service/sns/types"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
@@ -84,7 +85,8 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		},
 	},
 	"aws:RDS.Instance": {
-		attrs:  attrSet("instance_class", "allocated_storage", "master_user_password"),
+		attrs: attrSet("instance_class", "allocated_storage", "master_user_password",
+			"backup_retention_period", "multi_az", "deletion_protection", "publicly_accessible", "tags"),
 		update: (*Provider).updateDBInstance,
 	},
 }
@@ -419,17 +421,52 @@ func (p *Provider) updateDBInstance(ctx context.Context, req *pb.ApplyRequest) (
 		DBInstanceIdentifier: &state.Identifier,
 		ApplyImmediately:     aws.Bool(true),
 	}
+	modify := false
 	if prior.InstanceClass != desired.InstanceClass {
 		input.DBInstanceClass = &desired.InstanceClass
+		modify = true
 	}
 	if prior.AllocatedStorage != desired.AllocatedStorage {
 		input.AllocatedStorage = aws.Int32(int32(desired.AllocatedStorage))
+		modify = true
 	}
 	if prior.MasterUserPassword != desired.MasterUserPassword {
 		input.MasterUserPassword = &desired.MasterUserPassword
+		modify = true
 	}
-	if _, err := p.rdsClient.ModifyDBInstance(ctx, input); err != nil {
-		return nil, fmt.Errorf("failed to modify DB instance: %w", err)
+	// A setting removed from the configuration goes back to AWS's default.
+	boolSetting := func(prior, desired *bool, set func(*bool)) {
+		if aws.ToBool(prior) != aws.ToBool(desired) {
+			set(aws.Bool(aws.ToBool(desired)))
+			modify = true
+		}
+	}
+	boolSetting(prior.MultiAZ, desired.MultiAZ, func(b *bool) { input.MultiAZ = b })
+	boolSetting(prior.DeletionProtection, desired.DeletionProtection, func(b *bool) { input.DeletionProtection = b })
+	boolSetting(prior.PubliclyAccessible, desired.PubliclyAccessible, func(b *bool) { input.PubliclyAccessible = b })
+	if !equalInt32(prior.BackupRetentionPeriod, desired.BackupRetentionPeriod) {
+		input.BackupRetentionPeriod = desired.BackupRetentionPeriod
+		if input.BackupRetentionPeriod == nil {
+			input.BackupRetentionPeriod = aws.Int32(1)
+		}
+		modify = true
+	}
+	if modify {
+		if _, err := p.rdsClient.ModifyDBInstance(ctx, input); err != nil {
+			return nil, fmt.Errorf("failed to modify DB instance: %w", err)
+		}
+	}
+	set, remove := tagChanges(prior.Tags, desired.Tags)
+	if len(set) > 0 {
+		if _, err := p.rdsClient.AddTagsToResource(ctx, &rds.AddTagsToResourceInput{ResourceName: &state.ARN,
+			Tags: tagList(set, func(k, v string) rdstypes.Tag { return rdstypes.Tag{Key: aws.String(k), Value: aws.String(v)} })}); err != nil {
+			return nil, fmt.Errorf("failed to tag DB instance: %w", err)
+		}
+	}
+	if len(remove) > 0 {
+		if _, err := p.rdsClient.RemoveTagsFromResource(ctx, &rds.RemoveTagsFromResourceInput{ResourceName: &state.ARN, TagKeys: remove}); err != nil {
+			return nil, fmt.Errorf("failed to untag DB instance: %w", err)
+		}
 	}
 	return unchanged(req)
 }

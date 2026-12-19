@@ -227,10 +227,12 @@ func (p *Provider) applyHealthCheck(ctx context.Context, req *pb.ApplyRequest) (
 
 // deleteRecordSet removes the record set identified by "zoneID:name:type". A
 // DELETE change must repeat the record exactly, so it is read back first.
-func (p *Provider) deleteRecordSet(ctx context.Context, id string) error {
+// lookupRecordSet finds a record set by its state ID (zone:name:type), or
+// returns nil when it no longer exists.
+func (p *Provider) lookupRecordSet(ctx context.Context, id string) (string, *types.ResourceRecordSet, error) {
 	parts := strings.SplitN(id, ":", 3)
 	if len(parts) != 3 {
-		return nil
+		return "", nil, nil
 	}
 	zoneID, name, rrType := parts[0], parts[1], parts[2]
 	out, err := p.route53Client.ListResourceRecordSets(ctx, &route53.ListResourceRecordSetsInput{
@@ -242,22 +244,30 @@ func (p *Provider) deleteRecordSet(ctx context.Context, id string) error {
 	if err != nil {
 		var nf *types.NoSuchHostedZone
 		if errors.As(err, &nf) {
-			return nil
+			return "", nil, nil
 		}
-		return fmt.Errorf("failed to read record set: %w", err)
+		return "", nil, fmt.Errorf("failed to read record set: %w", err)
 	}
 	if len(out.ResourceRecordSets) == 0 {
-		return nil
+		return "", nil, nil
 	}
 	rs := out.ResourceRecordSets[0]
-	if strings.TrimSuffix(aws.ToString(rs.Name), ".") != strings.TrimSuffix(name, ".") || string(rs.Type) != rrType {
-		return nil // already gone
+	if !strings.EqualFold(strings.TrimSuffix(aws.ToString(rs.Name), "."), strings.TrimSuffix(name, ".")) || string(rs.Type) != rrType {
+		return "", nil, nil
+	}
+	return zoneID, &rs, nil
+}
+
+func (p *Provider) deleteRecordSet(ctx context.Context, id string) error {
+	zoneID, rs, err := p.lookupRecordSet(ctx, id)
+	if err != nil || rs == nil {
+		return err // nil when already gone
 	}
 	_, err = p.route53Client.ChangeResourceRecordSets(ctx, &route53.ChangeResourceRecordSetsInput{
 		HostedZoneId: &zoneID,
 		ChangeBatch: &types.ChangeBatch{Changes: []types.Change{{
 			Action:            types.ChangeActionDelete,
-			ResourceRecordSet: &rs,
+			ResourceRecordSet: rs,
 		}}},
 	})
 	if err != nil {

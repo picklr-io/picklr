@@ -94,6 +94,18 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("ingress", "egress"),
 		update: (*Provider).updateSecurityGroup,
 	},
+	"aws:Route53.RecordSet": {
+		attrs:  attrSet("ttl", "records", "alias"),
+		update: (*Provider).applyRecordSet,
+	},
+	"aws:ELBv2.Listener": {
+		attrs:  attrSet("port", "protocol", "default_actions"),
+		update: (*Provider).updateListener,
+	},
+	"aws:ELBv2.TargetGroup": {
+		attrs:  attrSet(targetGroupHealthAttrs...),
+		update: (*Provider).updateTargetGroup,
+	},
 }
 
 // ec2Tagged lists the EC2 resources whose tags change in place (and are read

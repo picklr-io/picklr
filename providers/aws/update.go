@@ -119,6 +119,15 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("image_tag_mutability", "scan_on_push", "lifecycle_policy"),
 		update: (*Provider).updateRepository,
 	},
+	"aws:EventBridge.Rule": {
+		attrs:  attrSet("EventPattern", "ScheduleExpression", "Description", "State"),
+		update: (*Provider).applyRule,
+	},
+	// Tags are added by the state machine's tagger (registerTaggers).
+	"aws:StepFunctions.StateMachine": {
+		attrs:  attrSet("definition", "role_arn"),
+		update: (*Provider).updateStateMachine,
+	},
 	"aws:EC2.Instance": {
 		attrs:  attrSet("instance_type"),
 		update: (*Provider).updateInstanceType,

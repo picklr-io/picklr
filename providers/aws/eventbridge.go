@@ -64,6 +64,8 @@ type RuleConfig struct {
 	EventBusName       *string `json:"EventBusName"`
 	EventPattern       *string `json:"EventPattern"`
 	ScheduleExpression *string `json:"ScheduleExpression"`
+	Description        *string `json:"Description"`
+	State              *string `json:"State"`
 }
 
 type RuleState struct {
@@ -104,6 +106,10 @@ func (p *Provider) applyRule(ctx context.Context, req *pb.ApplyRequest) (*pb.App
 	}
 	if desired.ScheduleExpression != nil {
 		input.ScheduleExpression = desired.ScheduleExpression
+	}
+	input.Description = desired.Description
+	if desired.State != nil {
+		input.State = types.RuleState(*desired.State)
 	}
 
 	resp, err := p.eventbridgeClient.PutRule(ctx, input)

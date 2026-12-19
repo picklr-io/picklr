@@ -32,11 +32,19 @@ class Rule extends Resource.Resource {
   /// For example, "cron(0 20 * * ? *)" or "rate(5 minutes)".
   scheduleExpression: String?
 
+  /// A description of the rule.
+  description: String?
+
+  /// Whether the rule runs. A disabled rule keeps its targets.
+  state: "ENABLED"|"DISABLED" = "ENABLED"
+
   properties = new {
     ["Name"] = name
     ["EventBusName"] = eventBusName
     ["EventPattern"] = eventPattern
     ["ScheduleExpression"] = scheduleExpression
+    ["Description"] = description
+    ["State"] = state
   }
 }
 

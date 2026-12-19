@@ -155,6 +155,10 @@ new ECR.Repository {
 }
 ```
 
+### Schedules and workflows
+
+An EventBridge rule's `scheduleExpression`, `eventPattern`, `description` and `state` change in place and keep its targets. Set `state = "DISABLED"` to pause a schedule without deleting it. A Step Functions state machine's `definition`, `roleArn` and tags change in place, keeping its ARN and execution history. The machine's name and type force a new one.
+
 ### Lambda code
 
 Give a function's deployment package with `read()`:

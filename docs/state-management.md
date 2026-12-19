@@ -278,6 +278,8 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:IAM.Policy` | `policy` (the default version's document) |
 | `aws:KMS.Key` | `enabled`; `description`, `policy` and `enable_key_rotation` when configured |
 | `aws:ECR.Repository` | `image_tag_mutability`, `scan_on_push`; `lifecycle_policy` and `tags` when configured |
+| `aws:EventBridge.Rule` | `State`; `ScheduleExpression`, `EventPattern` and `Description` when configured |
+| `aws:StepFunctions.StateMachine` | `definition`, `role_arn`; `tags` when configured |
 | `aws:Lambda.Function` | `runtime`, `handler`, `role`, `description`, `memory_size`, `timeout`, `environment`, `tags` |
 | EC2 resources with tags (VPCs, subnets, instances, gateways, route tables, ...) | `tags` |
 | RDS clusters, parameter and subnet groups; ElastiCache; Redshift clusters and subnet groups; EKS clusters, node groups, Fargate profiles and add-ons; Glue crawlers, jobs and triggers; Kinesis streams; MSK clusters; OpenSearch domains; EFS file systems; Step Functions state machines; SSM parameters; IAM users | `tags` |

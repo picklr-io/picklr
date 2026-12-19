@@ -264,6 +264,8 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:IAM.Role` | `assume_role_policy`, `tags` |
 | `aws:AutoScaling.AutoScalingGroup` | `min_size`, `max_size`, `desired_capacity` (when configured) |
 | `aws:ECS.Service` | `desired_count`, `task_definition` (when given as an ARN) |
+| `aws:CloudWatch.Alarm` | metric, namespace, threshold, comparison, periods and statistic; `alarm_description`, `dimensions`, `alarm_actions`, `ok_actions`, `treat_missing_data` and `tags` when configured (actions only when given as ARNs) |
+| `aws:CloudWatch.Dashboard` | `dashboard_body` (compared as JSON) |
 | `aws:Lambda.Function` | `runtime`, `handler`, `role`, `description`, `memory_size`, `timeout`, `environment`, `tags` |
 | EC2 resources with tags (VPCs, subnets, instances, gateways, route tables, ...) | `tags` |
 | RDS clusters, parameter and subnet groups; ElastiCache; Redshift clusters and subnet groups; EKS clusters, node groups, Fargate profiles and add-ons; Glue crawlers, jobs and triggers; Kinesis streams; MSK clusters; OpenSearch domains; EFS file systems; Step Functions state machines; SSM parameters; IAM users | `tags` |

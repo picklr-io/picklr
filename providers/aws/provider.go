@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/aws/aws-sdk-go-v2/service/sts"
 
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
@@ -119,6 +120,10 @@ type Provider struct {
 	wafv2Client           *wafv2.Client
 	sesv2Client           *sesv2.Client
 	cloudtrailClient      *cloudtrail.Client
+	stsClient             *sts.Client
+
+	// accountID caches the caller's account, for building ARNs.
+	accountID string
 }
 
 func New() *Provider {
@@ -165,6 +170,8 @@ func (p *Provider) ensureClient(ctx context.Context) error {
 		}
 	})
 	p.ec2Client = ec2.NewFromConfig(cfg)
+	p.stsClient = sts.NewFromConfig(cfg)
+	p.accountID = ""
 	p.iamClient = iam.NewFromConfig(cfg)
 	p.lambdaClient = lambda.NewFromConfig(cfg)
 	p.dynamodbClient = dynamodb.NewFromConfig(cfg)

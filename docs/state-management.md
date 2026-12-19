@@ -264,6 +264,9 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:IAM.Role` | `assume_role_policy`, `tags` |
 | `aws:Lambda.Function` | `runtime`, `handler`, `role` |
 | EC2 resources with tags (VPCs, subnets, instances, gateways, route tables, ...) | `tags` |
+| RDS clusters, parameter and subnet groups; ElastiCache; Redshift clusters and subnet groups; EKS clusters, node groups, Fargate profiles and add-ons; Glue crawlers, jobs and triggers; Kinesis streams; MSK clusters; OpenSearch domains; EFS file systems; Step Functions state machines; SSM parameters; IAM users | `tags` |
+
+Changing `tags` on any of these resources is an in-place update, never a replacement.
 
 Only attributes your configuration sets are compared, so tags added to a resource that has no `tags` in its configuration are not drift.
 

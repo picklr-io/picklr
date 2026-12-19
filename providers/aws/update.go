@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
@@ -53,7 +54,7 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		update: (*Provider).updateRole,
 	},
 	"aws:Lambda.Function": {
-		attrs:  attrSet("runtime", "handler", "role"),
+		attrs:  attrSet("runtime", "handler", "role", "code", "code_sha256"),
 		update: (*Provider).updateFunction,
 	},
 	"aws:DynamoDB.Table": {
@@ -253,13 +254,32 @@ func (p *Provider) updateFunction(ctx context.Context, req *pb.ApplyRequest) (*p
 	if err := decodeUpdate(req, &prior, &desired, &state); err != nil {
 		return nil, err
 	}
-	if _, err := p.lambdaClient.UpdateFunctionConfiguration(ctx, &lambda.UpdateFunctionConfigurationInput{
-		FunctionName: &state.Name,
-		Runtime:      lambdatypes.Runtime(desired.Runtime),
-		Handler:      &desired.Handler,
-		Role:         &desired.Role,
-	}); err != nil {
-		return nil, fmt.Errorf("failed to update function configuration: %w", err)
+	if prior.Runtime != desired.Runtime || prior.Handler != desired.Handler || prior.Role != desired.Role {
+		if _, err := p.lambdaClient.UpdateFunctionConfiguration(ctx, &lambda.UpdateFunctionConfigurationInput{
+			FunctionName: &state.Name,
+			Runtime:      lambdatypes.Runtime(desired.Runtime),
+			Handler:      &desired.Handler,
+			Role:         &desired.Role,
+		}); err != nil {
+			return nil, fmt.Errorf("failed to update function configuration: %w", err)
+		}
+		// Configuration and code updates can't overlap.
+		if err := lambda.NewFunctionUpdatedV2Waiter(p.lambdaClient).Wait(ctx,
+			&lambda.GetFunctionInput{FunctionName: &state.Name}, 5*time.Minute); err != nil {
+			return nil, fmt.Errorf("waiting for function configuration update: %w", err)
+		}
+	}
+	if prior.Code != desired.Code || prior.CodeSHA256 != desired.CodeSHA256 {
+		zip, err := readCode(desired.Code)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read code file: %w", err)
+		}
+		if _, err := p.lambdaClient.UpdateFunctionCode(ctx, &lambda.UpdateFunctionCodeInput{
+			FunctionName: &state.Name,
+			ZipFile:      zip,
+		}); err != nil {
+			return nil, fmt.Errorf("failed to update function code: %w", err)
+		}
 	}
 	return unchanged(req)
 }

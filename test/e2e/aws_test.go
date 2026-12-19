@@ -1,9 +1,12 @@
 package e2e
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -14,6 +17,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	ec2types "github.com/aws/aws-sdk-go-v2/service/ec2/types"
 	"github.com/aws/aws-sdk-go-v2/service/iam"
+	"github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/sns"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
@@ -33,6 +37,7 @@ import "picklr:/aws/IAM.pkl"
 import "picklr:/aws/SQS.pkl"
 import "picklr:/aws/SNS.pkl"
 import "picklr:/aws/DynamoDB.pkl"
+import "picklr:/aws/Lambda.pkl"
 
 aws {
   region = "us-east-1"
@@ -52,6 +57,16 @@ aws {
     new IAM.Role {
       name = "picklr-it-role"
       assumeRolePolicy = #"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}"#
+    }
+  }
+  functions {
+    new Lambda.Function {
+      name = "fn"
+      functionName = "picklr-it-fn"
+      runtime = "nodejs20.x"
+      handler = "index.handler"
+      role = "ptr://aws:IAM.Role/picklr-it-role/arn"
+      code = read("fn.zip")
     }
   }
   queues { new SQS.Queue { name = "jobs"; queueName = "picklr-it-jobs"; visibilityTimeout = %[3]d } }
@@ -87,6 +102,7 @@ func TestLifecycle_AWS(t *testing.T) {
 	sqsc := sqs.NewFromConfig(cfg)
 	ddbc := dynamodb.NewFromConfig(cfg)
 	snsc := sns.NewFromConfig(cfg)
+	lambdac := lambda.NewFromConfig(cfg)
 
 	exists := map[string]func() bool{
 		"bucket": func() bool {
@@ -114,11 +130,12 @@ func TestLifecycle_AWS(t *testing.T) {
 	}
 
 	dir := t.TempDir()
+	writeZip(t, filepath.Join(dir, "fn.zip"), "exports.handler = async () => 1;\n")
 	writeConfig(t, dir, fmt.Sprintf(awsConfig, endpoint, "one", 30, "web"))
 	t.Cleanup(func() { _, _ = run(t, dir, "destroy", "--auto-approve") })
 
 	out := mustRun(t, dir, "apply", "--auto-approve")
-	assert.Contains(t, out, "Resources: 8 added")
+	assert.Contains(t, out, "Resources: 9 added")
 	for name, check := range exists {
 		assert.True(t, check(), "%s exists after apply", name)
 	}
@@ -147,12 +164,23 @@ func TestLifecycle_AWS(t *testing.T) {
 	arnBefore := topicARN()
 	require.NotEmpty(t, arnBefore)
 
-	// Attributes that AWS can change in place are updated, not replaced.
+	codeSHA := func() string {
+		out, err := lambdac.GetFunction(ctx, &lambda.GetFunctionInput{FunctionName: aws.String("picklr-it-fn")})
+		require.NoError(t, err)
+		return aws.ToString(out.Configuration.CodeSha256)
+	}
+	shaBefore := codeSHA()
+
+	// Attributes that AWS can change in place are updated, not replaced; that
+	// includes new code in the function's zip.
+	writeZip(t, filepath.Join(dir, "fn.zip"), "exports.handler = async () => 2;\n")
 	writeConfig(t, dir, fmt.Sprintf(awsConfig, endpoint, "two", 60, "web"))
 	out = mustRun(t, dir, "apply", "--auto-approve")
 	assert.Contains(t, out, "aws:SNS.Topic.picklr-it-events will be updated in-place")
 	assert.Contains(t, out, "aws:SQS.Queue.jobs will be updated in-place")
-	assert.Contains(t, out, "0 added, 2 changed, 0 destroyed")
+	assert.Contains(t, out, "aws:Lambda.Function.fn will be updated in-place")
+	assert.Contains(t, out, "0 added, 3 changed, 0 destroyed")
+	assert.NotEqual(t, shaBefore, codeSHA(), "function code was redeployed")
 	assert.Equal(t, arnBefore, topicARN(), "topic kept its identity")
 	attrs, err := snsc.GetTopicAttributes(ctx, &sns.GetTopicAttributesInput{TopicArn: aws.String(arnBefore)})
 	require.NoError(t, err)
@@ -178,8 +206,21 @@ func TestLifecycle_AWS(t *testing.T) {
 	assert.Contains(t, out, "No changes")
 
 	out = mustRun(t, dir, "destroy", "--auto-approve")
-	assert.Contains(t, out, "8 resources destroyed")
+	assert.Contains(t, out, "9 resources destroyed")
 	for name, check := range exists {
 		assert.False(t, check(), "%s is gone after destroy", name)
 	}
+}
+
+// writeZip writes a zip holding index.js with the given source.
+func writeZip(t *testing.T, path, source string) {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	w, err := zw.Create("index.js")
+	require.NoError(t, err)
+	_, err = w.Write([]byte(source))
+	require.NoError(t, err)
+	require.NoError(t, zw.Close())
+	require.NoError(t, os.WriteFile(path, buf.Bytes(), 0o644))
 }

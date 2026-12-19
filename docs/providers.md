@@ -84,6 +84,23 @@ aws {
 
 Without explicit credentials the standard SDK chain applies (environment variables, shared credentials, SSO, instance or task roles). The settings are saved in state, so `destroy`, `refresh` and `import` use the same account and region.
 
+### Lambda code
+
+Give a function's deployment package with `read()`:
+
+```pkl
+new Lambda.Function {
+  name = "api"
+  functionName = "api"
+  runtime = "nodejs20.x"
+  handler = "index.handler"
+  role = "ptr://aws:IAM.Role/api/arn"
+  code = read("build/api.zip")
+}
+```
+
+The path resolves next to the configuration file, and picklr records the zip's SHA-256, so a rebuilt zip plans an in-place update that redeploys the code. A plain string still works, as a path relative to the working directory, but changes to that file are not detected.
+
 ### PKL Schema Example
 
 ```pkl

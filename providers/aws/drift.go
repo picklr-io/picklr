@@ -10,10 +10,14 @@ import (
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	dynamodbtypes "github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	ec2types "github.com/aws/aws-sdk-go-v2/service/ec2/types"
 	"github.com/aws/aws-sdk-go-v2/service/iam"
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
+	"github.com/aws/aws-sdk-go-v2/service/rds"
+	rdstypes "github.com/aws/aws-sdk-go-v2/service/rds/types"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/aws-sdk-go-v2/service/sns"
@@ -37,6 +41,8 @@ var inputReaders = map[string]inputReader{
 	"aws:SNS.Topic":       readTopicInputs,
 	"aws:IAM.Role":        readRoleInputs,
 	"aws:Lambda.Function": readFunctionInputs,
+	"aws:RDS.Instance":    readDBInstanceInputs,
+	"aws:DynamoDB.Table":  readTableInputs,
 }
 
 func init() {
@@ -281,4 +287,93 @@ func sameJSON(a, b string) bool {
 	aj, _ := json.Marshal(av)
 	bj, _ := json.Marshal(bv)
 	return string(aj) == string(bj)
+}
+
+func readDBInstanceInputs(p *Provider, ctx context.Context, id string, _, inputs map[string]any) (map[string]any, error) {
+	out, err := p.rdsClient.DescribeDBInstances(ctx, &rds.DescribeDBInstancesInput{DBInstanceIdentifier: &id})
+	if err != nil {
+		return nil, err
+	}
+	if len(out.DBInstances) == 0 {
+		return nil, nil
+	}
+	db := out.DBInstances[0]
+	live := map[string]any{
+		"instance_class":    aws.ToString(db.DBInstanceClass),
+		"allocated_storage": aws.ToInt32(db.AllocatedStorage),
+	}
+	// Optional settings are compared only when configured.
+	if inputs["backup_retention_period"] != nil {
+		live["backup_retention_period"] = aws.ToInt32(db.BackupRetentionPeriod)
+	}
+	if inputs["multi_az"] != nil {
+		live["multi_az"] = aws.ToBool(db.MultiAZ)
+	}
+	if inputs["deletion_protection"] != nil {
+		live["deletion_protection"] = aws.ToBool(db.DeletionProtection)
+	}
+	if inputs["publicly_accessible"] != nil {
+		live["publicly_accessible"] = aws.ToBool(db.PubliclyAccessible)
+	}
+	if inputs["tags"] != nil {
+		live["tags"] = liveTags(inputs["tags"], tagMap(db.TagList,
+			func(t rdstypes.Tag) *string { return t.Key }, func(t rdstypes.Tag) *string { return t.Value }))
+	}
+	return live, nil
+}
+
+func readTableInputs(p *Provider, ctx context.Context, name string, _, inputs map[string]any) (map[string]any, error) {
+	out, err := p.dynamodbClient.DescribeTable(ctx, &dynamodb.DescribeTableInput{TableName: &name})
+	if err != nil {
+		return nil, err
+	}
+	t := out.Table
+	live := map[string]any{}
+	billing := dynamodbtypes.BillingModeProvisioned
+	if t.BillingModeSummary != nil && t.BillingModeSummary.BillingMode != "" {
+		billing = t.BillingModeSummary.BillingMode
+	}
+	live["billing_mode"] = string(billing)
+	if t.ProvisionedThroughput != nil {
+		if inputs["read_capacity"] != nil {
+			live["read_capacity"] = aws.ToInt64(t.ProvisionedThroughput.ReadCapacityUnits)
+		}
+		if inputs["write_capacity"] != nil {
+			live["write_capacity"] = aws.ToInt64(t.ProvisionedThroughput.WriteCapacityUnits)
+		}
+	}
+	if inputs["deletion_protection"] != nil {
+		live["deletion_protection"] = aws.ToBool(t.DeletionProtectionEnabled)
+	}
+	if inputs["ttl_attribute"] != nil {
+		ttl, err := p.dynamodbClient.DescribeTimeToLive(ctx, &dynamodb.DescribeTimeToLiveInput{TableName: &name})
+		if err != nil {
+			return nil, err
+		}
+		var attr any
+		if d := ttl.TimeToLiveDescription; d != nil && d.TimeToLiveStatus == dynamodbtypes.TimeToLiveStatusEnabled {
+			attr = aws.ToString(d.AttributeName)
+		}
+		live["ttl_attribute"] = attr
+	}
+	if inputs["point_in_time_recovery"] != nil {
+		b, err := p.dynamodbClient.DescribeContinuousBackups(ctx, &dynamodb.DescribeContinuousBackupsInput{TableName: &name})
+		if err != nil {
+			return nil, err
+		}
+		on := false
+		if d := b.ContinuousBackupsDescription; d != nil && d.PointInTimeRecoveryDescription != nil {
+			on = d.PointInTimeRecoveryDescription.PointInTimeRecoveryStatus == dynamodbtypes.PointInTimeRecoveryStatusEnabled
+		}
+		live["point_in_time_recovery"] = on
+	}
+	if inputs["tags"] != nil {
+		tags, err := p.dynamodbClient.ListTagsOfResource(ctx, &dynamodb.ListTagsOfResourceInput{ResourceArn: t.TableArn})
+		if err != nil {
+			return nil, err
+		}
+		live["tags"] = liveTags(inputs["tags"], tagMap(tags.Tags,
+			func(t dynamodbtypes.Tag) *string { return t.Key }, func(t dynamodbtypes.Tag) *string { return t.Value }))
+	}
+	return live, nil
 }

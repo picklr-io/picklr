@@ -6,18 +6,25 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/rds"
 	"github.com/aws/aws-sdk-go-v2/service/rds/types"
+	rdstypes "github.com/aws/aws-sdk-go-v2/service/rds/types"
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
 )
 
 type DBInstanceConfig struct {
-	Identifier         string `json:"identifier"`
-	Engine             string `json:"engine"`
-	InstanceClass      string `json:"instance_class"`
-	AllocatedStorage   int    `json:"allocated_storage"`
-	MasterUsername     string `json:"master_username"`
-	MasterUserPassword string `json:"master_user_password"`
+	Identifier            string            `json:"identifier"`
+	Engine                string            `json:"engine"`
+	InstanceClass         string            `json:"instance_class"`
+	AllocatedStorage      int               `json:"allocated_storage"`
+	MasterUsername        string            `json:"master_username"`
+	MasterUserPassword    string            `json:"master_user_password"`
+	BackupRetentionPeriod *int32            `json:"backup_retention_period"`
+	MultiAZ               *bool             `json:"multi_az"`
+	DeletionProtection    *bool             `json:"deletion_protection"`
+	PubliclyAccessible    *bool             `json:"publicly_accessible"`
+	Tags                  map[string]string `json:"tags"`
 }
 
 type DBInstanceState struct {
@@ -51,12 +58,19 @@ func (p *Provider) applyDBInstance(ctx context.Context, req *pb.ApplyRequest) (*
 
 	// CREATE
 	input := &rds.CreateDBInstanceInput{
-		DBInstanceIdentifier: &desired.Identifier,
-		Engine:               &desired.Engine,
-		DBInstanceClass:      &desired.InstanceClass,
-		AllocatedStorage:     func(i int32) *int32 { return &i }(int32(desired.AllocatedStorage)),
-		MasterUsername:       &desired.MasterUsername,
-		MasterUserPassword:   &desired.MasterUserPassword,
+		DBInstanceIdentifier:  &desired.Identifier,
+		Engine:                &desired.Engine,
+		DBInstanceClass:       &desired.InstanceClass,
+		AllocatedStorage:      func(i int32) *int32 { return &i }(int32(desired.AllocatedStorage)),
+		MasterUsername:        &desired.MasterUsername,
+		MasterUserPassword:    &desired.MasterUserPassword,
+		BackupRetentionPeriod: desired.BackupRetentionPeriod,
+		MultiAZ:               desired.MultiAZ,
+		DeletionProtection:    desired.DeletionProtection,
+		PubliclyAccessible:    desired.PubliclyAccessible,
+	}
+	for _, k := range sortedTagKeys(desired.Tags) {
+		input.Tags = append(input.Tags, rdstypes.Tag{Key: aws.String(k), Value: aws.String(desired.Tags[k])})
 	}
 
 	// Wait for creation to complete? RDS takes a long time.

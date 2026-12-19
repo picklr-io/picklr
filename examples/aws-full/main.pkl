@@ -59,6 +59,9 @@ aws {
       keySchema = new Listing {
         new DynamoDB.KeySchemaElement { name = "UserId"; type = "HASH" }
       }
+      ttlAttribute = "expiresAt"
+      pointInTimeRecovery = true
+      tags = new Mapping { ["app"] = "users" }
     }
   }
 
@@ -95,6 +98,8 @@ aws {
       instanceClass = "db.t3.micro"
       masterUsername = "admin"
       masterUserPassword = "password123"
+      backupRetentionPeriod = 7
+      tags = new Mapping { ["app"] = "users" }
     }
   }
 }

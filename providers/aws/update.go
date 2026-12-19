@@ -145,6 +145,10 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("map_public_ip_on_launch"),
 		update: (*Provider).updateSubnet,
 	},
+	"aws:CloudFront.Distribution": {
+		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
+		update: (*Provider).updateDistribution,
+	},
 	"aws:EC2.Instance": {
 		attrs:  attrSet("instance_type"),
 		update: (*Provider).updateInstanceType,

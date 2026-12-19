@@ -145,6 +145,10 @@ A stream's `shardCount`, `retentionPeriodHours` and capacity mode (`streamModeDe
 
 Growing a volume's `size` or changing its `volumeType` modifies it in place (`ModifyVolume`), so it stays attached and keeps its data while AWS optimizes it. AWS allows one modification per volume every six hours, so a second change within that window fails until it passes. Volumes can't shrink: a smaller `size` replaces the volume, which loses its data. A subnet's `mapPublicIpOnLaunch` changes in place too; its CIDR block, VPC and availability zone force a new subnet.
 
+### CloudFront distributions
+
+A distribution's `enabled`, `priceClass`, `origins`, `defaultCacheBehavior` and `orderedCacheBehaviors` change in place, so it keeps its ID and `*.cloudfront.net` domain name (and any DNS records pointing at it). Picklr applies the change to the distribution's current configuration, keeping settings it doesn't manage, and CloudFront then deploys it to the edge in the background, which can take several minutes. Destroying an enabled distribution disables it and waits for that to deploy before deleting it.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

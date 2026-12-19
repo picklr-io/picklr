@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatch"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatch/types"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
@@ -22,14 +23,20 @@ type LogGroupState struct {
 }
 
 type AlarmConfig struct {
-	AlarmName          string  `json:"alarm_name"`
-	MetricName         string  `json:"metric_name"`
-	Namespace          string  `json:"namespace"`
-	Threshold          float64 `json:"threshold"`
-	ComparisonOperator string  `json:"comparison_operator"`
-	EvaluationPeriods  int     `json:"evaluation_periods"`
-	Period             int     `json:"period"`
-	Statistic          string  `json:"statistic"`
+	AlarmName          string            `json:"alarm_name"`
+	MetricName         string            `json:"metric_name"`
+	Namespace          string            `json:"namespace"`
+	Threshold          float64           `json:"threshold"`
+	ComparisonOperator string            `json:"comparison_operator"`
+	EvaluationPeriods  int               `json:"evaluation_periods"`
+	Period             int               `json:"period"`
+	Statistic          string            `json:"statistic"`
+	AlarmDescription   *string           `json:"alarm_description"`
+	Dimensions         map[string]string `json:"dimensions"`
+	AlarmActions       []string          `json:"alarm_actions"`
+	OKActions          []string          `json:"ok_actions"`
+	TreatMissingData   *string           `json:"treat_missing_data"`
+	Tags               map[string]string `json:"tags"`
 }
 
 type AlarmState struct {
@@ -108,23 +115,17 @@ func (p *Provider) applyAlarm(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
-	_, err := p.cloudwatchClient.PutMetricAlarm(ctx, &cloudwatch.PutMetricAlarmInput{
-		AlarmName:          &desired.AlarmName,
-		MetricName:         &desired.MetricName,
-		Namespace:          &desired.Namespace,
-		Threshold:          &desired.Threshold,
-		ComparisonOperator: types.ComparisonOperator(desired.ComparisonOperator),
-		EvaluationPeriods:  func(i int32) *int32 { return &i }(int32(desired.EvaluationPeriods)),
-		Period:             func(i int32) *int32 { return &i }(int32(desired.Period)),
-		Statistic:          types.Statistic(desired.Statistic),
-	})
+	if err := p.putAlarm(ctx, desired); err != nil {
+		return nil, err
+	}
+	arn, err := p.alarmARN(ctx, desired.AlarmName)
 	if err != nil {
-		return nil, fmt.Errorf("failed to put metric alarm: %w", err)
+		return nil, err
 	}
 
 	newState := AlarmState{
 		AlarmName: desired.AlarmName,
-		ARN:       fmt.Sprintf("arn:aws:cloudwatch:us-east-1:*:alarm:%s", desired.AlarmName),
+		ARN:       arn,
 	}
 	stateJSON, _ := json.Marshal(newState)
 
@@ -221,4 +222,55 @@ func (p *Provider) applyLogStream(ctx context.Context, req *pb.ApplyRequest) (*p
 	}
 	stateJSON, _ := json.Marshal(newState)
 	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
+}
+
+// putAlarm creates or replaces an alarm's whole definition.
+func (p *Provider) putAlarm(ctx context.Context, desired AlarmConfig) error {
+	in := &cloudwatch.PutMetricAlarmInput{
+		AlarmName:          &desired.AlarmName,
+		MetricName:         &desired.MetricName,
+		Namespace:          &desired.Namespace,
+		Threshold:          &desired.Threshold,
+		ComparisonOperator: types.ComparisonOperator(desired.ComparisonOperator),
+		EvaluationPeriods:  aws.Int32(int32(desired.EvaluationPeriods)),
+		Period:             aws.Int32(int32(desired.Period)),
+		Statistic:          types.Statistic(desired.Statistic),
+		AlarmDescription:   desired.AlarmDescription,
+		AlarmActions:       desired.AlarmActions,
+		OKActions:          desired.OKActions,
+		TreatMissingData:   desired.TreatMissingData,
+	}
+	for _, k := range sortedTagKeys(desired.Dimensions) {
+		in.Dimensions = append(in.Dimensions, types.Dimension{Name: aws.String(k), Value: aws.String(desired.Dimensions[k])})
+	}
+	for _, k := range sortedTagKeys(desired.Tags) {
+		in.Tags = append(in.Tags, types.Tag{Key: aws.String(k), Value: aws.String(desired.Tags[k])})
+	}
+	if _, err := p.cloudwatchClient.PutMetricAlarm(ctx, in); err != nil {
+		return fmt.Errorf("failed to put metric alarm: %w", err)
+	}
+	return nil
+}
+
+// describeAlarm returns the named metric alarm, or nil when there is none.
+func (p *Provider) describeAlarm(ctx context.Context, name string) (*types.MetricAlarm, error) {
+	out, err := p.cloudwatchClient.DescribeAlarms(ctx, &cloudwatch.DescribeAlarmsInput{AlarmNames: []string{name}})
+	if err != nil {
+		return nil, fmt.Errorf("failed to describe alarm %s: %w", name, err)
+	}
+	if len(out.MetricAlarms) == 0 {
+		return nil, nil
+	}
+	return &out.MetricAlarms[0], nil
+}
+
+func (p *Provider) alarmARN(ctx context.Context, name string) (string, error) {
+	a, err := p.describeAlarm(ctx, name)
+	if err != nil {
+		return "", err
+	}
+	if a == nil {
+		return "", fmt.Errorf("alarm %s not found", name)
+	}
+	return aws.ToString(a.AlarmArn), nil
 }

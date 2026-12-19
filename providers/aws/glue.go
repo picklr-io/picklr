@@ -3,6 +3,7 @@ package aws
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/aws/aws-sdk-go-v2/service/glue"
@@ -128,10 +129,98 @@ func (p *Provider) applyCrawler(ctx context.Context, req *pb.ApplyRequest) (*pb.
 // focusing on verifying schemas and basic resources.
 // Adding placeholders.
 
+type JobConfig struct {
+	Name string `json:"name"`
+	Role string `json:"role"`
+	// Command uses the API's field names: name ("glueetl", "pythonshell"),
+	// scriptLocation, pythonVersion.
+	Command map[string]string `json:"command"`
+	Tags    map[string]string `json:"tags"`
+}
+
+type JobState struct {
+	Name string `json:"name"`
+}
+
 func (p *Provider) applyJob(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
-	return nil, fmt.Errorf("%s is not implemented yet", req.Type)
+	if req.DesiredConfigJson == nil {
+		var prior JobState
+		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
+		}
+		if prior.Name != "" {
+			// DeleteJob succeeds when the job is already gone.
+			if _, err := p.glueClient.DeleteJob(ctx, &glue.DeleteJobInput{JobName: &prior.Name}); err != nil {
+				return nil, fmt.Errorf("failed to delete job: %w", err)
+			}
+		}
+		return &pb.ApplyResponse{}, nil
+	}
+
+	var desired JobConfig
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
+	}
+	var command types.JobCommand
+	if err := remarshal(desired.Command, &command); err != nil {
+		return nil, fmt.Errorf("invalid command: %w", err)
+	}
+	if _, err := p.glueClient.CreateJob(ctx, &glue.CreateJobInput{
+		Name:    &desired.Name,
+		Role:    &desired.Role,
+		Command: &command,
+		Tags:    desired.Tags,
+	}); err != nil {
+		return nil, fmt.Errorf("failed to create job: %w", err)
+	}
+	stateJSON, _ := json.Marshal(JobState{Name: desired.Name})
+	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
+}
+
+type TriggerConfig struct {
+	Name string `json:"name"`
+	Type string `json:"type"`
+	// Actions use the API's field names, e.g. jobName, arguments.
+	Actions []map[string]any  `json:"actions"`
+	Tags    map[string]string `json:"tags"`
+}
+
+type GlueTriggerState struct {
+	Name string `json:"name"`
 }
 
 func (p *Provider) applyTrigger(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
-	return nil, fmt.Errorf("%s is not implemented yet", req.Type)
+	if req.DesiredConfigJson == nil {
+		var prior GlueTriggerState
+		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
+		}
+		if prior.Name != "" {
+			_, err := p.glueClient.DeleteTrigger(ctx, &glue.DeleteTriggerInput{Name: &prior.Name})
+			var nf *types.EntityNotFoundException
+			if err != nil && !errors.As(err, &nf) {
+				return nil, fmt.Errorf("failed to delete trigger: %w", err)
+			}
+		}
+		return &pb.ApplyResponse{}, nil
+	}
+
+	var desired TriggerConfig
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
+	}
+	var actions []types.Action
+	if err := remarshal(desired.Actions, &actions); err != nil {
+		return nil, fmt.Errorf("invalid actions: %w", err)
+	}
+	if _, err := p.glueClient.CreateTrigger(ctx, &glue.CreateTriggerInput{
+		Name:    &desired.Name,
+		Type:    types.TriggerType(desired.Type),
+		Actions: actions,
+		Tags:    desired.Tags,
+	}); err != nil {
+		return nil, fmt.Errorf("failed to create trigger: %w", err)
+	}
+	stateJSON, _ := json.Marshal(GlueTriggerState{Name: desired.Name})
+	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
 }

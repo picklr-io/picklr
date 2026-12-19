@@ -1,0 +1,87 @@
+amends "../../pkg/schemas/Config.pkl"
+
+import "../../pkg/schemas/aws/EC2.pkl"
+import "../../pkg/schemas/aws/Glue.pkl"
+import "../../pkg/schemas/aws/IAM.pkl"
+import "../../pkg/schemas/aws/Redshift.pkl"
+import "../../pkg/schemas/aws/S3.pkl"
+
+// A small data stack: a bucket with a site page and an ETL script, a Glue
+// database, job and on-demand trigger, and a Redshift subnet group.
+aws {
+  region = "us-east-1"
+
+  buckets {
+    new S3.Bucket { name = "data"; bucket = "picklr-example-data" }
+  }
+
+  bucketObjects {
+    new S3.BucketObject {
+      name = "index-page"
+      bucket = "ptr://aws:S3.Bucket/data/name"
+      key = "site/index.html"
+      // Resolved next to this file; editing it uploads the new version.
+      source = read("index.html")
+      contentType = "text/html"
+    }
+    new S3.BucketObject {
+      name = "etl-script"
+      bucket = "ptr://aws:S3.Bucket/data/name"
+      key = "scripts/etl.py"
+      content = "print('hello from glue')\n"
+    }
+  }
+
+  roles {
+    new IAM.Role {
+      name = "picklr-example-glue"
+      assumeRolePolicy = #"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"glue.amazonaws.com"},"Action":"sts:AssumeRole"}]}"#
+    }
+  }
+
+  catalogDatabases {
+    new Glue.CatalogDatabase { name = "analytics"; description = "Example catalog" }
+  }
+
+  jobs {
+    new Glue.Job {
+      name = "nightly-etl"
+      role = "ptr://aws:IAM.Role/picklr-example-glue/arn"
+      command {
+        ["name"] = "glueetl"
+        ["scriptLocation"] = "s3://picklr-example-data/scripts/etl.py"
+        ["pythonVersion"] = "3"
+      }
+      dependsOn { "aws:S3.BucketObject.etl-script" }
+    }
+  }
+
+  triggers {
+    new Glue.Trigger {
+      name = "run-nightly-etl"
+      actions { new Mapping { ["jobName"] = "ptr://aws:Glue.Job/nightly-etl/name" } }
+    }
+  }
+
+  vpcs {
+    new EC2.Vpc { name = "warehouse"; cidrBlock = "10.60.0.0/16" }
+  }
+
+  subnets {
+    new EC2.Subnet {
+      name = "warehouse-a"
+      vpcId = "ptr://aws:EC2.Vpc/warehouse/id"
+      cidrBlock = "10.60.1.0/24"
+      availabilityZone = "us-east-1a"
+    }
+  }
+
+  redshiftSubnetGroups {
+    new Redshift.SubnetGroup {
+      name = "warehouse"
+      clusterSubnetGroupName = "picklr-example-warehouse"
+      description = "Warehouse subnets"
+      subnetIds { "ptr://aws:EC2.Subnet/warehouse-a/id" }
+    }
+  }
+}

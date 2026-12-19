@@ -81,6 +81,16 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 	"aws:EC2.TransitGateway":           ec2TagUpdater("id"),
 	"aws:EC2.TransitGatewayAttachment": ec2TagUpdater("id"),
 	"aws:EC2.PlacementGroup":           ec2TagUpdater("id"),
+	"aws:S3.BucketObject": {
+		attrs: attrSet("source", "source_sha256", "content", "content_type"),
+		update: func(p *Provider, ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
+			var desired BucketObjectConfig
+			if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
+				return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
+			}
+			return p.putBucketObject(ctx, desired)
+		},
+	},
 	"aws:RDS.Instance": {
 		attrs:  attrSet("instance_class", "allocated_storage", "master_user_password"),
 		update: (*Provider).updateDBInstance,

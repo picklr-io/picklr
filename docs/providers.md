@@ -141,6 +141,20 @@ Changing an instance's `instanceType` resizes it in place: Picklr stops the inst
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.
 
+### ECR repositories
+
+A repository's `imageTagMutability`, `scanOnPush`, `lifecyclePolicy` and `tags` change in place, so its images are kept. Removing `lifecyclePolicy` deletes the policy. Only the repository name forces a new repository, and replacing or destroying a repository deletes its images.
+
+```pkl
+new ECR.Repository {
+  name = "app"
+  repositoryName = "app"
+  imageTagMutability = "IMMUTABLE"
+  scanOnPush = true
+  lifecyclePolicy = #"{"rules":[{"rulePriority":1,"selection":{"tagStatus":"untagged","countType":"sinceImagePushed","countUnit":"days","countNumber":14},"action":{"type":"expire"}}]}"#
+}
+```
+
 ### Schedules and workflows
 
 An EventBridge rule's `scheduleExpression`, `eventPattern`, `description` and `state` change in place and keep its targets. Set `state = "DISABLED"` to pause a schedule without deleting it. A Step Functions state machine's `definition`, `roleArn` and tags change in place, keeping its ARN and execution history. The machine's name and type force a new one.

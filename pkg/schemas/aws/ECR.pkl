@@ -10,10 +10,22 @@ class Repository extends Resource.Resource {
   repositoryName: String
 
   /// The image tag mutability setting for the repository.
-  imageTagMutability: String = "MUTABLE"
+  imageTagMutability: "MUTABLE"|"IMMUTABLE" = "MUTABLE"
+
+  /// Whether images are scanned for vulnerabilities when pushed.
+  scanOnPush: Boolean = false
+
+  /// A lifecycle policy (JSON) that expires old images.
+  lifecyclePolicy: String?
+
+  /// Tags for the repository.
+  tags: Mapping<String, String>?
 
   properties = new Mapping {
     ["repository_name"] = repositoryName
     ["image_tag_mutability"] = imageTagMutability
+    ["scan_on_push"] = scanOnPush
+    ["lifecycle_policy"] = lifecyclePolicy
+    ["tags"] = tags
   }
 }

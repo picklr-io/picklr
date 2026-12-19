@@ -268,6 +268,9 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:CloudWatch.Dashboard` | `dashboard_body` (compared as JSON) |
 | `aws:DynamoDB.Table` | `billing_mode`; `read_capacity`, `write_capacity`, `ttl_attribute`, `point_in_time_recovery`, `deletion_protection` and `tags` when configured |
 | `aws:RDS.Instance` | `instance_class`, `allocated_storage`; `backup_retention_period`, `multi_az`, `deletion_protection`, `publicly_accessible` and `tags` when configured |
+| `aws:Route53.RecordSet` | `ttl` and `records` (not alias records) |
+| `aws:ELBv2.Listener` | `port`, `protocol`, `default_actions` |
+| `aws:ELBv2.TargetGroup` | health check settings when configured |
 | `aws:Lambda.Function` | `runtime`, `handler`, `role`, `description`, `memory_size`, `timeout`, `environment`, `tags` |
 | EC2 resources with tags (VPCs, subnets, instances, gateways, route tables, ...) | `tags` |
 | RDS clusters, parameter and subnet groups; ElastiCache; Redshift clusters and subnet groups; EKS clusters, node groups, Fargate profiles and add-ons; Glue crawlers, jobs and triggers; Kinesis streams; MSK clusters; OpenSearch domains; EFS file systems; Step Functions state machines; SSM parameters; IAM users | `tags` |

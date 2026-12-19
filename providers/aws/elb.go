@@ -30,6 +30,20 @@ type TargetGroupConfig struct {
 	Protocol   string `json:"protocol"`
 	VpcID      string `json:"vpc_id"`
 	TargetType string `json:"target_type"`
+	targetGroupHealth
+}
+
+// targetGroupHealth holds a target group's health check settings; nil keeps
+// the AWS default.
+type targetGroupHealth struct {
+	HealthCheckPath     *string `json:"health_check_path"`
+	HealthCheckProtocol *string `json:"health_check_protocol"`
+	HealthCheckPort     *string `json:"health_check_port"`
+	HealthCheckInterval *int32  `json:"health_check_interval_seconds"`
+	HealthCheckTimeout  *int32  `json:"health_check_timeout_seconds"`
+	HealthyThreshold    *int32  `json:"healthy_threshold_count"`
+	UnhealthyThreshold  *int32  `json:"unhealthy_threshold_count"`
+	Matcher             *string `json:"matcher"`
 }
 
 type TargetGroupState struct {
@@ -127,6 +141,15 @@ func (p *Provider) applyTargetGroup(ctx context.Context, req *pb.ApplyRequest) (
 		VpcId:      &desired.VpcID,
 		TargetType: types.TargetTypeEnum(desired.TargetType),
 	}
+	h := desired.targetGroupHealth
+	input.HealthCheckPath, input.HealthCheckPort, input.HealthCheckIntervalSeconds = h.HealthCheckPath, h.HealthCheckPort, h.HealthCheckInterval
+	input.HealthCheckTimeoutSeconds, input.HealthyThresholdCount, input.UnhealthyThresholdCount = h.HealthCheckTimeout, h.HealthyThreshold, h.UnhealthyThreshold
+	if h.HealthCheckProtocol != nil {
+		input.HealthCheckProtocol = types.ProtocolEnum(*h.HealthCheckProtocol)
+	}
+	if h.Matcher != nil {
+		input.Matcher = &types.Matcher{HttpCode: h.Matcher}
+	}
 
 	resp, err := p.elbv2Client.CreateTargetGroup(ctx, input)
 	if err != nil {
@@ -164,19 +187,11 @@ func (p *Provider) applyListener(ctx context.Context, req *pb.ApplyRequest) (*pb
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
-	var actions []types.Action
-	for _, a := range desired.DefaultActions {
-		actions = append(actions, types.Action{
-			Type:           types.ActionTypeEnum(a.Type),
-			TargetGroupArn: &a.TargetGroupArn,
-		})
-	}
-
 	input := &elasticloadbalancingv2.CreateListenerInput{
 		LoadBalancerArn: &desired.LoadBalancerArn,
 		Port:            func(i int32) *int32 { return &i }(int32(desired.Port)),
 		Protocol:        types.ProtocolEnum(desired.Protocol),
-		DefaultActions:  actions,
+		DefaultActions:  listenerActions(desired.DefaultActions),
 	}
 
 	resp, err := p.elbv2Client.CreateListener(ctx, input)

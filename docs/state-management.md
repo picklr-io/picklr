@@ -254,7 +254,7 @@ Picklr calls each provider's `Read()` method for every resource in state:
 
 `picklr refresh` does the same and saves the result to state without planning.
 
-The AWS provider checks that core resources (VPCs, subnets, security groups, instances, buckets, roles, queues, topics, tables, functions and more) still exist, and reads back these attributes:
+The AWS provider checks that these resources still exist: S3 buckets; every EC2 networking and storage type (VPCs, subnets, security groups, gateways, route tables, network ACLs, Elastic IPs, NAT gateways, VPC endpoints, peering connections, transit gateways and their attachments, key pairs, launch templates, volumes, placement groups) and instances; IAM roles, users, groups, policies and instance profiles; load balancers, target groups, listeners and listener rules; Route 53 hosted zones, record sets and health checks; ACM certificates; KMS keys and aliases; SQS queues, SNS topics, DynamoDB tables, Lambda functions, log groups, RDS instances, Secrets Manager secrets, ECR repositories and ECS clusters. Other types keep their recorded state on refresh. It also reads back these attributes:
 
 | Resource | Attributes |
 |----------|------------|

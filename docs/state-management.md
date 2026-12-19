@@ -48,40 +48,56 @@ resources {
 }
 ```
 
+## Choosing a Backend
+
+Set `backend` in your configuration to keep state somewhere other than `.picklr/state.pkl`. The backends live in `picklr:/Backend.pkl`:
+
+| Backend | Class | Locking |
+|---------|-------|---------|
+| Local file (default) | `Backend.Local` | lock file next to the state |
+| Amazon S3 | `Backend.S3` | DynamoDB table (optional) |
+| HTTP | `Backend.Http` | LOCK/UNLOCK requests (optional) |
+
+Every command (`plan`, `apply`, `destroy`, `refresh`, `import`, `taint`, `state`, `show`, `output`, `console`) reads and writes the configured backend. Commands that change state hold the lock for the whole run.
+
+Picklr also records the backend in `.picklr/backend.json` (readable only by you) whenever it evaluates the configuration, so commands still find the remote state while `main.pkl` doesn't evaluate. Keep that file out of version control.
+
+Switching backends does not move existing state. To move it, copy the state file to the new location before the next `apply`.
+
 ## Remote State: S3 Backend
 
-For team workflows, store state remotely in S3 with optional DynamoDB-based locking.
+For team workflows, store state in S3 with optional DynamoDB-based locking.
 
 ### Configuration
 
-Configure the S3 backend by passing backend configuration when initializing the state manager:
+```pkl
+amends "picklr:/Config.pkl"
+import "picklr:/Backend.pkl"
 
-```json
-{
-  "type": "s3",
-  "config": {
-    "bucket": "my-picklr-state",
-    "key": "prod/state.pkl",
-    "region": "us-east-1",
-    "dynamodb_table": "picklr-locks",
-    "encrypt": "true",
-    "profile": "production"
-  }
+backend = new Backend.S3 {
+  bucket = "my-picklr-state"
+  key = "prod/state.pkl"
+  region = "us-east-1"
+  dynamodbTable = "picklr-locks"
+  encrypt = true
 }
 ```
 
-| Parameter | Required | Default | Description |
-|-----------|----------|---------|-------------|
+| Property | Required | Default | Description |
+|----------|----------|---------|-------------|
 | `bucket` | Yes | — | S3 bucket name |
-| `key` | No | `picklr/state.pkl` | S3 object key for the state file |
+| `key` | No | `picklr/state.pkl` | Object key of the state file |
 | `region` | No | `us-east-1` | AWS region |
-| `dynamodb_table` | No | — | DynamoDB table for state locking |
-| `encrypt` | No | `false` | Enable S3 server-side encryption (AES-256) |
-| `profile` | No | — | AWS CLI profile to use |
+| `dynamodbTable` | No | — | DynamoDB table for state locking |
+| `encrypt` | No | `false` | Enable S3 server-side encryption (SSE-S3) |
+| `profile` | No | — | Named profile from the shared AWS config |
+| `endpoint` | No | — | Custom S3 and DynamoDB endpoint (e.g. an emulator) |
+
+Credentials come from the usual AWS chain (environment, shared config and profile, instance role), not from the `aws` provider block. Workspaces other than `default` store their state at `<key without .pkl>.<workspace>.pkl`.
 
 ### DynamoDB Locking
 
-When `dynamodb_table` is set, Picklr uses a DynamoDB table for distributed locking. Create the table with the following schema:
+When `dynamodbTable` is set, Picklr uses a DynamoDB table for distributed locking. Create the table with the following schema:
 
 - **Table name:** your chosen name (e.g., `picklr-locks`)
 - **Partition key:** `LockID` (String)
@@ -94,7 +110,7 @@ aws dynamodb create-table \
   --billing-mode PAY_PER_REQUEST
 ```
 
-The lock uses a conditional write to prevent concurrent modifications. If a lock is stuck, manually delete the item with the matching `LockID` from the DynamoDB table.
+The lock uses a conditional write to prevent concurrent modifications; its `LockID` is the state key. If a lock is stuck, manually delete the item with the matching `LockID` from the DynamoDB table.
 
 ### S3 Bucket Setup
 
@@ -140,7 +156,7 @@ Local state uses file-based locking (`.picklr/state.pkl.lock`). The lock file co
 
 ### Remote Locking
 
-The S3 backend uses DynamoDB for distributed locking (see above). Without a `dynamodb_table` configured, no locking is performed — this is safe for single-operator use but not recommended for teams.
+The S3 backend uses DynamoDB for distributed locking (see above). Without a `dynamodbTable` configured, no locking is performed — this is safe for single-operator use but not recommended for teams.
 
 ## Workspaces
 
@@ -157,6 +173,8 @@ picklr apply                    # Applies to default state
 Each workspace gets its own state file:
 - Default: `.picklr/state.pkl`
 - Named: `.picklr/state.<name>.pkl`
+
+With the S3 backend the workspace name goes into the key the same way (`prod/state.staging.pkl`). The HTTP backend has a single state per address, so it doesn't support workspaces. `workspace list` only shows workspaces that have local state.
 
 ### Workspace Commands
 

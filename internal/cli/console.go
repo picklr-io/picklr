@@ -5,11 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/picklr-io/picklr/internal/eval"
-	"github.com/picklr-io/picklr/internal/state"
 	"github.com/spf13/cobra"
 )
 
@@ -39,7 +37,10 @@ func runConsole(cmd *cobra.Command, args []string) error {
 
 	ctx := cmd.Context()
 	evaluator := eval.NewEvaluator(wd)
-	stateMgr := state.NewManager(filepath.Join(wd, WorkspaceStatePath()), evaluator)
+	stateMgr, err := openState(cmd.Context(), wd, evaluator, nil)
+	if err != nil {
+		return err
+	}
 
 	currentState, err := stateMgr.Read(ctx)
 	if err != nil {

@@ -1,9 +1,9 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/picklr-io/picklr/internal/eval"
@@ -52,17 +52,16 @@ func init() {
 	stateCmd.AddCommand(stateRmCmd)
 }
 
-func loadStateMgr() (*state.Manager, error) {
+func loadStateMgr(ctx context.Context) (state.Backend, error) {
 	wd, err := os.Getwd()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get working directory: %w", err)
 	}
-	evaluator := eval.NewEvaluator(wd)
-	return state.NewManager(filepath.Join(wd, WorkspaceStatePath()), evaluator), nil
+	return openState(ctx, wd, eval.NewEvaluator(wd), nil)
 }
 
 func runStateList(cmd *cobra.Command, args []string) error {
-	mgr, err := loadStateMgr()
+	mgr, err := loadStateMgr(cmd.Context())
 	if err != nil {
 		return err
 	}
@@ -88,7 +87,7 @@ func runStateList(cmd *cobra.Command, args []string) error {
 }
 
 func runStateShow(cmd *cobra.Command, args []string) error {
-	mgr, err := loadStateMgr()
+	mgr, err := loadStateMgr(cmd.Context())
 	if err != nil {
 		return err
 	}
@@ -135,7 +134,7 @@ func runStateShow(cmd *cobra.Command, args []string) error {
 }
 
 func runStateMv(cmd *cobra.Command, args []string) error {
-	mgr, err := loadStateMgr()
+	mgr, err := loadStateMgr(cmd.Context())
 	if err != nil {
 		return err
 	}
@@ -181,7 +180,7 @@ func runStateMv(cmd *cobra.Command, args []string) error {
 }
 
 func runStateRm(cmd *cobra.Command, args []string) error {
-	mgr, err := loadStateMgr()
+	mgr, err := loadStateMgr(cmd.Context())
 	if err != nil {
 		return err
 	}

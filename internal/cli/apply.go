@@ -11,7 +11,6 @@ import (
 	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/picklr-io/picklr/internal/provider"
-	"github.com/picklr-io/picklr/internal/state"
 	"github.com/spf13/cobra"
 )
 
@@ -81,12 +80,33 @@ func runApply(cmd *cobra.Command, args []string) error {
 
 	// 1. Initialize Components
 	evaluator := eval.NewEvaluator(wd)
-	stateMgr := state.NewManager(filepath.Join(wd, WorkspaceStatePath()), evaluator)
 	registry := provider.NewRegistry()
 	eng := engine.NewEngine(registry)
 	eng.ContinueOnError = applyOnError == "continue"
 
-	// 2. Lock state
+	// 2. Load the configuration (it names the state backend)
+	var cfg *ir.Config
+	if savedPlan == nil {
+		if !applyJSON {
+			fmt.Print("Loading configuration... ")
+		}
+		cfg, err = evaluator.LoadConfig(ctx, entryPoint, applyProperties)
+		if err != nil {
+			if !applyJSON {
+				fmt.Println("FAILED")
+			}
+			return fmt.Errorf("failed to load config: %w", err)
+		}
+		if !applyJSON {
+			fmt.Println("OK")
+		}
+	}
+
+	// 3. Lock and read state
+	stateMgr, err := openState(ctx, wd, evaluator, cfg)
+	if err != nil {
+		return err
+	}
 	if err := stateMgr.Lock(); err != nil {
 		return err
 	}
@@ -126,21 +146,6 @@ func runApply(cmd *cobra.Command, args []string) error {
 			}
 		}
 	} else {
-		// 3. Load Config & generate plan
-		if !applyJSON {
-			fmt.Print("Loading configuration... ")
-		}
-		cfg, err := evaluator.LoadConfig(ctx, entryPoint, applyProperties)
-		if err != nil {
-			if !applyJSON {
-				fmt.Println("FAILED")
-			}
-			return fmt.Errorf("failed to load config: %w", err)
-		}
-		if !applyJSON {
-			fmt.Println("OK")
-		}
-
 		// Auto-load providers
 		if err := loadRequiredProviders(registry, cfg); err != nil {
 			return err

@@ -27,6 +27,7 @@ type s3Backend struct {
 	dynamoDBTable string
 	encrypt       bool
 	profile       string
+	endpoint      string
 
 	evaluator *eval.Evaluator
 	s3Client  *s3.Client
@@ -57,6 +58,7 @@ func newS3Backend(config map[string]string, evaluator *eval.Evaluator) (Backend,
 		dynamoDBTable: config["dynamodb_table"],
 		encrypt:       config["encrypt"] == "true",
 		profile:       config["profile"],
+		endpoint:      config["endpoint"],
 		evaluator:     evaluator,
 	}
 
@@ -81,10 +83,21 @@ func (b *s3Backend) initClients() error {
 		return fmt.Errorf("unable to load AWS config: %w", err)
 	}
 
-	b.s3Client = s3.NewFromConfig(cfg)
+	b.s3Client = s3.NewFromConfig(cfg, func(o *s3.Options) {
+		// S3-compatible stores often return no checksum; don't warn on every read.
+		o.DisableLogOutputChecksumValidationSkipped = true
+		if b.endpoint != "" {
+			o.BaseEndpoint = aws.String(b.endpoint)
+			o.UsePathStyle = true
+		}
+	})
 
 	if b.dynamoDBTable != "" {
-		b.dbClient = dynamodb.NewFromConfig(cfg)
+		b.dbClient = dynamodb.NewFromConfig(cfg, func(o *dynamodb.Options) {
+			if b.endpoint != "" {
+				o.BaseEndpoint = aws.String(b.endpoint)
+			}
+		})
 	}
 
 	return nil
@@ -115,44 +128,13 @@ func (b *s3Backend) Read(ctx context.Context) (*ir.State, error) {
 	}
 	content := buf.Bytes()
 
-	// Handle encryption
-	if IsEncrypted(content) {
-		decrypted, err := DecryptState(content)
-		if err != nil {
-			return nil, fmt.Errorf("failed to decrypt remote state: %w", err)
-		}
-		content = decrypted
-	}
-
-	// Write to a temporary file so the PKL evaluator can parse it
-	tmpFile, err := os.CreateTemp("", "picklr-state-*.pkl")
-	if err != nil {
-		return nil, fmt.Errorf("failed to create temp file: %w", err)
-	}
-	defer os.Remove(tmpFile.Name())
-
-	if _, err := tmpFile.Write(content); err != nil {
-		tmpFile.Close()
-		return nil, fmt.Errorf("failed to write temp state file: %w", err)
-	}
-	tmpFile.Close()
-
-	state, err := b.evaluator.LoadState(ctx, tmpFile.Name())
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse remote state: %w", err)
-	}
-
-	return state, nil
+	return loadStateBytes(ctx, b.evaluator, content)
 }
 
 func (b *s3Backend) Write(ctx context.Context, state *ir.State) error {
-	content := SerializeState(state)
-
-	// Encrypt if configured
-	data := []byte(content)
-	encrypted, err := EncryptState(data)
+	encrypted, err := encodeState(state)
 	if err != nil {
-		return fmt.Errorf("failed to encrypt state: %w", err)
+		return err
 	}
 
 	input := &s3.PutObjectInput{
@@ -199,17 +181,27 @@ func (b *s3Backend) Lock() error {
 }
 
 func (b *s3Backend) Unlock() error {
-	if b.dynamoDBTable == "" {
+	if b.dynamoDBTable == "" || b.lockID == "" {
 		return nil
 	}
+	defer func() { b.lockID = "" }()
 
 	_, err := b.dbClient.DeleteItem(context.Background(), &dynamodb.DeleteItemInput{
 		TableName: aws.String(b.dynamoDBTable),
 		Key: map[string]dbtypes.AttributeValue{
 			"LockID": &dbtypes.AttributeValueMemberS{Value: b.key},
 		},
+		// Only release our own lock.
+		ConditionExpression: aws.String("Info = :id"),
+		ExpressionAttributeValues: map[string]dbtypes.AttributeValue{
+			":id": &dbtypes.AttributeValueMemberS{Value: b.lockID},
+		},
 	})
 	if err != nil {
+		var ccf *dbtypes.ConditionalCheckFailedException
+		if errors.As(err, &ccf) {
+			return nil
+		}
 		return fmt.Errorf("failed to release lock: %w", err)
 	}
 

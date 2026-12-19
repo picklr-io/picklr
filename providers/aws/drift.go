@@ -225,6 +225,33 @@ func readFunctionInputs(p *Provider, ctx context.Context, name string, _, inputs
 	if recorded, _ := inputs["role"].(string); strings.HasPrefix(recorded, "arn:") {
 		live["role"] = aws.ToString(out.Role)
 	}
+	// Optional settings are compared only when the configuration sets them,
+	// since AWS fills in defaults.
+	if inputs["description"] != nil {
+		live["description"] = aws.ToString(out.Description)
+	}
+	if inputs["memory_size"] != nil && out.MemorySize != nil {
+		live["memory_size"] = *out.MemorySize
+	}
+	if inputs["timeout"] != nil && out.Timeout != nil {
+		live["timeout"] = *out.Timeout
+	}
+	if inputs["environment"] != nil {
+		vars := map[string]any{}
+		if out.Environment != nil {
+			for k, v := range out.Environment.Variables {
+				vars[k] = v
+			}
+		}
+		live["environment"] = vars
+	}
+	if inputs["tags"] != nil {
+		tags, err := p.lambdaClient.ListTags(ctx, &lambda.ListTagsInput{Resource: out.FunctionArn})
+		if err != nil {
+			return nil, err
+		}
+		live["tags"] = liveTags(inputs["tags"], tags.Tags)
+	}
 	return live, nil
 }
 

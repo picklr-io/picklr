@@ -25,6 +25,22 @@ class Function extends Resource.Resource {
   /// and edits to that file are not detected.
   code: (String|base.Resource)?
 
+  /// A description of the function.
+  description: String?
+
+  /// Memory available to the function, in MB (128 to 10240; AWS defaults to 128).
+  memorySize: Int(isBetween(128, 10240))?
+
+  /// How long the function may run, in seconds (1 to 900; AWS defaults to 3).
+  /// (`timeout` on a resource is how long picklr waits for its apply.)
+  timeoutSeconds: Int(isBetween(1, 900))?
+
+  /// Environment variables for the function.
+  environment: Mapping<String, String>?
+
+  /// Tags for the function.
+  tags: Mapping<String, String>?
+
   properties = new {
     ["function_name"] = functionName
     ["runtime"] = runtime
@@ -32,6 +48,11 @@ class Function extends Resource.Resource {
     ["role"] = role
     ["code"] = if (code is base.Resource) code.uri else code
     ["code_sha256"] = if (code is base.Resource) code.sha256 else null
+    ["description"] = description
+    ["memory_size"] = memorySize
+    ["timeout"] = timeoutSeconds
+    ["environment"] = environment
+    ["tags"] = tags
   }
 }
 

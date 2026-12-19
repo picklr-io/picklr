@@ -52,14 +52,7 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 		}
 	}
 
-	// Configure providers: settings from config win over those recorded in state.
-	providerConfigs := make(map[string]any)
-	for k, v := range state.Providers {
-		providerConfigs[k] = v
-	}
-	for k, v := range cfg.Providers {
-		providerConfigs[k] = v
-	}
+	providerConfigs := ProviderSettings(cfg, state)
 	if err := e.registry.Configure(ctx, providerConfigs); err != nil {
 		return nil, err
 	}
@@ -478,4 +471,21 @@ func CheckPlanFresh(plan *ir.Plan, state *ir.State) error {
 			*plan.Metadata.StateSerial, state.Serial)
 	}
 	return nil
+}
+
+// ProviderSettings returns the settings to configure providers with: those
+// in the configuration win over those recorded in state.
+func ProviderSettings(cfg *ir.Config, state *ir.State) map[string]any {
+	settings := make(map[string]any)
+	if state != nil {
+		for k, v := range state.Providers {
+			settings[k] = v
+		}
+	}
+	if cfg != nil {
+		for k, v := range cfg.Providers {
+			settings[k] = v
+		}
+	}
+	return settings
 }

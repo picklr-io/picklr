@@ -133,6 +133,10 @@ new ELBv2.TargetGroup {
 
 An SSM parameter's `value`, `description`, `tier`, type, KMS key and tags change in place (`PutParameter` with overwrite; a tag-only change leaves the value and its version alone). A secret's `description` and `kmsKeyId` change in place, and a new `secretString` on a `SecretVersion` stores a new version of the secret rather than recreating anything. Refresh reads parameter values and secret descriptions back, so edits made in the console show as drift.
 
+### EC2 instance type
+
+Changing an instance's `instanceType` resizes it in place: Picklr stops the instance, changes its type and starts it again, so it keeps its ID, volumes and private address (expect a short outage). An instance that was already stopped stays stopped. Tag changes alone don't stop it. The AMI still forces a new instance.
+
 ### Lambda code
 
 Give a function's deployment package with `read()`:

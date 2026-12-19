@@ -49,11 +49,16 @@ var inputReaders = map[string]inputReader{
 	"aws:ELBv2.TargetGroup":     readTargetGroupInputs,
 	"aws:SSM.Parameter":         readSSMParameterInputs,
 	"aws:SecretsManager.Secret": readSecretInputs,
+	"aws:EC2.Instance":          readInstanceInputs,
 }
 
 func init() {
 	for typ := range ec2Tagged {
-		inputReaders[typ] = readEC2Tags
+		if base, ok := inputReaders[typ]; ok {
+			inputReaders[typ] = mergeReaders(base, readEC2Tags)
+		} else {
+			inputReaders[typ] = readEC2Tags
+		}
 	}
 }
 

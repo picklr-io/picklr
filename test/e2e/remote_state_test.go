@@ -272,3 +272,89 @@ func TestRemoteState_GCS(t *testing.T) {
 	body, _ = object("team/state.pkl")
 	assert.NotContains(t, body, `name = "db"`)
 }
+
+const migrateConfig = `amends "picklr:/Config.pkl"
+import "picklr:/Backend.pkl"
+import "picklr:/null/Resource.pkl" as Null
+%s
+resources {
+  new Null.Resource { name = "db"; triggers { ["version"] = "1" } }
+}
+`
+
+// TestStateMigrate moves local state to an HTTP backend.
+func TestStateMigrate(t *testing.T) {
+	var (
+		mu   sync.Mutex
+		body []byte
+	)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch r.Method {
+		case http.MethodGet:
+			if body == nil {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			w.Write(body)
+		case http.MethodPost:
+			body, _ = io.ReadAll(r.Body)
+		}
+	}))
+	defer srv.Close()
+
+	dir := t.TempDir()
+	writeConfig(t, dir, fmt.Sprintf(migrateConfig, ""))
+	mustRun(t, dir, "apply", "--auto-approve")
+
+	// Switching backends doesn't silently start from empty state.
+	remote := fmt.Sprintf(migrateConfig, fmt.Sprintf(`backend = new Backend.Http { address = "%s/state" }`, srv.URL))
+	writeConfig(t, dir, remote)
+	out, err := run(t, dir, "plan")
+	require.Error(t, err, out)
+	assert.Contains(t, out, "picklr state migrate")
+	out, err = run(t, dir, "apply", "--auto-approve")
+	require.Error(t, err, out)
+	mu.Lock()
+	assert.Nil(t, body, "nothing written to the new backend")
+	mu.Unlock()
+
+	out = mustRun(t, dir, "state", "migrate")
+	assert.Contains(t, out, "Copied 1 resource(s)")
+	mu.Lock()
+	assert.Contains(t, string(body), `name = "db"`)
+	mu.Unlock()
+
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "No changes")
+	out = mustRun(t, dir, "state", "migrate")
+	assert.Contains(t, out, "Nothing to migrate")
+
+	// pull and push round-trip; an older copy is refused.
+	pulled := mustRun(t, dir, "state", "pull")
+	assert.Contains(t, pulled, `name = "db"`)
+	file := filepath.Join(dir, "pulled.pkl")
+	require.NoError(t, os.WriteFile(file, []byte(pulled), 0o644))
+	out = mustRun(t, dir, "state", "push", file)
+	assert.Contains(t, out, "Pushed 1 resource(s)")
+
+	older := strings.Replace(pulled, "serial = 1", "serial = 0", 1)
+	require.NotEqual(t, pulled, older)
+	require.NoError(t, os.WriteFile(file, []byte(older), 0o644))
+	out, err = run(t, dir, "state", "push", file)
+	require.Error(t, err, out)
+	assert.Contains(t, out, "older than the current")
+
+	// Going back to local state also needs a migration, since the local file
+	// is still there; with --force the remote copy wins.
+	writeConfig(t, dir, fmt.Sprintf(migrateConfig, ""))
+	out, err = run(t, dir, "plan")
+	require.Error(t, err, out)
+	assert.Contains(t, out, "picklr state migrate")
+	out, err = run(t, dir, "state", "migrate")
+	assert.NoError(t, err, out)
+	assert.Contains(t, out, "already holds this state")
+	out = mustRun(t, dir, "destroy", "--auto-approve")
+	assert.Contains(t, out, "1 resources destroyed")
+}

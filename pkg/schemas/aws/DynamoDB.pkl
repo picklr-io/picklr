@@ -16,7 +16,25 @@ class Table extends Resource.Resource {
   keySchema: Listing<KeySchemaElement>
 
   /// Billing mode (PROVISIONED or PAY_PER_REQUEST).
-  billingMode: String = "PAY_PER_REQUEST"
+  billingMode: "PAY_PER_REQUEST"|"PROVISIONED" = "PAY_PER_REQUEST"
+
+  /// Read capacity units, for PROVISIONED billing.
+  readCapacity: Int(isPositive)?
+
+  /// Write capacity units, for PROVISIONED billing.
+  writeCapacity: Int(isPositive)?
+
+  /// The attribute holding each item's expiry time (epoch seconds); enables TTL.
+  ttlAttribute: String?
+
+  /// Whether point-in-time recovery (continuous backups) is on.
+  pointInTimeRecovery: Boolean?
+
+  /// Whether the table refuses to be deleted. Turn it off before destroying the table.
+  deletionProtection: Boolean?
+
+  /// Tags for the table.
+  tags: Mapping<String, String>?
 
   properties = new {
     ["table_name"] = tableName
@@ -35,6 +53,12 @@ class Table extends Resource.Resource {
           ["type"] = k.type
         })
     ["billing_mode"] = billingMode
+    ["read_capacity"] = readCapacity
+    ["write_capacity"] = writeCapacity
+    ["ttl_attribute"] = ttlAttribute
+    ["point_in_time_recovery"] = pointInTimeRecovery
+    ["deletion_protection"] = deletionProtection
+    ["tags"] = tags
   }
 }
 

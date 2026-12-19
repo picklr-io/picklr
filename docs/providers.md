@@ -137,6 +137,10 @@ An SSM parameter's `value`, `description`, `tier`, type, KMS key and tags change
 
 Changing an instance's `instanceType` resizes it in place: Picklr stops the instance, changes its type and starts it again, so it keeps its ID, volumes and private address (expect a short outage). An instance that was already stopped stays stopped. Tag changes alone don't stop it. The AMI still forces a new instance.
 
+### Kinesis streams
+
+A stream's `shardCount`, `retentionPeriodHours` and capacity mode (`streamModeDetails { ["StreamMode"] = "ON_DEMAND" }` or `PROVISIONED`) change in place, so producers and consumers keep the same stream and its data. Resharding is uniform, and Kinesis limits one change to between half and double the open shards, so a bigger jump needs several applies. Picklr waits for the stream to be `ACTIVE` before each change. Only the stream name forces a new stream.
+
 ### EBS volumes and subnets
 
 Growing a volume's `size` or changing its `volumeType` modifies it in place (`ModifyVolume`), so it stays attached and keeps its data while AWS optimizes it. AWS allows one modification per volume every six hours, so a second change within that window fails until it passes. Volumes can't shrink: a smaller `size` replaces the volume, which loses its data. A subnet's `mapPublicIpOnLaunch` changes in place too; its CIDR block, VPC and availability zone force a new subnet.

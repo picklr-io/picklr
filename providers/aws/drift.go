@@ -54,6 +54,7 @@ var inputReaders = map[string]inputReader{
 	"aws:ECR.Repository":             readRepositoryInputs,
 	"aws:EC2.Instance":               readInstanceInputs,
 	"aws:CloudFront.Distribution":    readDistributionInputs,
+	"aws:Kinesis.Stream":             readStreamInputs,
 	"aws:EC2.Volume":                 readVolumeInputs,
 	"aws:EC2.Subnet":                 readSubnetInputs,
 	"aws:EventBridge.Rule":           readRuleInputs,

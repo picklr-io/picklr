@@ -276,6 +276,7 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:SecretsManager.Secret` | `description` and `kms_key_id` when configured |
 | `aws:EC2.Instance` | `instance_type`; `tags` when configured |
 | `aws:CloudFront.Distribution` | `enabled`, `price_class`, `origins`, `default_cache_behavior`; `ordered_cache_behaviors` when configured |
+| `aws:Kinesis.Stream` | `retention_period_hours`; `shard_count` and `stream_mode_details` when configured; `tags` when configured |
 | `aws:EC2.Volume` | `size`, `volume_type`; `tags` when configured |
 | `aws:EC2.Subnet` | `map_public_ip_on_launch`; `tags` when configured |
 | `aws:IAM.Policy` | `policy` (the default version's document) |

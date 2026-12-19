@@ -223,19 +223,7 @@ func (p *Provider) applyService(ctx context.Context, req *pb.ApplyRequest) (*pb.
 		LaunchType:     types.LaunchType(desired.LaunchType),
 	}
 
-	if desired.NetworkConfiguration != nil {
-		assignPublic := types.AssignPublicIpDisabled
-		if desired.NetworkConfiguration.AssignPublicIp {
-			assignPublic = types.AssignPublicIpEnabled
-		}
-		input.NetworkConfiguration = &types.NetworkConfiguration{
-			AwsvpcConfiguration: &types.AwsVpcConfiguration{
-				Subnets:        desired.NetworkConfiguration.Subnets,
-				SecurityGroups: desired.NetworkConfiguration.SecurityGroups,
-				AssignPublicIp: assignPublic,
-			},
-		}
-	}
+	input.NetworkConfiguration = serviceNetwork(desired.NetworkConfiguration)
 
 	if len(desired.LoadBalancers) > 0 {
 		var lbs []types.LoadBalancer
@@ -262,4 +250,23 @@ func (p *Provider) applyService(ctx context.Context, req *pb.ApplyRequest) (*pb.
 	stateJSON, _ := json.Marshal(newState)
 
 	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
+}
+
+// serviceNetwork is the awsvpc network configuration for a service; nil when
+// none is configured.
+func serviceNetwork(n *NetworkConfiguration) *types.NetworkConfiguration {
+	if n == nil {
+		return nil
+	}
+	assignPublic := types.AssignPublicIpDisabled
+	if n.AssignPublicIp {
+		assignPublic = types.AssignPublicIpEnabled
+	}
+	return &types.NetworkConfiguration{
+		AwsvpcConfiguration: &types.AwsVpcConfiguration{
+			Subnets:        n.Subnets,
+			SecurityGroups: n.SecurityGroups,
+			AssignPublicIp: assignPublic,
+		},
+	}
 }

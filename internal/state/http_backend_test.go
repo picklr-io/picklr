@@ -102,7 +102,16 @@ func TestHTTPBackend(t *testing.T) {
 	err = other.Lock()
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "state is locked")
-	assert.Contains(t, err.Error(), "held by pid")
+	var locked *LockedError
+	require.ErrorAs(t, err, &locked)
+	assert.Equal(t, srv.lock.ID, locked.ID)
+	assert.Contains(t, err.Error(), "picklr force-unlock "+locked.ID)
+
+	// Force-unlocking with a wrong ID fails; with the right one it works.
+	assert.Error(t, other.ForceUnlock("wrong"))
+	require.NoError(t, other.ForceUnlock(locked.ID))
+	assert.Nil(t, srv.lock)
+	require.NoError(t, b.Lock())
 
 	require.NoError(t, b.Unlock())
 	assert.Nil(t, srv.lock)

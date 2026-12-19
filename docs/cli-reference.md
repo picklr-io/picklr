@@ -139,6 +139,10 @@ picklr state push state.pkl       # Replace the state with a file (--force for a
 picklr state migrate              # Copy state to the backend main.pkl now names (--force to overwrite)
 ```
 
+### `picklr force-unlock <lock-id>`
+
+Release a state lock left behind by a command that was killed. The ID comes from the "state is locked" error. Asks for confirmation unless `--force` is given.
+
 ### `picklr workspace <subcommand>`
 
 Manage workspaces for isolated state environments.

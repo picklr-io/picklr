@@ -60,7 +60,8 @@ func withTags(base, tags inPlaceUpdater) inPlaceUpdater {
 	attrs := maps.Clone(base.attrs)
 	attrs["tags"] = true
 	return inPlaceUpdater{
-		attrs: attrs,
+		attrs:  attrs,
+		forces: base.forces,
 		update: func(p *Provider, ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
 			resp := &pb.ApplyResponse{NewStateJson: req.PriorStateJson}
 			if !sameExceptTags(req.PriorInputsJson, req.DesiredConfigJson) {

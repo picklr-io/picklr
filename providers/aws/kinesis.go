@@ -83,20 +83,12 @@ func (p *Provider) applyStream(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 		}
 	}
 
-	if desired.RetentionPeriodHours != 24 {
-		_, err := p.kinesisClient.IncreaseStreamRetentionPeriod(ctx, &kinesis.IncreaseStreamRetentionPeriodInput{
-			StreamName:           &desired.Name,
-			RetentionPeriodHours: &desired.RetentionPeriodHours,
-		})
-		if err != nil {
-			// try decrease
-			_, err := p.kinesisClient.DecreaseStreamRetentionPeriod(ctx, &kinesis.DecreaseStreamRetentionPeriodInput{
-				StreamName:           &desired.Name,
-				RetentionPeriodHours: &desired.RetentionPeriodHours,
-			})
-			if err != nil {
-				// error
-			}
+	if desired.RetentionPeriodHours != 0 && desired.RetentionPeriodHours != 24 {
+		if err := p.waitStreamActive(ctx, desired.Name); err != nil {
+			return nil, err
+		}
+		if err := p.setStreamRetention(ctx, desired.Name, 24, desired.RetentionPeriodHours); err != nil {
+			return nil, err
 		}
 	}
 

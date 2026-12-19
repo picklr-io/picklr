@@ -63,7 +63,17 @@ Every command (`plan`, `apply`, `destroy`, `refresh`, `import`, `taint`, `state`
 
 Picklr also records the backend in `.picklr/backend.json` (readable only by you) whenever it evaluates the configuration, so commands still find the remote state while `main.pkl` doesn't evaluate. Keep that file out of version control.
 
-Switching backends does not move existing state. To move it, copy the state file to the new location before the next `apply`.
+### Changing backends
+
+When the configured backend changes while the previous one still holds resources, every command stops with an error instead of starting over from the new backend's empty state (which would recreate everything). Copy the state across with:
+
+```bash
+picklr state migrate
+```
+
+It copies the current workspace's state from the previous backend (the local file, if none was configured) to the new one and records the new backend. It refuses to overwrite other state already in the new backend unless you pass `--force`. The previous copy is left in place.
+
+To move state by hand, `picklr state pull > state.pkl` prints the current state and `picklr state push state.pkl` writes a file to the configured backend. `push` refuses state from another lineage or with an older serial unless you pass `--force`.
 
 ## Remote State: S3 Backend
 

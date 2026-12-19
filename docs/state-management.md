@@ -267,6 +267,8 @@ The AWS provider checks that core resources (VPCs, subnets, security groups, ins
 
 Only attributes your configuration sets are compared, so tags added to a resource that has no `tags` in its configuration are not drift.
 
+The Docker provider checks that containers, networks, volumes and images still exist.
+
 ## State Operations
 
 ### Inspecting State

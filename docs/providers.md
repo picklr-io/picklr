@@ -145,7 +145,7 @@ The Docker provider manages containers, networks, volumes, and images on a Docke
 
 | Resource Type | Description |
 |--------------|-------------|
-| `docker_container` | Docker containers |
+| `docker_container` | Docker containers (the image is pulled only when it isn't present locally, as with `docker run`) |
 | `docker_network` | Docker networks |
 | `docker_volume` | Docker volumes |
 | `docker_image` | Docker images |

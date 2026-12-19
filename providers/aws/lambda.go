@@ -4,7 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/lambda/types"
@@ -17,6 +21,7 @@ type FunctionConfig struct {
 	Handler      string `json:"handler"`
 	Role         string `json:"role"`
 	Code         string `json:"code"`
+	CodeSHA256   string `json:"code_sha256"`
 }
 
 type FunctionState struct {
@@ -47,7 +52,7 @@ func (p *Provider) applyFunction(ctx context.Context, req *pb.ApplyRequest) (*pb
 	}
 
 	// Read code file
-	zipBytes, err := os.ReadFile(desired.Code)
+	zipBytes, err := readCode(desired.Code)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read code file: %w", err)
 	}
@@ -77,6 +82,7 @@ type LayerConfig struct {
 	Name               string   `json:"name"`
 	Description        string   `json:"description"`
 	Code               string   `json:"code"`
+	CodeSHA256         string   `json:"code_sha256"`
 	CompatibleRuntimes []string `json:"compatible_runtimes"`
 }
 
@@ -105,7 +111,7 @@ func (p *Provider) applyLayer(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
-	zipBytes, err := os.ReadFile(desired.Code)
+	zipBytes, err := readCode(desired.Code)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read layer code: %w", err)
 	}
@@ -189,4 +195,24 @@ func (p *Provider) applyPermission(ctx context.Context, req *pb.ApplyRequest) (*
 	newState := PermissionState{FunctionName: desired.FunctionName, StatementID: statementID}
 	stateJSON, _ := json.Marshal(newState)
 	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
+}
+
+// readCode reads a deployment package given as a path (relative to the
+// working directory) or as the file: URI of a Pkl read() resource.
+func readCode(code string) ([]byte, error) {
+	if code == "" {
+		return nil, fmt.Errorf("no code given")
+	}
+	path := code
+	if strings.HasPrefix(code, "file:") {
+		u, err := url.Parse(code)
+		if err != nil {
+			return nil, fmt.Errorf("invalid code URI %q: %w", code, err)
+		}
+		path = filepath.FromSlash(u.Path)
+		if runtime.GOOS == "windows" {
+			path = strings.TrimPrefix(path, `\`)
+		}
+	}
+	return os.ReadFile(path)
 }

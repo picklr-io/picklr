@@ -2,6 +2,10 @@ package aws
 
 import (
 	"context"
+	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
 	"testing"
 
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
@@ -97,4 +101,25 @@ func TestTagChanges(t *testing.T) {
 	set, remove = tagChanges(map[string]string{"a": "1", "b": "2"}, nil)
 	assert.Empty(t, set)
 	assert.Equal(t, []string{"a", "b"}, remove)
+}
+
+func TestReadCode(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "fn.zip")
+	require.NoError(t, os.WriteFile(path, []byte("zip"), 0o644))
+
+	got, err := readCode(path)
+	require.NoError(t, err)
+	assert.Equal(t, "zip", string(got))
+
+	uri := (&url.URL{Scheme: "file", Path: filepath.ToSlash(path)}).String()
+	if runtime.GOOS == "windows" {
+		uri = "file:///" + filepath.ToSlash(path)
+	}
+	got, err = readCode(uri)
+	require.NoError(t, err)
+	assert.Equal(t, "zip", string(got))
+
+	_, err = readCode("")
+	assert.Error(t, err)
 }

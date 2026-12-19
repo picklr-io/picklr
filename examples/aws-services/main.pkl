@@ -123,6 +123,11 @@ aws {
       handler = "index.handler"
       role = "ptr://aws:IAM.Role/picklr-example-fn/arn"
       code = read("function.zip")
+      description = "Answers the HTTP API"
+      memorySize = 256
+      timeoutSeconds = 10
+      environment { ["LOG_LEVEL"] = "info" }
+      tags { ["app"] = "picklr-example" }
     }
   }
   layers {

@@ -262,6 +262,8 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:SQS.Queue` | `visibility_timeout`, `message_retention_period`, `delay_seconds`, `receive_message_wait_time_seconds`, `tags` |
 | `aws:SNS.Topic` | `display_name`, `tags` |
 | `aws:IAM.Role` | `assume_role_policy`, `tags` |
+| `aws:AutoScaling.AutoScalingGroup` | `min_size`, `max_size`, `desired_capacity` (when configured) |
+| `aws:ECS.Service` | `desired_count`, `task_definition` (when given as an ARN or reference) |
 | `aws:Lambda.Function` | `runtime`, `handler`, `role` |
 | EC2 resources with tags (VPCs, subnets, instances, gateways, route tables, ...) | `tags` |
 | RDS clusters, parameter and subnet groups; ElastiCache; Redshift clusters and subnet groups; EKS clusters, node groups, Fargate profiles and add-ons; Glue crawlers, jobs and triggers; Kinesis streams; MSK clusters; OpenSearch domains; EFS file systems; Step Functions state machines; SSM parameters; IAM users | `tags` |

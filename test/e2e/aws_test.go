@@ -227,6 +227,21 @@ func TestLifecycle_AWS(t *testing.T) {
 	out = mustRun(t, dir, "plan")
 	assert.Contains(t, out, "No changes")
 
+	// Drift: a queue deleted outside picklr leaves the state on refresh, and
+	// the next apply recreates it.
+	qurl, err = sqsc.GetQueueUrl(ctx, &sqs.GetQueueUrlInput{QueueName: aws.String("picklr-it-jobs")})
+	require.NoError(t, err)
+	_, err = sqsc.DeleteQueue(ctx, &sqs.DeleteQueueInput{QueueUrl: qurl.QueueUrl})
+	require.NoError(t, err)
+	out = mustRun(t, dir, "refresh")
+	assert.Contains(t, out, "aws:SQS.Queue.jobs: DELETED")
+	assert.Contains(t, out, "1 deleted")
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "aws:SQS.Queue.jobs will be created")
+	out = mustRun(t, dir, "apply", "--auto-approve")
+	assert.Contains(t, out, "1 added, 0 changed, 0 destroyed")
+	assert.True(t, exists["queue"](), "queue recreated")
+
 	out = mustRun(t, dir, "destroy", "--auto-approve")
 	assert.Contains(t, out, "9 resources destroyed")
 	for name, check := range exists {

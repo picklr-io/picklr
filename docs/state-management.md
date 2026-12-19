@@ -216,7 +216,7 @@ Each workspace gets its own state file:
 - Default: `.picklr/state.pkl`
 - Named: `.picklr/state.<name>.pkl`
 
-With the S3 backend the workspace name goes into the key the same way (`prod/state.staging.pkl`). The HTTP backend has a single state per address, so it doesn't support workspaces. `workspace list` only shows workspaces that have local state.
+With the S3 and GCS backends the workspace name goes into the key the same way (`prod/state.staging.pkl`), and a local `path` gets the same suffix. The workspace commands work against the configured backend: `workspace list` lists the state objects next to the default key, so everyone sharing the bucket sees the same workspaces. The HTTP backend has a single state per address, so it doesn't support workspaces.
 
 ### Workspace Commands
 
@@ -225,7 +225,7 @@ picklr workspace list           # Show all workspaces
 picklr workspace show           # Show current workspace
 picklr workspace new <name>     # Create workspace
 picklr workspace select <name>  # Switch workspace
-picklr workspace delete <name>  # Delete workspace and its state
+picklr workspace delete <name>  # Delete workspace and its state (--force if it still has resources)
 ```
 
 ## Drift Detection

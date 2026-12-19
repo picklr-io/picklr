@@ -128,6 +128,11 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("definition", "role_arn"),
 		update: (*Provider).updateStateMachine,
 	},
+	// Tags are added by the stream's tagger (registerTaggers).
+	"aws:Kinesis.Stream": {
+		attrs:  attrSet("shard_count", "retention_period_hours", "stream_mode_details"),
+		update: (*Provider).updateStream,
+	},
 	"aws:EC2.Instance": {
 		attrs:  attrSet("instance_type"),
 		update: (*Provider).updateInstanceType,

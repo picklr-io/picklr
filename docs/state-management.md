@@ -275,6 +275,7 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:SSM.Parameter` | `value`, `parameter_type`, `tier`; `description` and `tags` when configured |
 | `aws:SecretsManager.Secret` | `description` and `kms_key_id` when configured |
 | `aws:EC2.Instance` | `instance_type`; `tags` when configured |
+| `aws:Kinesis.Stream` | `retention_period_hours`; `shard_count` and `stream_mode_details` when configured; `tags` when configured |
 | `aws:IAM.Policy` | `policy` (the default version's document) |
 | `aws:KMS.Key` | `enabled`; `description`, `policy` and `enable_key_rotation` when configured |
 | `aws:ECR.Repository` | `image_tag_mutability`, `scan_on_push`; `lifecycle_policy` and `tags` when configured |

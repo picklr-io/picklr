@@ -53,6 +53,7 @@ var inputReaders = map[string]inputReader{
 	"aws:KMS.Key":                    readKeyInputs,
 	"aws:ECR.Repository":             readRepositoryInputs,
 	"aws:EC2.Instance":               readInstanceInputs,
+	"aws:Kinesis.Stream":             readStreamInputs,
 	"aws:EventBridge.Rule":           readRuleInputs,
 	"aws:StepFunctions.StateMachine": readStateMachineInputs,
 }

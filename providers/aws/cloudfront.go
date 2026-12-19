@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/cloudfront"
 	"github.com/aws/aws-sdk-go-v2/service/cloudfront/types"
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
@@ -51,21 +52,8 @@ func (p *Provider) applyDistribution(ctx context.Context, req *pb.ApplyRequest) 
 			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
 		}
 		if prior.ID != "" {
-			// CloudFront requires disabling before deletion and uses ETags.
-			// Simplified: Force Delete implies Disable -> Wait -> Delete, which is complex.
-			// For MVP, we might error or try a best-effort disable + delete.
-
-			// Get current config to get ETag if not stored
-			// etag := prior.ETag
-
-			_, err := p.cloudfrontClient.DeleteDistribution(ctx, &cloudfront.DeleteDistributionInput{
-				Id:      &prior.ID,
-				IfMatch: &prior.ETag,
-			})
-			if err != nil {
-				// If error is DistributionNotDisabled, we should disable first.
-				// For now, logging error.
-				return nil, fmt.Errorf("failed to delete distribution: %w", err)
+			if err := p.deleteDistribution(ctx, prior.ID); err != nil {
+				return nil, err
 			}
 		}
 		return &pb.ApplyResponse{}, nil
@@ -76,97 +64,12 @@ func (p *Provider) applyDistribution(ctx context.Context, req *pb.ApplyRequest) 
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
-	var items []types.Origin
-	for _, o := range desired.Origins {
-		items = append(items, types.Origin{
-			Id:         &o.OriginID,
-			DomainName: &o.DomainName,
-			CustomOriginConfig: &types.CustomOriginConfig{
-				HTTPPort:             func(i int32) *int32 { return &i }(80),
-				HTTPSPort:            func(i int32) *int32 { return &i }(443),
-				OriginProtocolPolicy: types.OriginProtocolPolicyHttpOnly, // Defaulting for simplicity
-			},
-		})
+	cfg := &types.DistributionConfig{
+		CallerReference: aws.String(fmt.Sprintf("picklr-%d", time.Now().UnixNano())),
+		Comment:         aws.String("Created by Picklr"),
 	}
-
-	// Prepare AllowedMethods slice
-	allowedMethodsFromStrings := func(input []string) []types.Method {
-		var methods []types.Method
-		for _, m := range input {
-			methods = append(methods, types.Method(m))
-		}
-		return methods
-	}
-	defaultMethods := allowedMethodsFromStrings(desired.DefaultCacheBehavior.AllowedMethods)
-
-	// Prepare OrderedCacheBehaviors
-	var cacheBehaviors []types.CacheBehavior
-	for _, cb := range desired.OrderedCacheBehaviors {
-		cbMethods := allowedMethodsFromStrings(cb.AllowedMethods)
-		cacheBehaviors = append(cacheBehaviors, types.CacheBehavior{
-			PathPattern:          &cb.PathPattern,
-			TargetOriginId:       &cb.TargetOriginID,
-			ViewerProtocolPolicy: types.ViewerProtocolPolicy(cb.ViewerProtocolPolicy),
-			AllowedMethods: &types.AllowedMethods{
-				Quantity: func(i int32) *int32 { return &i }(int32(len(cbMethods))),
-				Items:    cbMethods,
-				CachedMethods: &types.CachedMethods{
-					Quantity: func(i int32) *int32 { return &i }(int32(2)),
-					Items:    []types.Method{types.MethodGet, types.MethodHead},
-				},
-			},
-			MinTTL: func(i int64) *int64 { return &i }(0),
-			ForwardedValues: &types.ForwardedValues{
-				Cookies: &types.CookiePreference{
-					Forward: types.ItemSelectionNone,
-				},
-				QueryString: func(b bool) *bool { return &b }(false),
-			},
-			TrustedSigners: &types.TrustedSigners{
-				Enabled:  func(b bool) *bool { return &b }(false),
-				Quantity: func(i int32) *int32 { return &i }(0),
-			},
-		})
-	}
-
-	callerRef := fmt.Sprintf("picklr-%d", time.Now().UnixNano())
-
-	input := &cloudfront.CreateDistributionInput{
-		DistributionConfig: &types.DistributionConfig{
-			CallerReference: &callerRef,
-			Enabled:         &desired.Enabled,
-			Origins: &types.Origins{
-				Quantity: func(i int32) *int32 { return &i }(int32(len(items))),
-				Items:    items,
-			},
-			DefaultCacheBehavior: &types.DefaultCacheBehavior{
-				TargetOriginId:       &desired.DefaultCacheBehavior.TargetOriginID,
-				ViewerProtocolPolicy: types.ViewerProtocolPolicy(desired.DefaultCacheBehavior.ViewerProtocolPolicy),
-				AllowedMethods: &types.AllowedMethods{
-					Quantity: func(i int32) *int32 { return &i }(int32(len(defaultMethods))),
-					Items:    defaultMethods,
-					CachedMethods: &types.CachedMethods{
-						Quantity: func(i int32) *int32 { return &i }(int32(2)),
-						Items:    []types.Method{types.MethodGet, types.MethodHead},
-					},
-				},
-				MinTTL: func(i int64) *int64 { return &i }(0),
-				ForwardedValues: &types.ForwardedValues{
-					Cookies: &types.CookiePreference{
-						Forward: types.ItemSelectionNone,
-					},
-					QueryString: func(b bool) *bool { return &b }(false),
-				},
-			},
-			CacheBehaviors: &types.CacheBehaviors{
-				Quantity: func(i int32) *int32 { return &i }(int32(len(cacheBehaviors))),
-				Items:    cacheBehaviors,
-			},
-			Comment: func(s string) *string { return &s }("Created by Picklr"),
-		},
-	}
-
-	resp, err := p.cloudfrontClient.CreateDistribution(ctx, input)
+	setDistributionConfig(cfg, desired)
+	resp, err := p.cloudfrontClient.CreateDistribution(ctx, &cloudfront.CreateDistributionInput{DistributionConfig: cfg})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create distribution: %w", err)
 	}
@@ -180,4 +83,71 @@ func (p *Provider) applyDistribution(ctx context.Context, req *pb.ApplyRequest) 
 	stateJSON, _ := json.Marshal(newState)
 
 	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
+}
+
+// setDistributionConfig writes the settings Picklr manages into cfg, keeping
+// the rest (caller reference, comment, logging, aliases, ...).
+func setDistributionConfig(cfg *types.DistributionConfig, desired DistributionConfig) {
+	var origins []types.Origin
+	for _, o := range desired.Origins {
+		origins = append(origins, types.Origin{
+			Id:         aws.String(o.OriginID),
+			DomainName: aws.String(o.DomainName),
+			CustomOriginConfig: &types.CustomOriginConfig{
+				HTTPPort:             aws.Int32(80),
+				HTTPSPort:            aws.Int32(443),
+				OriginProtocolPolicy: types.OriginProtocolPolicyHttpOnly, // Defaulting for simplicity
+			},
+		})
+	}
+	var behaviors []types.CacheBehavior
+	for _, cb := range desired.OrderedCacheBehaviors {
+		behaviors = append(behaviors, types.CacheBehavior{
+			PathPattern:          aws.String(cb.PathPattern),
+			TargetOriginId:       aws.String(cb.TargetOriginID),
+			ViewerProtocolPolicy: types.ViewerProtocolPolicy(cb.ViewerProtocolPolicy),
+			AllowedMethods:       allowedMethods(cb.AllowedMethods),
+			MinTTL:               aws.Int64(0),
+			ForwardedValues:      noForwarding(),
+			TrustedSigners: &types.TrustedSigners{
+				Enabled:  aws.Bool(false),
+				Quantity: aws.Int32(0),
+			},
+		})
+	}
+	cfg.Enabled = aws.Bool(desired.Enabled)
+	if desired.PriceClass != "" {
+		cfg.PriceClass = types.PriceClass(desired.PriceClass)
+	}
+	cfg.Origins = &types.Origins{Quantity: aws.Int32(int32(len(origins))), Items: origins}
+	cfg.DefaultCacheBehavior = &types.DefaultCacheBehavior{
+		TargetOriginId:       aws.String(desired.DefaultCacheBehavior.TargetOriginID),
+		ViewerProtocolPolicy: types.ViewerProtocolPolicy(desired.DefaultCacheBehavior.ViewerProtocolPolicy),
+		AllowedMethods:       allowedMethods(desired.DefaultCacheBehavior.AllowedMethods),
+		MinTTL:               aws.Int64(0),
+		ForwardedValues:      noForwarding(),
+	}
+	cfg.CacheBehaviors = &types.CacheBehaviors{Quantity: aws.Int32(int32(len(behaviors))), Items: behaviors}
+}
+
+func allowedMethods(names []string) *types.AllowedMethods {
+	var methods []types.Method
+	for _, m := range names {
+		methods = append(methods, types.Method(m))
+	}
+	return &types.AllowedMethods{
+		Quantity: aws.Int32(int32(len(methods))),
+		Items:    methods,
+		CachedMethods: &types.CachedMethods{
+			Quantity: aws.Int32(2),
+			Items:    []types.Method{types.MethodGet, types.MethodHead},
+		},
+	}
+}
+
+func noForwarding() *types.ForwardedValues {
+	return &types.ForwardedValues{
+		Cookies:     &types.CookiePreference{Forward: types.ItemSelectionNone},
+		QueryString: aws.Bool(false),
+	}
 }

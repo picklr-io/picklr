@@ -125,6 +125,10 @@ Available console commands:
 | `help` | Show available commands |
 | `exit` | Exit the console |
 
+### `picklr force-unlock <lock-id>`
+
+Release a state lock left behind by a command that was killed. The ID comes from the "state is locked" error. Asks for confirmation unless `--force` is given.
+
 ### `picklr workspace <subcommand>`
 
 Manage workspaces for isolated state environments.

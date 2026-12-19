@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -158,25 +157,67 @@ func (b *s3Backend) Lock() error {
 		return nil // No locking without DynamoDB
 	}
 
-	b.lockID = fmt.Sprintf("picklr-%d-%d", os.Getpid(), time.Now().UnixNano())
-
+	b.lockID = NewLineage()
 	_, err := b.dbClient.PutItem(context.Background(), &dynamodb.PutItemInput{
 		TableName: aws.String(b.dynamoDBTable),
 		Item: map[string]dbtypes.AttributeValue{
 			"LockID":  &dbtypes.AttributeValueMemberS{Value: b.key},
 			"Info":    &dbtypes.AttributeValueMemberS{Value: b.lockID},
+			"Who":     &dbtypes.AttributeValueMemberS{Value: lockOwner()},
 			"Created": &dbtypes.AttributeValueMemberS{Value: time.Now().UTC().Format(time.RFC3339)},
 		},
 		ConditionExpression: aws.String("attribute_not_exists(LockID)"),
 	})
 	if err != nil {
-		if strings.Contains(err.Error(), "ConditionalCheckFailedException") {
-			return fmt.Errorf("state is locked by another process. If this is an error, "+
-				"manually delete the lock item with LockID=%q from DynamoDB table %q", b.key, b.dynamoDBTable)
+		b.lockID = ""
+		var ccf *dbtypes.ConditionalCheckFailedException
+		if errors.As(err, &ccf) {
+			return b.lockedError()
 		}
 		return fmt.Errorf("failed to acquire lock: %w", err)
 	}
 
+	return nil
+}
+
+func (b *s3Backend) lockKey() map[string]dbtypes.AttributeValue {
+	return map[string]dbtypes.AttributeValue{"LockID": &dbtypes.AttributeValueMemberS{Value: b.key}}
+}
+
+func (b *s3Backend) lockedError() error {
+	out, err := b.dbClient.GetItem(context.Background(), &dynamodb.GetItemInput{
+		TableName: aws.String(b.dynamoDBTable), Key: b.lockKey(), ConsistentRead: aws.Bool(true),
+	})
+	if err != nil || out.Item == nil {
+		return &LockedError{}
+	}
+	str := func(k string) string {
+		if v, ok := out.Item[k].(*dbtypes.AttributeValueMemberS); ok {
+			return v.Value
+		}
+		return ""
+	}
+	return &LockedError{ID: str("Info"), Who: str("Who"), Created: str("Created")}
+}
+
+// ForceUnlock deletes the lock item if it holds the given lock ID.
+func (b *s3Backend) ForceUnlock(id string) error {
+	if b.dynamoDBTable == "" {
+		return fmt.Errorf("the s3 backend has no dynamodbTable, so state is never locked")
+	}
+	_, err := b.dbClient.DeleteItem(context.Background(), &dynamodb.DeleteItemInput{
+		TableName:                 aws.String(b.dynamoDBTable),
+		Key:                       b.lockKey(),
+		ConditionExpression:       aws.String("Info = :id"),
+		ExpressionAttributeValues: map[string]dbtypes.AttributeValue{":id": &dbtypes.AttributeValueMemberS{Value: id}},
+	})
+	if err != nil {
+		var ccf *dbtypes.ConditionalCheckFailedException
+		if errors.As(err, &ccf) {
+			return fmt.Errorf("state is not locked with ID %q", id)
+		}
+		return fmt.Errorf("failed to release lock: %w", err)
+	}
 	return nil
 }
 
@@ -188,9 +229,7 @@ func (b *s3Backend) Unlock() error {
 
 	_, err := b.dbClient.DeleteItem(context.Background(), &dynamodb.DeleteItemInput{
 		TableName: aws.String(b.dynamoDBTable),
-		Key: map[string]dbtypes.AttributeValue{
-			"LockID": &dbtypes.AttributeValueMemberS{Value: b.key},
-		},
+		Key:       b.lockKey(),
 		// Only release our own lock.
 		ConditionExpression: aws.String("Info = :id"),
 		ExpressionAttributeValues: map[string]dbtypes.AttributeValue{

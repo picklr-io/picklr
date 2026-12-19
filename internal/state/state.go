@@ -23,6 +23,7 @@ import (
 type Manager struct {
 	path      string
 	evaluator *eval.Evaluator
+	lockID    string // set while this manager holds the lock
 }
 
 func NewManager(path string, evaluator *eval.Evaluator) *Manager {

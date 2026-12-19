@@ -104,11 +104,11 @@ func TestRemoteState_S3(t *testing.T) {
 	out, err = run(t, dir, "apply", "--auto-approve")
 	require.Error(t, err, out)
 	assert.Contains(t, out, "state is locked")
-	_, err = ddbc.DeleteItem(ctx, &dynamodb.DeleteItemInput{
-		TableName: aws.String("picklr-locks"),
-		Key:       map[string]dbtypes.AttributeValue{"LockID": &dbtypes.AttributeValueMemberS{Value: "team/state.pkl"}},
-	})
-	require.NoError(t, err)
+	assert.Contains(t, out, "picklr force-unlock someone-else")
+	out, err = run(t, dir, "force-unlock", "--force", "wrong-id")
+	require.Error(t, err, out)
+	out = mustRun(t, dir, "force-unlock", "--force", "someone-else")
+	assert.Contains(t, out, "State lock released")
 
 	out = mustRun(t, dir, "apply", "--auto-approve")
 	assert.Contains(t, out, "Apply complete")
@@ -261,11 +261,12 @@ func TestRemoteState_GCS(t *testing.T) {
 	resp.Body.Close()
 	out, err = run(t, dir, "destroy", "--auto-approve")
 	require.Error(t, err, out)
-	assert.Contains(t, out, "held by someone")
-	req, _ := http.NewRequest(http.MethodDelete, endpoint+"/storage/v1/b/"+bucket+"/o/"+url.PathEscape("team/state.pkl.lock"), nil)
-	resp, err = http.DefaultClient.Do(req)
-	require.NoError(t, err)
-	resp.Body.Close()
+	assert.Contains(t, out, "(someone")
+	assert.Contains(t, out, "picklr force-unlock other")
+	out = mustRun(t, dir, "force-unlock", "--force", "other")
+	assert.Contains(t, out, "State lock released")
+	_, locked = object("team/state.pkl.lock")
+	assert.False(t, locked)
 
 	out = mustRun(t, dir, "destroy", "--auto-approve")
 	assert.Contains(t, out, "1 resources destroyed")

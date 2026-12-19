@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"sort"
 	"time"
 
@@ -56,7 +57,8 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		update: (*Provider).updateRole,
 	},
 	"aws:Lambda.Function": {
-		attrs:  attrSet("runtime", "handler", "role", "code", "code_sha256"),
+		attrs: attrSet("runtime", "handler", "role", "code", "code_sha256",
+			"description", "memory_size", "timeout", "environment", "tags"),
 		update: (*Provider).updateFunction,
 	},
 	"aws:DynamoDB.Table": {
@@ -299,13 +301,28 @@ func (p *Provider) updateFunction(ctx context.Context, req *pb.ApplyRequest) (*p
 	if err := decodeUpdate(req, &prior, &desired, &state); err != nil {
 		return nil, err
 	}
-	if prior.Runtime != desired.Runtime || prior.Handler != desired.Handler || prior.Role != desired.Role {
-		if _, err := p.lambdaClient.UpdateFunctionConfiguration(ctx, &lambda.UpdateFunctionConfigurationInput{
+	if functionConfigChanged(prior, desired) {
+		in := &lambda.UpdateFunctionConfigurationInput{
 			FunctionName: &state.Name,
 			Runtime:      lambdatypes.Runtime(desired.Runtime),
 			Handler:      &desired.Handler,
 			Role:         &desired.Role,
-		}); err != nil {
+			Description:  aws.String(aws.ToString(desired.Description)),
+			MemorySize:   desired.MemorySize,
+			Timeout:      desired.Timeout,
+			Environment:  functionEnvironment(desired.Environment),
+		}
+		// Settings removed from the configuration go back to AWS's defaults.
+		if in.MemorySize == nil && prior.MemorySize != nil {
+			in.MemorySize = aws.Int32(128)
+		}
+		if in.Timeout == nil && prior.Timeout != nil {
+			in.Timeout = aws.Int32(3)
+		}
+		if in.Environment == nil && prior.Environment != nil {
+			in.Environment = &lambdatypes.Environment{Variables: map[string]string{}}
+		}
+		if _, err := p.lambdaClient.UpdateFunctionConfiguration(ctx, in); err != nil {
 			return nil, fmt.Errorf("failed to update function configuration: %w", err)
 		}
 		// Configuration and code updates can't overlap.
@@ -326,7 +343,32 @@ func (p *Provider) updateFunction(ctx context.Context, req *pb.ApplyRequest) (*p
 			return nil, fmt.Errorf("failed to update function code: %w", err)
 		}
 	}
+	if set, remove := tagChanges(prior.Tags, desired.Tags); len(set) > 0 || len(remove) > 0 {
+		if len(set) > 0 {
+			if _, err := p.lambdaClient.TagResource(ctx, &lambda.TagResourceInput{Resource: &state.ARN, Tags: set}); err != nil {
+				return nil, fmt.Errorf("failed to tag function: %w", err)
+			}
+		}
+		if len(remove) > 0 {
+			if _, err := p.lambdaClient.UntagResource(ctx, &lambda.UntagResourceInput{Resource: &state.ARN, TagKeys: remove}); err != nil {
+				return nil, fmt.Errorf("failed to untag function: %w", err)
+			}
+		}
+	}
 	return unchanged(req)
+}
+
+// functionConfigChanged reports whether an UpdateFunctionConfiguration call
+// is needed to go from prior to desired.
+func functionConfigChanged(prior, desired FunctionConfig) bool {
+	return prior.Runtime != desired.Runtime || prior.Handler != desired.Handler || prior.Role != desired.Role ||
+		aws.ToString(prior.Description) != aws.ToString(desired.Description) ||
+		!equalInt32(prior.MemorySize, desired.MemorySize) || !equalInt32(prior.Timeout, desired.Timeout) ||
+		!maps.Equal(prior.Environment, desired.Environment) || (prior.Environment == nil) != (desired.Environment == nil)
+}
+
+func equalInt32(a, b *int32) bool {
+	return (a == nil) == (b == nil) && (a == nil || *a == *b)
 }
 
 func (p *Provider) updateTable(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {

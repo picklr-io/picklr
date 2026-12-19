@@ -103,6 +103,17 @@ new Lambda.Function {
 
 The path resolves next to the configuration file, and picklr records the zip's SHA-256, so a rebuilt zip plans an in-place update that redeploys the code. A plain string still works, as a path relative to the working directory, but changes to that file are not detected.
 
+A function can also set `description`, `memorySize` (MB), `timeoutSeconds`, `environment` and `tags`. All of them, like the runtime, handler, role and code, change in place without recreating the function; removing `memorySize` or `timeoutSeconds` puts back AWS's defaults (128 MB, 3 seconds). The setting is called `timeoutSeconds` because `timeout` on any resource is how long picklr waits for its apply.
+
+```pkl
+new Lambda.Function {
+  // ...
+  memorySize = 512
+  timeoutSeconds = 30
+  environment { ["LOG_LEVEL"] = "info" }
+}
+```
+
 ### PKL Schema Example
 
 ```pkl

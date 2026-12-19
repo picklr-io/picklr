@@ -13,13 +13,22 @@ class Bucket extends Resource.Resource {
   /// The canned ACL to apply. Defaults to "private".
   acl: String = "private"
 
-  /// A boolean that indicates all objects should be deleted from the bucket so that the bucket can be destroyed without error.
+  /// Delete every object (and object version) when the bucket is destroyed,
+  /// so that a non-empty bucket can be deleted.
   forceDestroy: Boolean = false
+
+  /// Keep every version of every object.
+  versioning: Boolean = false
+
+  /// Tags for the bucket.
+  tags: Mapping<String, String>?
 
   properties = new {
     ["bucket"] = bucket
     ["acl"] = acl
     ["force_destroy"] = forceDestroy
+    ["versioning"] = versioning
+    ["tags"] = tags
   }
 }
 

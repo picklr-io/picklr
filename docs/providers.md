@@ -115,6 +115,9 @@ aws {
       name = "app-assets"
       bucket = "my-company-assets"
       acl = "private"
+      versioning = true
+      forceDestroy = false  // set to true to delete the objects with the bucket
+      tags { ["team"] = "web" }
     }
   }
 

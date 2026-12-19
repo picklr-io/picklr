@@ -90,6 +90,10 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 			"backup_retention_period", "multi_az", "deletion_protection", "publicly_accessible", "tags"),
 		update: (*Provider).updateDBInstance,
 	},
+	"aws:EC2.SecurityGroup": {
+		attrs:  attrSet("ingress", "egress"),
+		update: (*Provider).updateSecurityGroup,
+	},
 	"aws:Route53.RecordSet": {
 		attrs:  attrSet("ttl", "records", "alias"),
 		update: (*Provider).applyRecordSet,

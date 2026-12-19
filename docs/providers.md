@@ -108,6 +108,10 @@ new DynamoDB.Table {
 
 An instance's `instanceClass`, `allocatedStorage`, `masterUserPassword`, `backupRetentionPeriod`, `multiAz`, `deletionProtection`, `publiclyAccessible` and `tags` change in place (`ModifyDBInstance` with immediate apply); the identifier, engine and master username force a new instance. With `deletionProtection = true`, turn it off (and apply) before destroying the instance.
 
+### Security groups
+
+Adding or removing `ingress` or `egress` rules changes the group in place: Picklr opens the new rules before closing the old ones, so the group and everything attached to it stay put. Leaving `egress` unset keeps the allow-all rule AWS adds to every group; setting it replaces that rule. A rule opened outside Picklr shows up as drift on `picklr refresh`, and the next apply closes it. The name, description and VPC force a new group.
+
 ### DNS records and load balancer routing
 
 A record's `ttl`, `records` and `alias` change in place, as do a listener's `port`, `protocol` and `defaultActions` (so moving traffic to another target group keeps the listener), and a target group's health check settings. The record's name, type and zone, and the target group's name, port, protocol and VPC, force a replacement.

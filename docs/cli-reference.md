@@ -125,6 +125,20 @@ Available console commands:
 | `help` | Show available commands |
 | `exit` | Exit the console |
 
+### `picklr state <subcommand>`
+
+Inspect and change state in the configured backend.
+
+```bash
+picklr state list                 # Resources in state
+picklr state show <address>       # One resource's inputs and outputs
+picklr state mv <from> <to>       # Rename a resource's address
+picklr state rm <address>         # Forget a resource (does not destroy it)
+picklr state pull > state.pkl     # Print the state
+picklr state push state.pkl       # Replace the state with a file (--force for another lineage or older serial)
+picklr state migrate              # Copy state to the backend main.pkl now names (--force to overwrite)
+```
+
 ### `picklr workspace <subcommand>`
 
 Manage workspaces for isolated state environments.

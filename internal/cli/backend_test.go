@@ -4,6 +4,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -27,4 +28,21 @@ func TestBackendRecord(t *testing.T) {
 	got, err = readBackendRecord(dir)
 	require.NoError(t, err)
 	assert.Nil(t, got)
+}
+
+func TestSameBackend(t *testing.T) {
+	assert.True(t, sameBackend(nil, map[string]string{"type": "local"}))
+	assert.True(t, sameBackend(nil, map[string]string{"type": "local", "path": ".picklr/state.pkl"}))
+	assert.False(t, sameBackend(nil, map[string]string{"type": "local", "path": "other.pkl"}))
+	assert.False(t, sameBackend(nil, map[string]string{"type": "s3", "bucket": "b"}))
+	assert.True(t, sameBackend(map[string]string{"type": "s3", "bucket": "b"}, map[string]string{"type": "s3", "bucket": "b"}))
+}
+
+func TestCheckPush(t *testing.T) {
+	empty := &ir.State{}
+	cur := &ir.State{Lineage: "a", Serial: 3, Resources: []*ir.ResourceState{{Name: "x"}}}
+	assert.NoError(t, checkPush(empty, &ir.State{Lineage: "b", Serial: 1}))
+	assert.NoError(t, checkPush(cur, &ir.State{Lineage: "a", Serial: 3}))
+	assert.ErrorContains(t, checkPush(cur, &ir.State{Lineage: "a", Serial: 2}), "older")
+	assert.ErrorContains(t, checkPush(cur, &ir.State{Lineage: "b", Serial: 9}), "lineage")
 }

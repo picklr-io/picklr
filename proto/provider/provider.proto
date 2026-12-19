@@ -77,12 +77,18 @@ message ReadRequest {
   string type = 1;
   string id = 2;
   bytes current_state_json = 3;
+  // The inputs recorded at the last apply.
+  bytes current_inputs_json = 4;
 }
 
 message ReadResponse {
   bytes new_state_json = 1;
   bool exists = 2;
   repeated Diagnostic diagnostics = 3;
+  // The recorded inputs with every attribute the provider can read replaced
+  // by its live value. Empty when the provider reads no attributes; a
+  // difference from the recorded inputs is drift.
+  bytes new_inputs_json = 4;
 }
 
 message DeleteRequest {

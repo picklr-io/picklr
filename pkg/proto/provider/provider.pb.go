@@ -587,8 +587,10 @@ type ReadRequest struct {
 	Type             string                 `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
 	Id               string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	CurrentStateJson []byte                 `protobuf:"bytes,3,opt,name=current_state_json,json=currentStateJson,proto3" json:"current_state_json,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// The inputs recorded at the last apply.
+	CurrentInputsJson []byte `protobuf:"bytes,4,opt,name=current_inputs_json,json=currentInputsJson,proto3" json:"current_inputs_json,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ReadRequest) Reset() {
@@ -642,11 +644,22 @@ func (x *ReadRequest) GetCurrentStateJson() []byte {
 	return nil
 }
 
+func (x *ReadRequest) GetCurrentInputsJson() []byte {
+	if x != nil {
+		return x.CurrentInputsJson
+	}
+	return nil
+}
+
 type ReadResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	NewStateJson  []byte                 `protobuf:"bytes,1,opt,name=new_state_json,json=newStateJson,proto3" json:"new_state_json,omitempty"`
-	Exists        bool                   `protobuf:"varint,2,opt,name=exists,proto3" json:"exists,omitempty"`
-	Diagnostics   []*Diagnostic          `protobuf:"bytes,3,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	NewStateJson []byte                 `protobuf:"bytes,1,opt,name=new_state_json,json=newStateJson,proto3" json:"new_state_json,omitempty"`
+	Exists       bool                   `protobuf:"varint,2,opt,name=exists,proto3" json:"exists,omitempty"`
+	Diagnostics  []*Diagnostic          `protobuf:"bytes,3,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
+	// The recorded inputs with every attribute the provider can read replaced
+	// by its live value. Empty when the provider reads no attributes; a
+	// difference from the recorded inputs is drift.
+	NewInputsJson []byte `protobuf:"bytes,4,opt,name=new_inputs_json,json=newInputsJson,proto3" json:"new_inputs_json,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -698,6 +711,13 @@ func (x *ReadResponse) GetExists() bool {
 func (x *ReadResponse) GetDiagnostics() []*Diagnostic {
 	if x != nil {
 		return x.Diagnostics
+	}
+	return nil
+}
+
+func (x *ReadResponse) GetNewInputsJson() []byte {
+	if x != nil {
+		return x.NewInputsJson
 	}
 	return nil
 }
@@ -911,15 +931,17 @@ const file_proto_provider_provider_proto_rawDesc = "" +
 	"\x11prior_inputs_json\x18\x05 \x01(\fR\x0fpriorInputsJson\"t\n" +
 	"\rApplyResponse\x12$\n" +
 	"\x0enew_state_json\x18\x01 \x01(\fR\fnewStateJson\x12=\n" +
-	"\vdiagnostics\x18\x02 \x03(\v2\x1b.picklr.provider.DiagnosticR\vdiagnostics\"_\n" +
+	"\vdiagnostics\x18\x02 \x03(\v2\x1b.picklr.provider.DiagnosticR\vdiagnostics\"\x8f\x01\n" +
 	"\vReadRequest\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12,\n" +
-	"\x12current_state_json\x18\x03 \x01(\fR\x10currentStateJson\"\x8b\x01\n" +
+	"\x12current_state_json\x18\x03 \x01(\fR\x10currentStateJson\x12.\n" +
+	"\x13current_inputs_json\x18\x04 \x01(\fR\x11currentInputsJson\"\xb3\x01\n" +
 	"\fReadResponse\x12$\n" +
 	"\x0enew_state_json\x18\x01 \x01(\fR\fnewStateJson\x12\x16\n" +
 	"\x06exists\x18\x02 \x01(\bR\x06exists\x12=\n" +
-	"\vdiagnostics\x18\x03 \x03(\v2\x1b.picklr.provider.DiagnosticR\vdiagnostics\"a\n" +
+	"\vdiagnostics\x18\x03 \x03(\v2\x1b.picklr.provider.DiagnosticR\vdiagnostics\x12&\n" +
+	"\x0fnew_inputs_json\x18\x04 \x01(\fR\rnewInputsJson\"a\n" +
 	"\rDeleteRequest\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12,\n" +

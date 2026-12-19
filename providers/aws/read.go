@@ -167,30 +167,49 @@ var existenceChecks = map[string]existenceCheck{
 // Read reports whether a resource still exists. Types with an existence check
 // call AWS; the rest return the recorded state unchanged.
 func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadResponse, error) {
-	check, ok := existenceChecks[req.Type]
-	if !ok || len(req.CurrentStateJson) == 0 {
-		return &pb.ReadResponse{NewStateJson: req.CurrentStateJson, Exists: true}, nil
+	unchanged := &pb.ReadResponse{NewStateJson: req.CurrentStateJson, Exists: true}
+	if len(req.CurrentStateJson) == 0 {
+		return unchanged, nil
 	}
 	var state map[string]any
 	if err := json.Unmarshal(req.CurrentStateJson, &state); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal state: %w", err)
 	}
-	key, _ := state[check.key].(string)
+
+	// The attribute that identifies the resource.
+	check, hasCheck := existenceChecks[req.Type]
+	keyAttr := check.key
+	if idKey, ok := ec2Tagged[req.Type]; ok && !hasCheck {
+		keyAttr = idKey
+	}
+	key, _ := state[keyAttr].(string)
 	if key == "" {
 		// Nothing to look the resource up by; keep it.
-		return &pb.ReadResponse{NewStateJson: req.CurrentStateJson, Exists: true}, nil
+		return unchanged, nil
+	}
+	if !hasCheck && inputReaders[req.Type] == nil {
+		return unchanged, nil
 	}
 	if err := p.ensureClient(ctx); err != nil {
 		return nil, err
 	}
-	exists, err := check.exists(p, ctx, key)
+
+	if hasCheck {
+		exists, err := check.exists(p, ctx, key)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read %s %s: %w", req.Type, key, err)
+		}
+		if !exists {
+			return &pb.ReadResponse{Exists: false}, nil
+		}
+	}
+
+	inputs, err := p.liveInputs(ctx, req.Type, key, state, req.CurrentInputsJson)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read %s %s: %w", req.Type, key, err)
+		return nil, err
 	}
-	if !exists {
-		return &pb.ReadResponse{Exists: false}, nil
-	}
-	return &pb.ReadResponse{NewStateJson: req.CurrentStateJson, Exists: true}, nil
+	unchanged.NewInputsJson = inputs
+	return unchanged, nil
 }
 
 // notFoundCodes are the error codes AWS services use for a missing resource.

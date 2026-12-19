@@ -194,7 +194,25 @@ Use `--refresh` with `plan` or `apply` to detect drift between state and real in
 picklr plan --refresh
 ```
 
-Picklr calls each provider's `Read()` method to fetch current resource attributes and compares them against the stored state. Drifted resources are shown before the plan output.
+Picklr calls each provider's `Read()` method for every resource in state:
+
+- A resource that no longer exists is dropped from state, so the plan creates it again.
+- An attribute that was changed outside of Picklr is reported with its recorded and live values, and the live value replaces the recorded one. The plan then shows an in-place update that puts your configured value back.
+
+`picklr refresh` does the same and saves the result to state without planning.
+
+The AWS provider checks that core resources (VPCs, subnets, security groups, instances, buckets, roles, queues, topics, tables, functions and more) still exist, and reads back these attributes:
+
+| Resource | Attributes |
+|----------|------------|
+| `aws:S3.Bucket` | `versioning`, `tags`, `acl` (`private`/`public-read`) |
+| `aws:SQS.Queue` | `visibility_timeout`, `message_retention_period`, `delay_seconds`, `receive_message_wait_time_seconds`, `tags` |
+| `aws:SNS.Topic` | `display_name`, `tags` |
+| `aws:IAM.Role` | `assume_role_policy`, `tags` |
+| `aws:Lambda.Function` | `runtime`, `handler`, `role` |
+| EC2 resources with tags (VPCs, subnets, instances, gateways, route tables, ...) | `tags` |
+
+Only attributes your configuration sets are compared, so tags added to a resource that has no `tags` in its configuration are not drift.
 
 ## State Operations
 

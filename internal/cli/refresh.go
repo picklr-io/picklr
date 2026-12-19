@@ -1,13 +1,11 @@
 package cli
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 
 	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/provider"
-	pb "github.com/picklr-io/picklr/pkg/proto/provider"
 	"github.com/spf13/cobra"
 )
 
@@ -78,49 +76,31 @@ func runRefresh(cmd *cobra.Command, args []string) error {
 			continue
 		}
 
-		var resourceID string
-		if id, ok := res.Outputs["id"]; ok {
-			resourceID = fmt.Sprintf("%v", id)
-		}
-
-		var currentJSON []byte
-		if res.Outputs != nil {
-			currentJSON, _ = json.Marshal(res.Outputs)
-		}
-
-		resp, err := prov.Read(ctx, &pb.ReadRequest{
-			Type:             res.Type,
-			Id:               resourceID,
-			CurrentStateJson: currentJSON,
-		})
+		d, err := refreshResource(ctx, res, prov)
 		if err != nil {
 			fmt.Printf("  %s: ERROR (%v)\n", addr, err)
 			kept = append(kept, res)
 			continue
 		}
 
-		if !resp.Exists {
+		switch {
+		case d.Deleted:
 			fmt.Printf("  %s%s: DELETED (no longer exists; removed from state, so the next plan recreates it)%s\n", colorize("\033[31m"), addr, colorize("\033[0m"))
 			deleted++
 			continue
-		}
-		kept = append(kept, res)
-
-		// Compare returned state with stored state
-		if len(resp.NewStateJson) > 0 {
-			var newOutputs map[string]any
-			if err := json.Unmarshal(resp.NewStateJson, &newOutputs); err == nil {
-				if fmt.Sprintf("%v", newOutputs) != fmt.Sprintf("%v", res.Outputs) {
-					fmt.Printf("  %s%s: DRIFTED (state updated)%s\n", colorize("\033[33m"), addr, colorize("\033[0m"))
-					res.Outputs = newOutputs
-					drifted++
-				} else {
-					fmt.Printf("  %s: OK\n", addr)
-				}
+		case len(d.Attributes) > 0:
+			fmt.Printf("  %s%s: DRIFTED (the next plan restores the configuration)%s\n", colorize("\033[33m"), addr, colorize("\033[0m"))
+			for _, a := range d.Attributes {
+				fmt.Printf("      %s: %s -> %s\n", a.Name, formatValue(a.Recorded), formatValue(a.Live))
 			}
-		} else {
+			drifted++
+		case d.Outputs:
+			fmt.Printf("  %s%s: DRIFTED (state updated)%s\n", colorize("\033[33m"), addr, colorize("\033[0m"))
+			drifted++
+		default:
 			fmt.Printf("  %s: OK\n", addr)
 		}
+		kept = append(kept, res)
 	}
 
 	currentState.Resources = kept

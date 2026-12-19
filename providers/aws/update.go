@@ -67,20 +67,6 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("retention_in_days"),
 		update: (*Provider).updateLogGroup,
 	},
-	"aws:EC2.Instance":                 ec2TagUpdater("id"),
-	"aws:EC2.Vpc":                      ec2TagUpdater("id"),
-	"aws:EC2.Subnet":                   ec2TagUpdater("id"),
-	"aws:EC2.InternetGateway":          ec2TagUpdater("id"),
-	"aws:EC2.RouteTable":               ec2TagUpdater("id"),
-	"aws:EC2.NatGateway":               ec2TagUpdater("id"),
-	"aws:EC2.NetworkAcl":               ec2TagUpdater("id"),
-	"aws:EC2.ElasticIP":                ec2TagUpdater("allocationId"),
-	"aws:EC2.Volume":                   ec2TagUpdater("id"),
-	"aws:EC2.VpcEndpoint":              ec2TagUpdater("id"),
-	"aws:EC2.VpcPeeringConnection":     ec2TagUpdater("id"),
-	"aws:EC2.TransitGateway":           ec2TagUpdater("id"),
-	"aws:EC2.TransitGatewayAttachment": ec2TagUpdater("id"),
-	"aws:EC2.PlacementGroup":           ec2TagUpdater("id"),
 	"aws:S3.Bucket": {
 		attrs:  attrSet("acl", "versioning", "tags", "force_destroy"),
 		update: (*Provider).updateBucket,
@@ -99,6 +85,31 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("instance_class", "allocated_storage", "master_user_password"),
 		update: (*Provider).updateDBInstance,
 	},
+}
+
+// ec2Tagged lists the EC2 resources whose tags change in place (and are read
+// back for drift), with the state attribute holding their EC2 resource ID.
+var ec2Tagged = map[string]string{
+	"aws:EC2.Instance":                 "id",
+	"aws:EC2.Vpc":                      "id",
+	"aws:EC2.Subnet":                   "id",
+	"aws:EC2.InternetGateway":          "id",
+	"aws:EC2.RouteTable":               "id",
+	"aws:EC2.NatGateway":               "id",
+	"aws:EC2.NetworkAcl":               "id",
+	"aws:EC2.ElasticIP":                "allocationId",
+	"aws:EC2.Volume":                   "id",
+	"aws:EC2.VpcEndpoint":              "id",
+	"aws:EC2.VpcPeeringConnection":     "id",
+	"aws:EC2.TransitGateway":           "id",
+	"aws:EC2.TransitGatewayAttachment": "id",
+	"aws:EC2.PlacementGroup":           "id",
+}
+
+func init() {
+	for typ, idKey := range ec2Tagged {
+		inPlaceUpdaters[typ] = ec2TagUpdater(idKey)
+	}
 }
 
 // planByAttributes is the plan for resources without dedicated plan logic: an

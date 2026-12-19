@@ -272,6 +272,8 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:Route53.RecordSet` | `ttl` and `records` (not alias records) |
 | `aws:ELBv2.Listener` | `port`, `protocol`, `default_actions` |
 | `aws:ELBv2.TargetGroup` | health check settings when configured |
+| `aws:SSM.Parameter` | `value`, `parameter_type`, `tier`; `description` and `tags` when configured |
+| `aws:SecretsManager.Secret` | `description` and `kms_key_id` when configured |
 | `aws:Lambda.Function` | `runtime`, `handler`, `role`, `description`, `memory_size`, `timeout`, `environment`, `tags` |
 | EC2 resources with tags (VPCs, subnets, instances, gateways, route tables, ...) | `tags` |
 | RDS clusters, parameter and subnet groups; ElastiCache; Redshift clusters and subnet groups; EKS clusters, node groups, Fargate profiles and add-ons; Glue crawlers, jobs and triggers; Kinesis streams; MSK clusters; OpenSearch domains; EFS file systems; Step Functions state machines; SSM parameters; IAM users | `tags` |

@@ -36,17 +36,19 @@ import (
 type inputReader func(p *Provider, ctx context.Context, key string, state, inputs map[string]any) (map[string]any, error)
 
 var inputReaders = map[string]inputReader{
-	"aws:S3.Bucket":         readBucketInputs,
-	"aws:SQS.Queue":         readQueueInputs,
-	"aws:SNS.Topic":         readTopicInputs,
-	"aws:IAM.Role":          readRoleInputs,
-	"aws:Lambda.Function":   readFunctionInputs,
-	"aws:RDS.Instance":      readDBInstanceInputs,
-	"aws:DynamoDB.Table":    readTableInputs,
-	"aws:EC2.SecurityGroup": readSecurityGroupInputs,
-	"aws:Route53.RecordSet": readRecordSetInputs,
-	"aws:ELBv2.Listener":    readListenerInputs,
-	"aws:ELBv2.TargetGroup": readTargetGroupInputs,
+	"aws:S3.Bucket":             readBucketInputs,
+	"aws:SQS.Queue":             readQueueInputs,
+	"aws:SNS.Topic":             readTopicInputs,
+	"aws:IAM.Role":              readRoleInputs,
+	"aws:Lambda.Function":       readFunctionInputs,
+	"aws:RDS.Instance":          readDBInstanceInputs,
+	"aws:DynamoDB.Table":        readTableInputs,
+	"aws:EC2.SecurityGroup":     readSecurityGroupInputs,
+	"aws:Route53.RecordSet":     readRecordSetInputs,
+	"aws:ELBv2.Listener":        readListenerInputs,
+	"aws:ELBv2.TargetGroup":     readTargetGroupInputs,
+	"aws:SSM.Parameter":         readSSMParameterInputs,
+	"aws:SecretsManager.Secret": readSecretInputs,
 }
 
 func init() {

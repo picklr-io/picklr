@@ -11,6 +11,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	pb "github.com/picklr-io/picklr/pkg/proto/provider"
 )
 
 // TestEveryTaggedTypeUpdatesTagsInPlace checks that every AWS resource class
@@ -66,4 +68,35 @@ func TestHasReference(t *testing.T) {
 	assert.True(t, hasReference(map[string]any{"a": []any{"ptr://x"}}))
 	assert.False(t, hasReference([]any{"arn:aws:sns:x"}))
 	assert.False(t, hasReference(nil))
+}
+
+func TestWithTagsSkipsSettingsUpdaterForTagOnlyChanges(t *testing.T) {
+	var calls []string
+	base := inPlaceUpdater{attrs: attrSet("value"), update: func(*Provider, context.Context, *pb.ApplyRequest) (*pb.ApplyResponse, error) {
+		calls = append(calls, "base")
+		return &pb.ApplyResponse{NewStateJson: []byte(`{"version":2}`)}, nil
+	}}
+	tags := inPlaceUpdater{attrs: attrSet("tags"), update: func(_ *Provider, _ context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
+		calls = append(calls, "tags")
+		return unchanged(req)
+	}}
+	u := withTags(base, tags)
+	assert.True(t, u.attrs["value"] && u.attrs["tags"])
+
+	req := &pb.ApplyRequest{PriorStateJson: []byte(`{"version":1}`),
+		PriorInputsJson: []byte(`{"value":"a","tags":{"x":"1"}}`), DesiredConfigJson: []byte(`{"value":"a","tags":{"x":"2"}}`)}
+	resp, err := u.update(nil, context.Background(), req)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"tags"}, calls)
+	assert.JSONEq(t, `{"version":1}`, string(resp.NewStateJson))
+
+	calls = nil
+	req.DesiredConfigJson = []byte(`{"value":"b","tags":{"x":"2"}}`)
+	resp, err = u.update(nil, context.Background(), req)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"base", "tags"}, calls)
+	assert.JSONEq(t, `{"version":2}`, string(resp.NewStateJson))
+
+	assert.True(t, inPlaceUpdaters["aws:SSM.Parameter"].attrs["tags"], "SSM parameters keep their tag updater")
+	assert.True(t, inPlaceUpdaters["aws:SSM.Parameter"].attrs["value"])
 }

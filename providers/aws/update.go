@@ -90,6 +90,20 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 			"backup_retention_period", "multi_az", "deletion_protection", "publicly_accessible", "tags"),
 		update: (*Provider).updateDBInstance,
 	},
+	// Tags are added by the parameter's tagger (registerTaggers).
+	"aws:SSM.Parameter": {
+		attrs:  attrSet("value", "description", "tier", "parameter_type", "key_id", "data_type"),
+		update: (*Provider).updateSSMParameter,
+	},
+	"aws:SecretsManager.Secret": {
+		attrs:  attrSet("description", "kms_key_id"),
+		update: (*Provider).updateSecret,
+	},
+	// PutSecretValue stores a new version, as creating one does.
+	"aws:SecretsManager.SecretVersion": {
+		attrs:  attrSet("secret_string"),
+		update: (*Provider).applySecretVersion,
+	},
 	"aws:EC2.SecurityGroup": {
 		attrs:  attrSet("ingress", "egress"),
 		update: (*Provider).updateSecurityGroup,

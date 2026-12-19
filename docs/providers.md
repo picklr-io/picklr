@@ -129,6 +129,10 @@ new ELBv2.TargetGroup {
 }
 ```
 
+### Parameters and secrets
+
+An SSM parameter's `value`, `description`, `tier`, type, KMS key and tags change in place (`PutParameter` with overwrite; a tag-only change leaves the value and its version alone). A secret's `description` and `kmsKeyId` change in place, and a new `secretString` on a `SecretVersion` stores a new version of the secret rather than recreating anything. Refresh reads parameter values and secret descriptions back, so edits made in the console show as drift.
+
 ### Lambda code
 
 Give a function's deployment package with `read()`:

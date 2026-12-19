@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -29,15 +30,81 @@ type tagger struct {
 var taggers = map[string]tagger{}
 
 // registerTaggers adds an in-place tag updater and a tag drift reader for
-// each tagger. A type with another updater or reader keeps it.
+// each tagger. A type that already has an updater (for its other settings)
+// gets both: see withTags.
 func registerTaggers(m map[string]tagger) {
 	for typ, t := range m {
-		if _, ok := inPlaceUpdaters[typ]; ok {
-			panic(fmt.Sprintf("aws: %s already has an in-place updater", typ))
+		if _, ok := taggers[typ]; ok {
+			panic(fmt.Sprintf("aws: %s has two taggers", typ))
 		}
 		taggers[typ] = t
-		inPlaceUpdaters[typ] = tagUpdater(t)
-		inputReaders[typ] = tagReader(t)
+		if base, ok := inPlaceUpdaters[typ]; ok {
+			if base.attrs["tags"] {
+				panic(fmt.Sprintf("aws: %s updates tags itself and has a tagger", typ))
+			}
+			inPlaceUpdaters[typ] = withTags(base, tagUpdater(t))
+		} else {
+			inPlaceUpdaters[typ] = tagUpdater(t)
+		}
+		if base, ok := inputReaders[typ]; ok {
+			inputReaders[typ] = mergeReaders(base, tagReader(t))
+		} else {
+			inputReaders[typ] = tagReader(t)
+		}
+	}
+}
+
+// withTags combines an updater for a type's settings with its tag updater.
+// The settings updater runs only when something other than tags changed.
+func withTags(base, tags inPlaceUpdater) inPlaceUpdater {
+	attrs := maps.Clone(base.attrs)
+	attrs["tags"] = true
+	return inPlaceUpdater{
+		attrs: attrs,
+		update: func(p *Provider, ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
+			resp := &pb.ApplyResponse{NewStateJson: req.PriorStateJson}
+			if !sameExceptTags(req.PriorInputsJson, req.DesiredConfigJson) {
+				var err error
+				if resp, err = base.update(p, ctx, req); err != nil {
+					return nil, err
+				}
+			}
+			if _, err := tags.update(p, ctx, req); err != nil {
+				return nil, err
+			}
+			return resp, nil
+		},
+	}
+}
+
+// sameExceptTags reports whether two inputs differ only in their tags.
+func sameExceptTags(a, b []byte) bool {
+	var am, bm map[string]any
+	if json.Unmarshal(a, &am) != nil || json.Unmarshal(b, &bm) != nil {
+		return false
+	}
+	delete(am, "tags")
+	delete(bm, "tags")
+	aj, _ := json.Marshal(am)
+	bj, _ := json.Marshal(bm)
+	return string(aj) == string(bj)
+}
+
+// mergeReaders reads with both readers and merges what they return.
+func mergeReaders(readers ...inputReader) inputReader {
+	return func(p *Provider, ctx context.Context, key string, state, inputs map[string]any) (map[string]any, error) {
+		var live map[string]any
+		for _, r := range readers {
+			got, err := r(p, ctx, key, state, inputs)
+			if err != nil {
+				return nil, err
+			}
+			if got != nil && live == nil {
+				live = map[string]any{}
+			}
+			maps.Copy(live, got)
+		}
+		return live, nil
 	}
 }
 

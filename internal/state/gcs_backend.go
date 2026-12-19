@@ -1,0 +1,223 @@
+package state
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+
+	"golang.org/x/oauth2"
+	"golang.org/x/oauth2/google"
+
+	"github.com/picklr-io/picklr/internal/eval"
+	"github.com/picklr-io/picklr/internal/ir"
+)
+
+const gcsScope = "https://www.googleapis.com/auth/devstorage.read_write"
+
+// gcsBackend keeps state in a Google Cloud Storage object, using the JSON
+// API. It locks with a separate "<object>.lock" object created with the
+// ifGenerationMatch=0 precondition, so only one writer can hold it.
+type gcsBackend struct {
+	bucket   string
+	object   string
+	endpoint string // e.g. https://storage.googleapis.com
+
+	evaluator *eval.Evaluator
+	client    *http.Client
+	lockGen   string
+	lockInfo  *httpLockInfo
+}
+
+func newGCSBackend(config map[string]string, evaluator *eval.Evaluator) (Backend, error) {
+	bucket := config["bucket"]
+	if bucket == "" {
+		return nil, fmt.Errorf("gcs backend requires 'bucket' configuration")
+	}
+	object := config["key"]
+	if object == "" {
+		object = strings.TrimSuffix(orDefault(config["prefix"], "picklr"), "/") + "/state.pkl"
+	}
+
+	b := &gcsBackend{bucket: bucket, object: object, evaluator: evaluator}
+
+	// An emulator (STORAGE_EMULATOR_HOST is the variable Google's own client
+	// libraries honor) needs no credentials.
+	endpoint := config["endpoint"]
+	if endpoint == "" {
+		if host := os.Getenv("STORAGE_EMULATOR_HOST"); host != "" {
+			endpoint = host
+			if !strings.Contains(endpoint, "://") {
+				endpoint = "http://" + endpoint
+			}
+		}
+	}
+	if endpoint != "" {
+		b.endpoint = strings.TrimSuffix(endpoint, "/")
+		b.client = &http.Client{Timeout: 30 * time.Second}
+		return b, nil
+	}
+
+	b.endpoint = "https://storage.googleapis.com"
+	ctx := context.Background()
+	if path := config["credentials"]; path != "" {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, fmt.Errorf("gcs backend: failed to read credentials %s: %w", path, err)
+		}
+		creds, err := google.CredentialsFromJSON(ctx, data, gcsScope)
+		if err != nil {
+			return nil, fmt.Errorf("gcs backend: invalid credentials %s: %w", path, err)
+		}
+		b.client = oauthClient(ctx, creds)
+	} else {
+		creds, err := google.FindDefaultCredentials(ctx, gcsScope)
+		if err != nil {
+			return nil, fmt.Errorf("gcs backend: no Google credentials found (set 'credentials' or GOOGLE_APPLICATION_CREDENTIALS, or run `gcloud auth application-default login`): %w", err)
+		}
+		b.client = oauthClient(ctx, creds)
+	}
+	return b, nil
+}
+
+func oauthClient(ctx context.Context, creds *google.Credentials) *http.Client {
+	c := oauth2.NewClient(ctx, creds.TokenSource)
+	c.Timeout = 30 * time.Second
+	return c
+}
+
+func (b *gcsBackend) objectURL(object string) string {
+	return fmt.Sprintf("%s/storage/v1/b/%s/o/%s", b.endpoint, url.PathEscape(b.bucket), url.PathEscape(object))
+}
+
+func (b *gcsBackend) uploadURL(object string, query url.Values) string {
+	if query == nil {
+		query = url.Values{}
+	}
+	query.Set("uploadType", "media")
+	query.Set("name", object)
+	return fmt.Sprintf("%s/upload/storage/v1/b/%s/o?%s", b.endpoint, url.PathEscape(b.bucket), query.Encode())
+}
+
+func (b *gcsBackend) do(ctx context.Context, method, address string, body []byte) (*http.Response, error) {
+	var reader io.Reader
+	if body != nil {
+		reader = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, address, reader)
+	if err != nil {
+		return nil, err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/octet-stream")
+	}
+	return b.client.Do(req)
+}
+
+func (b *gcsBackend) location() string {
+	return fmt.Sprintf("gs://%s/%s", b.bucket, b.object)
+}
+
+func (b *gcsBackend) Read(ctx context.Context) (*ir.State, error) {
+	resp, err := b.do(ctx, http.MethodGet, b.objectURL(b.object)+"?alt=media", nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read state from %s: %w", b.location(), err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return &ir.State{Version: 1, Serial: 0}, nil
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("failed to read state from %s: %s%s", b.location(), resp.Status, responseDetail(resp))
+	}
+	content, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read state from %s: %w", b.location(), err)
+	}
+	return loadStateBytes(ctx, b.evaluator, content)
+}
+
+func (b *gcsBackend) Write(ctx context.Context, state *ir.State) error {
+	data, err := encodeState(state)
+	if err != nil {
+		return err
+	}
+	resp, err := b.do(ctx, http.MethodPost, b.uploadURL(b.object, nil), data)
+	if err != nil {
+		return fmt.Errorf("failed to write state to %s: %w", b.location(), err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("failed to write state to %s: %s%s", b.location(), resp.Status, responseDetail(resp))
+	}
+	return nil
+}
+
+func (b *gcsBackend) Lock() error {
+	ctx := context.Background()
+	lockObject := b.object + ".lock"
+	who, _ := os.Hostname()
+	info := &httpLockInfo{
+		ID:        NewLineage(),
+		Operation: "picklr",
+		Who:       fmt.Sprintf("pid %d@%s", os.Getpid(), who),
+		Created:   time.Now().UTC().Format(time.RFC3339),
+		Path:      b.location(),
+	}
+	body, _ := json.Marshal(info)
+
+	// ifGenerationMatch=0: create only if the lock object doesn't exist.
+	resp, err := b.do(ctx, http.MethodPost, b.uploadURL(lockObject, url.Values{"ifGenerationMatch": {"0"}}), body)
+	if err != nil {
+		return fmt.Errorf("failed to lock state at %s: %w", b.location(), err)
+	}
+	defer resp.Body.Close()
+
+	switch resp.StatusCode {
+	case http.StatusOK:
+		var meta struct {
+			Generation string `json:"generation"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&meta); err != nil {
+			return fmt.Errorf("failed to lock state at %s: unexpected response: %w", b.location(), err)
+		}
+		b.lockGen, b.lockInfo = meta.Generation, info
+		return nil
+	case http.StatusPreconditionFailed:
+		holder := ""
+		if r, err := b.do(ctx, http.MethodGet, b.objectURL(lockObject)+"?alt=media", nil); err == nil {
+			var existing httpLockInfo
+			if json.NewDecoder(r.Body).Decode(&existing) == nil && existing.ID != "" {
+				holder = fmt.Sprintf(" (lock %s held by %s since %s)", existing.ID, existing.Who, existing.Created)
+			}
+			r.Body.Close()
+		}
+		return fmt.Errorf("state is locked by another process%s. If this is an error, delete gs://%s/%s", holder, b.bucket, lockObject)
+	default:
+		return fmt.Errorf("failed to lock state at %s: %s%s", b.location(), resp.Status, responseDetail(resp))
+	}
+}
+
+func (b *gcsBackend) Unlock() error {
+	if b.lockInfo == nil {
+		return nil
+	}
+	// Only delete the lock this process created.
+	address := b.objectURL(b.object+".lock") + "?ifGenerationMatch=" + url.QueryEscape(b.lockGen)
+	resp, err := b.do(context.Background(), http.MethodDelete, address, nil)
+	if err != nil {
+		return fmt.Errorf("failed to unlock state at %s: %w", b.location(), err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNotFound {
+		return fmt.Errorf("failed to unlock state at %s: %s%s", b.location(), resp.Status, responseDetail(resp))
+	}
+	b.lockInfo, b.lockGen = nil, ""
+	return nil
+}

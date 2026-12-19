@@ -85,9 +85,3 @@ func TestNewBackendLocalFallback(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "state.Manager")
 }
-
-func TestNewBackendGCSNotImplemented(t *testing.T) {
-	_, err := NewBackend(&BackendConfig{Type: "gcs"}, nil)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "not yet implemented")
-}

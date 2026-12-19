@@ -67,7 +67,7 @@ func NewBackend(cfg *BackendConfig, evaluator *eval.Evaluator) (Backend, error) 
 	case "s3":
 		return newS3Backend(cfg.Config, evaluator)
 	case "gcs":
-		return nil, fmt.Errorf("GCS backend not yet implemented")
+		return newGCSBackend(cfg.Config, evaluator)
 	case "http":
 		return newHTTPBackend(cfg.Config, evaluator)
 	default:

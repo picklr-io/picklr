@@ -187,7 +187,7 @@ picklr validate examples/<example-name>/main.pkl
 
 ## State Management
 
-- State is stored at `.picklr/state.pkl` relative to the project directory unless the config sets `backend` (`picklr:/Backend.pkl`: Local, S3, Http). Config.pkl derives `stateBackend` (string settings) from it; `internal/cli/backend.go` `openState` opens the store via `state.Open` for every command, evaluating `main.pkl` when the command didn't, and records the settings in `.picklr/backend.json` as a fallback
+- State is stored at `.picklr/state.pkl` relative to the project directory unless the config sets `backend` (`picklr:/Backend.pkl`: Local, S3, Gcs, Http). Config.pkl derives `stateBackend` (string settings) from it; `internal/cli/backend.go` `openState` opens the store via `state.Open` for every command, evaluating `main.pkl` when the command didn't, and records the settings in `.picklr/backend.json` as a fallback
 - State files are PKL that amend the `State.pkl` schema
 - State serialization is basic (TODOs exist for proper PKL generation of complex types)
 - The `serial` field increments on each apply
@@ -203,7 +203,7 @@ picklr validate examples/<example-name>/main.pkl
 
 ## Testing end to end
 
-`test/e2e` builds the binary and runs init → plan → apply → plan (no changes) → taint → destroy against the null provider, checks validation errors, and plans every example. It exits early (passing) when `pkl` is not installed. `docker_test.go` needs a Docker daemon; `aws_test.go` runs only when `PICKLR_TEST_AWS_ENDPOINT` points at an AWS emulator (CI runs moto as a service: `docker run -p 5000:5000 motoserver/moto`). `aws_examples_test.go` applies, re-plans and destroys every `examples/aws-*` there too, copying non-Pkl files (e.g. Lambda zips) into the working directory. Both set `PICKLR_STRICT_DECODE=1`, which makes the AWS provider reject desired-config keys its Go structs don't know: json tags must match the snake_case keys the PKL `properties` emit. Examples must reference other resources with `ptr://` (not literal names or mock IDs) so dependencies order creates and deletes. CI (`.github/workflows/ci.yml`) installs pkl, so it always runs there.
+`test/e2e` builds the binary and runs init → plan → apply → plan (no changes) → taint → destroy against the null provider, checks validation errors, and plans every example. It exits early (passing) when `pkl` is not installed. `docker_test.go` needs a Docker daemon; `aws_test.go` runs only when `PICKLR_TEST_AWS_ENDPOINT` points at an AWS emulator (CI runs moto as a service: `docker run -p 5000:5000 motoserver/moto`). `remote_state_test.go` covers the S3 and HTTP backends, and the GCS backend when `PICKLR_TEST_GCS_ENDPOINT` points at fake-gcs-server (`docker run -p 4443:4443 fsouza/fake-gcs-server -scheme http -port 4443`, started in CI). `aws_examples_test.go` applies, re-plans and destroys every `examples/aws-*` there too, copying non-Pkl files (e.g. Lambda zips) into the working directory. Both set `PICKLR_STRICT_DECODE=1`, which makes the AWS provider reject desired-config keys its Go structs don't know: json tags must match the snake_case keys the PKL `properties` emit. Examples must reference other resources with `ptr://` (not literal names or mock IDs) so dependencies order creates and deletes. CI (`.github/workflows/ci.yml`) installs pkl, so it always runs there.
 
 ## Releasing
 
@@ -214,5 +214,4 @@ Push a `vX.Y.Z` tag (or dispatch the Release workflow with an existing tag); `.g
 - PKL evaluation requires the external `pkl` CLI on `PATH`
 - AWS `Read` (`providers/aws/read.go`) checks that core resources still exist (`existenceChecks`) and, for types in `inputReaders` (`providers/aws/drift.go`), returns `new_inputs_json`: the recorded inputs with live values for the attributes it can read. Readers only read attributes the type's `inPlaceUpdater` can change. `refreshResource` (`internal/cli/helpers.go`) drops missing resources from state and stores drifted inputs, so the next plan is an in-place update that restores the configuration. Other attributes and resource types aren't checked for drift
 - AWS resources without dedicated `plan<Resource>` logic plan by attribute (`providers/aws/update.go`): an UPDATE when every changed attribute is listed in `inPlaceUpdaters` for that type, otherwise a REPLACE naming the attributes that force it. Updaters exist for S3 buckets (ACL, versioning, tags, force_destroy), SNS topics, SQS queues, IAM roles, Lambda functions (including code via `code_sha256`), DynamoDB tables, log groups, RDS instances, and tags on EC2 resources (`ec2TagUpdater`)
-- The GCS state backend is not implemented
 - Provider loading is compiled-in; no plugin system yet (future: go-plugin)

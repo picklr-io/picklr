@@ -121,7 +121,7 @@ aws dynamodb create-table \
   --billing-mode PAY_PER_REQUEST
 ```
 
-The lock uses a conditional write to prevent concurrent modifications; its `LockID` is the state key. If a lock is stuck, manually delete the item with the matching `LockID` from the DynamoDB table.
+The lock uses a conditional write to prevent concurrent modifications; its `LockID` is the state key. If a lock is stuck, release it with `picklr force-unlock <id>` (see [Releasing a stuck lock](#releasing-a-stuck-lock)).
 
 ### S3 Bucket Setup
 
@@ -152,7 +152,7 @@ backend = new Backend.Gcs {
 | `credentials` | No | — | Service account key file; otherwise Application Default Credentials |
 | `endpoint` | No | — | Custom JSON API endpoint (e.g. fake-gcs-server); `STORAGE_EMULATOR_HOST` also works |
 
-Locking creates `<prefix>/state.pkl.lock` with a create-only precondition, so a second writer fails until the first finishes. If a lock is stuck, delete that object. Workspaces other than `default` use `<prefix>/state.<workspace>.pkl`. Turn on object versioning on the bucket to keep state history.
+Locking creates `<prefix>/state.pkl.lock` with a create-only precondition, so a second writer fails until the first finishes. If a lock is stuck, release it with `picklr force-unlock <id>`. Workspaces other than `default` use `<prefix>/state.<workspace>.pkl`. Turn on object versioning on the bucket to keep state history.
 
 ## Remote State: HTTP Backend
 
@@ -194,11 +194,22 @@ Encrypted state files are prefixed with `# PICKLR_ENCRYPTED_STATE` and the conte
 
 ### Local Locking
 
-Local state uses file-based locking (`.picklr/state.pkl.lock`). The lock file contains the PID and timestamp. Locks older than 10 minutes are considered stale and automatically cleared.
+Local state uses file-based locking (`.picklr/state.pkl.lock`). The lock file holds a lock ID, the process and host that took it, and a timestamp. Locks older than 10 minutes are considered stale and automatically cleared.
 
 ### Remote Locking
 
 The S3 backend uses DynamoDB for distributed locking (see above). Without a `dynamodbTable` configured, no locking is performed — this is safe for single-operator use but not recommended for teams. The GCS backend always locks with a lock object, and the HTTP backend locks when `lockAddress` is set.
+
+### Releasing a stuck lock
+
+A command that finds state locked says who holds the lock and since when, and gives its ID:
+
+```
+Error: state is locked by another process (pid 4242 on ci@runner-7, since 2026-12-19T10:00:00Z).
+If no picklr command is running, release it with: picklr force-unlock 1b2c...
+```
+
+`picklr force-unlock <id>` releases that lock on any backend, after asking for confirmation (`--force` skips it). It only removes the lock with that ID, so it can't release a lock someone took in the meantime. Make sure the other command really has stopped: two writers can corrupt state.
 
 ## Workspaces
 

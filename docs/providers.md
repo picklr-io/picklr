@@ -39,7 +39,7 @@ The AWS provider supports a wide range of services. It uses the AWS SDK for Go v
 
 | Service | Resource Types |
 |---------|---------------|
-| **S3** | `aws:S3.Bucket` |
+| **S3** | `aws:S3.Bucket`, `aws:S3.BucketObject`, `aws:S3.BucketPolicy` |
 | **EC2** | `aws:EC2.Instance`, `aws:EC2.Vpc`, `aws:EC2.Subnet`, `aws:EC2.SecurityGroup`, `aws:EC2.InternetGateway`, `aws:EC2.RouteTable`, `aws:EC2.ElasticIP`, `aws:EC2.NatGateway`, `aws:EC2.KeyPair` |
 | **IAM** | `aws:IAM.Role`, `aws:IAM.Policy`, `aws:IAM.InstanceProfile` |
 | **Lambda** | `aws:Lambda.Function` |
@@ -58,6 +58,8 @@ The AWS provider supports a wide range of services. It uses the AWS SDK for Go v
 | **ACM** | `aws:ACM.Certificate` |
 | **EFS** | `aws:EFS.FileSystem` |
 | **StepFunctions** | `aws:SFN.StateMachine` |
+| **Glue** | `aws:Glue.CatalogDatabase`, `aws:Glue.Crawler`, `aws:Glue.Job`, `aws:Glue.Trigger` |
+| **Redshift** | `aws:Redshift.Cluster`, `aws:Redshift.SubnetGroup` |
 
 ### Configuration
 

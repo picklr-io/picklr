@@ -1,11 +1,13 @@
 package aws
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
@@ -301,5 +303,69 @@ func (p *Provider) applyBucketNotification(ctx context.Context, req *pb.ApplyReq
 
 	newState := BucketNotificationState{Bucket: desired.Bucket}
 	stateJSON, _ := json.Marshal(newState)
+	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
+}
+
+type BucketObjectConfig struct {
+	Bucket       string `json:"bucket"`
+	Key          string `json:"key"`
+	Source       string `json:"source"`
+	SourceSHA256 string `json:"source_sha256"`
+	Content      string `json:"content"`
+	ContentType  string `json:"content_type"`
+}
+
+type BucketObjectState struct {
+	Bucket string `json:"bucket"`
+	Key    string `json:"key"`
+	ETag   string `json:"etag"`
+}
+
+func (p *Provider) applyBucketObject(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
+	if req.DesiredConfigJson == nil {
+		var prior BucketObjectState
+		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
+		}
+		if prior.Bucket != "" && prior.Key != "" {
+			_, err := p.s3Client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: &prior.Bucket, Key: &prior.Key})
+			if _, err := found(err); err != nil { // a missing bucket means the object is gone
+				return nil, fmt.Errorf("failed to delete object: %w", err)
+			}
+		}
+		return &pb.ApplyResponse{}, nil
+	}
+
+	var desired BucketObjectConfig
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
+	}
+	return p.putBucketObject(ctx, desired)
+}
+
+// putBucketObject uploads the object; it creates and updates alike.
+func (p *Provider) putBucketObject(ctx context.Context, desired BucketObjectConfig) (*pb.ApplyResponse, error) {
+	var body []byte
+	switch {
+	case desired.Source != "" && desired.Content != "":
+		return nil, fmt.Errorf("set either source or content for s3://%s/%s, not both", desired.Bucket, desired.Key)
+	case desired.Source != "":
+		data, err := readCode(desired.Source)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read source: %w", err)
+		}
+		body = data
+	default:
+		body = []byte(desired.Content)
+	}
+	input := &s3.PutObjectInput{Bucket: &desired.Bucket, Key: &desired.Key, Body: bytes.NewReader(body)}
+	if desired.ContentType != "" {
+		input.ContentType = &desired.ContentType
+	}
+	out, err := p.s3Client.PutObject(ctx, input)
+	if err != nil {
+		return nil, fmt.Errorf("failed to put object: %w", err)
+	}
+	stateJSON, _ := json.Marshal(BucketObjectState{Bucket: desired.Bucket, Key: desired.Key, ETag: aws.ToString(out.ETag)})
 	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
 }

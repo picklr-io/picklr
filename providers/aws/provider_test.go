@@ -45,11 +45,11 @@ func TestConfigure_InvalidJSON(t *testing.T) {
 
 func TestDelete_RoutesThroughApply(t *testing.T) {
 	t.Setenv("AWS_REGION", "us-east-1")
-	// Glue jobs are not implemented yet; the error proves Delete dispatched on type
+	// An unknown type reaches Apply's dispatch, proving Delete routes there
 	// instead of returning gRPC Unimplemented.
-	_, err := New().Delete(context.Background(), &pb.DeleteRequest{Type: "aws:Glue.Job", Id: "job-1"})
+	_, err := New().Delete(context.Background(), &pb.DeleteRequest{Type: "aws:Nope.Thing", Id: "x-1"})
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "aws:Glue.Job is not implemented yet")
+	assert.Contains(t, err.Error(), "unknown resource type: aws:Nope.Thing")
 }
 
 func TestRead_UncheckedTypeReturnsRecordedState(t *testing.T) {

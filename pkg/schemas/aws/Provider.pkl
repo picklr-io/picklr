@@ -138,6 +138,7 @@ class Config {
 
   /// List of S3 Bucket Policies.
   bucketPolicies: Listing<S3.BucketPolicy>?
+  bucketObjects: Listing<S3.BucketObject>?
 
   /// List of Lambda Functions.
   functions: Listing<Lambda.Function>?
@@ -487,6 +488,7 @@ class Config {
     ...(if (serviceLinkedRoles != null) serviceLinkedRoles else new Listing {})
     ...(if (instanceProfiles != null) instanceProfiles else new Listing {})
     ...(if (bucketPolicies != null) bucketPolicies else new Listing {})
+    ...(if (bucketObjects != null) bucketObjects else new Listing {})
     ...(if (functions != null) functions else new Listing {})
     ...(if (layers != null) layers else new Listing {})
     ...(if (permissions != null) permissions else new Listing {})

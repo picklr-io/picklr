@@ -416,6 +416,8 @@ func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyRe
 		return p.applyInstanceProfile(ctx, req)
 	case "aws:S3.BucketPolicy":
 		return p.applyBucketPolicy(ctx, req)
+	case "aws:S3.BucketObject":
+		return p.applyBucketObject(ctx, req)
 	case "aws:EC2.Volume":
 		return p.applyVolume(ctx, req)
 	case "aws:RDS.DBSubnetGroup":

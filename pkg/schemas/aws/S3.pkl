@@ -1,5 +1,6 @@
 module picklr.aws.S3
 
+import "pkl:base"
 import "../Resource.pkl"
 
 /// An Amazon S3 bucket.
@@ -32,17 +33,24 @@ class BucketObject extends Resource.Resource {
   /// The name of the object once it is in the bucket.
   key: String
 
-  /// The path to the source file being uploaded to the bucket.
-  source: String?
+  /// The file to upload: `read("site/index.html")` (resolved next to your
+  /// configuration; a changed file is uploaded again) or a path relative to the
+  /// working directory.
+  source: (String|base.Resource)?
 
-  /// The content of the object.
+  /// The content of the object, instead of `source`.
   content: String?
+
+  /// The object's MIME type.
+  contentType: String?
 
   properties = new {
     ["bucket"] = bucket
     ["key"] = key
-    ["source"] = source
+    ["source"] = if (source is base.Resource) source.uri else source
+    ["source_sha256"] = if (source is base.Resource) source.sha256 else null
     ["content"] = content
+    ["content_type"] = contentType
   }
 
 }

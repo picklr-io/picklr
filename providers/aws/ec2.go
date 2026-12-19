@@ -40,11 +40,6 @@ func (p *Provider) planInstance(ctx context.Context, req *pb.PlanRequest) (*pb.P
 		return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
 	}
 
-	var desired InstanceConfig
-	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
-		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
-	}
-
 	// 1. Check Drift
 	resp, err := p.ec2Client.DescribeInstances(ctx, &ec2.DescribeInstancesInput{
 		InstanceIds: []string{prior.ID},
@@ -70,28 +65,8 @@ func (p *Provider) planInstance(ctx context.Context, req *pb.PlanRequest) (*pb.P
 		return &pb.PlanResponse{Action: pb.PlanResponse_CREATE}, nil
 	}
 
-	// 2. Compare State
-	// AMI (ImageId) - Immutable
-	if *instance.ImageId != desired.AMI {
-		return &pb.PlanResponse{Action: pb.PlanResponse_REPLACE}, nil
-	}
-
-	// Instance Type - Mutable (with Stop usually), but let's say REPLACE for simplicity if we don't want to handle stop/start
-	// OR UPDATE if we implement it. Let's return UPDATE and assume Apply handles (or errors if intricate).
-	// For now, let's treat InstanceType change as REPLACE to be safe, unless we implement ModifyInstanceAttribute logic.
-	if string(instance.InstanceType) != desired.InstanceType {
-		return &pb.PlanResponse{Action: pb.PlanResponse_REPLACE}, nil
-	}
-
-	// Tags - Mutable
-	// We need to compare existing tags with desired tags.
-	// AWS returns list of tags.
-	// Simple check: if desired config string differs from prior config string (and not AMI/Type change), it's likely tags.
-	if string(req.DesiredConfigJson) != string(req.PriorStateJson) {
-		return &pb.PlanResponse{Action: pb.PlanResponse_UPDATE}, nil
-	}
-
-	return &pb.PlanResponse{Action: pb.PlanResponse_NOOP}, nil
+	// The instance exists: tags change in place, anything else replaces it.
+	return planByAttributes(req)
 }
 
 func (p *Provider) applyInstance(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
@@ -115,38 +90,6 @@ func (p *Provider) applyInstance(ctx context.Context, req *pb.ApplyRequest) (*pb
 	var desired InstanceConfig
 	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
-	}
-
-	// UPDATE
-	if req.PriorStateJson != nil {
-		var prior InstanceState
-		if err := json.Unmarshal(req.PriorStateJson, &prior); err == nil && prior.ID != "" {
-			// Check if it exists (Apply might be called for CREATE if Plan said CREATE, but here we cover UPDATE case where ID exists)
-			// Ideally we check action from Plan, but Provider doesn't get Plan action in ApplyRequest yet.
-			// We infer based on PriorStateJson being present and usable.
-
-			// For now, we only support Tag updates in place.
-			// If we reached here, it means Plan said UPDATE (or we are blindly applying).
-
-			// Simplistic Tag Update: Overwrite all tags.
-			// Note: This doesn't remove old tags not in desired. To do that we need to list and delete.
-			// Verified MVP: Add/Update desired tags.
-			if len(desired.Tags) > 0 {
-				var tags []types.Tag
-				for k, v := range desired.Tags {
-					tags = append(tags, types.Tag{Key: &k, Value: &v})
-				}
-				_, err := p.ec2Client.CreateTags(ctx, &ec2.CreateTagsInput{
-					Resources: []string{prior.ID},
-					Tags:      tags,
-				})
-				if err != nil {
-					return nil, fmt.Errorf("failed to update tags: %w", err)
-				}
-			}
-
-			return &pb.ApplyResponse{NewStateJson: req.PriorStateJson}, nil
-		}
 	}
 
 	// CREATE

@@ -214,6 +214,6 @@ Push a `vX.Y.Z` tag (or dispatch the Release workflow with an existing tag); `.g
 - PKL evaluation requires the external `pkl` CLI on `PATH`
 - AWS `Read` returns the recorded state, so `refresh` doesn't detect drift for AWS resources yet
 - Glue jobs/triggers and Redshift subnet groups plan but fail on apply ("not implemented yet")
-- AWS resources without dedicated `plan<Resource>` logic plan by attribute (`providers/aws/update.go`): an UPDATE when every changed attribute is listed in `inPlaceUpdaters` for that type, otherwise a REPLACE naming the attributes that force it. Only SNS topics, SQS queues, IAM roles, Lambda functions, DynamoDB tables, log groups and RDS instances have updaters so far
+- AWS resources without dedicated `plan<Resource>` logic plan by attribute (`providers/aws/update.go`): an UPDATE when every changed attribute is listed in `inPlaceUpdaters` for that type, otherwise a REPLACE naming the attributes that force it. Updaters exist for SNS topics, SQS queues, IAM roles, Lambda functions (including code via `code_sha256`), DynamoDB tables, log groups, RDS instances, and tags on EC2 resources (`ec2TagUpdater`)
 - The S3 state backend exists; GCS and HTTP backends are not implemented
 - Provider loading is compiled-in; no plugin system yet (future: go-plugin)

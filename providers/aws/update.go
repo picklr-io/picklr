@@ -11,6 +11,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	dynamodbtypes "github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+	"github.com/aws/aws-sdk-go-v2/service/ec2"
+	ec2types "github.com/aws/aws-sdk-go-v2/service/ec2/types"
 	"github.com/aws/aws-sdk-go-v2/service/iam"
 	iamtypes "github.com/aws/aws-sdk-go-v2/service/iam/types"
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
@@ -65,6 +67,20 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("retention_in_days"),
 		update: (*Provider).updateLogGroup,
 	},
+	"aws:EC2.Instance":                 ec2TagUpdater("id"),
+	"aws:EC2.Vpc":                      ec2TagUpdater("id"),
+	"aws:EC2.Subnet":                   ec2TagUpdater("id"),
+	"aws:EC2.InternetGateway":          ec2TagUpdater("id"),
+	"aws:EC2.RouteTable":               ec2TagUpdater("id"),
+	"aws:EC2.NatGateway":               ec2TagUpdater("id"),
+	"aws:EC2.NetworkAcl":               ec2TagUpdater("id"),
+	"aws:EC2.ElasticIP":                ec2TagUpdater("allocationId"),
+	"aws:EC2.Volume":                   ec2TagUpdater("id"),
+	"aws:EC2.VpcEndpoint":              ec2TagUpdater("id"),
+	"aws:EC2.VpcPeeringConnection":     ec2TagUpdater("id"),
+	"aws:EC2.TransitGateway":           ec2TagUpdater("id"),
+	"aws:EC2.TransitGatewayAttachment": ec2TagUpdater("id"),
+	"aws:EC2.PlacementGroup":           ec2TagUpdater("id"),
 	"aws:RDS.Instance": {
 		attrs:  attrSet("instance_class", "allocated_storage", "master_user_password"),
 		update: (*Provider).updateDBInstance,
@@ -345,4 +361,62 @@ func (p *Provider) updateDBInstance(ctx context.Context, req *pb.ApplyRequest) (
 		return nil, fmt.Errorf("failed to modify DB instance: %w", err)
 	}
 	return unchanged(req)
+}
+
+// ec2TagUpdater changes the tags of an EC2 resource in place. idKey names the
+// state attribute holding the resource ID.
+func ec2TagUpdater(idKey string) inPlaceUpdater {
+	return inPlaceUpdater{
+		attrs: attrSet("tags"),
+		update: func(p *Provider, ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
+			var prior, desired struct {
+				Tags map[string]string `json:"tags"`
+			}
+			if len(req.PriorInputsJson) > 0 {
+				if err := json.Unmarshal(req.PriorInputsJson, &prior); err != nil {
+					return nil, fmt.Errorf("failed to unmarshal prior inputs: %w", err)
+				}
+			}
+			if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+				return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
+			}
+			var state map[string]any
+			if err := json.Unmarshal(req.PriorStateJson, &state); err != nil {
+				return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
+			}
+			id, _ := state[idKey].(string)
+			if id == "" {
+				return nil, fmt.Errorf("no %s recorded in state; can't update tags", idKey)
+			}
+			set, remove := tagChanges(prior.Tags, desired.Tags)
+			if len(set) > 0 {
+				var tags []ec2types.Tag
+				for _, k := range sortedTagKeys(set) {
+					tags = append(tags, ec2types.Tag{Key: aws.String(k), Value: aws.String(set[k])})
+				}
+				if _, err := p.ec2Client.CreateTags(ctx, &ec2.CreateTagsInput{Resources: []string{id}, Tags: tags}); err != nil {
+					return nil, fmt.Errorf("failed to tag %s: %w", id, err)
+				}
+			}
+			if len(remove) > 0 {
+				var tags []ec2types.Tag
+				for _, k := range remove {
+					tags = append(tags, ec2types.Tag{Key: aws.String(k)})
+				}
+				if _, err := p.ec2Client.DeleteTags(ctx, &ec2.DeleteTagsInput{Resources: []string{id}, Tags: tags}); err != nil {
+					return nil, fmt.Errorf("failed to untag %s: %w", id, err)
+				}
+			}
+			return unchanged(req)
+		},
+	}
+}
+
+func sortedTagKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }

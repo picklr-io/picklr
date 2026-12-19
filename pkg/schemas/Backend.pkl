@@ -69,6 +69,34 @@ class S3 extends Backend {
   }
 }
 
+/// State in a Google Cloud Storage object, locked with a `<object>.lock`
+/// object that only one writer can create.
+class Gcs extends Backend {
+  /// Bucket that holds the state object.
+  bucket: String(!isEmpty)
+
+  /// Folder for the state: the object is `<prefix>/state.pkl`, and
+  /// `<prefix>/state.<workspace>.pkl` for workspaces other than `default`.
+  prefix: String = "picklr"
+
+  /// Path of a service account key file. Without one, Application Default
+  /// Credentials are used (`GOOGLE_APPLICATION_CREDENTIALS`, gcloud, or the
+  /// metadata server).
+  credentials: String?
+
+  /// Custom JSON API endpoint, e.g. an emulator such as fake-gcs-server.
+  /// `STORAGE_EMULATOR_HOST` is honored too.
+  endpoint: String?
+
+  hidden fixed settings = new {
+    ["type"] = "gcs"
+    ["bucket"] = bucket
+    ["prefix"] = prefix
+    when (credentials != null) { ["credentials"] = credentials }
+    when (endpoint != null) { ["endpoint"] = endpoint }
+  }
+}
+
 /// State on an HTTP server: GET reads it, POST writes it, and LOCK/UNLOCK
 /// requests (or the methods and addresses set below) lock it. This is the
 /// protocol of Terraform's `http` backend; the state itself is Pkl, so the

@@ -6,10 +6,13 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
@@ -196,4 +199,76 @@ func TestRemoteState_HTTP(t *testing.T) {
 	mu.Lock()
 	assert.NotContains(t, string(body), `name = "db"`)
 	mu.Unlock()
+}
+
+// gcsEndpointEnv points the GCS backend test at a GCS emulator such as
+// fake-gcs-server (`docker run -p 4443:4443 fsouza/fake-gcs-server -scheme http`).
+const gcsEndpointEnv = "PICKLR_TEST_GCS_ENDPOINT"
+
+const gcsBackendConfig = `amends "picklr:/Config.pkl"
+import "picklr:/Backend.pkl"
+import "picklr:/null/Resource.pkl" as Null
+
+backend = new Backend.Gcs {
+  bucket = "%s"
+  prefix = "team"
+  endpoint = "%s"
+}
+
+resources {
+  new Null.Resource { name = "db"; triggers { ["version"] = "1" } }
+}
+`
+
+// TestRemoteState_GCS keeps state in a GCS bucket, locked with a lock object.
+func TestRemoteState_GCS(t *testing.T) {
+	endpoint := os.Getenv(gcsEndpointEnv)
+	if endpoint == "" {
+		t.Skipf("set %s to a GCS emulator endpoint to run", gcsEndpointEnv)
+	}
+	bucket := fmt.Sprintf("picklr-state-%d", time.Now().UnixNano())
+	resp, err := http.Post(endpoint+"/storage/v1/b", "application/json", strings.NewReader(`{"name":"`+bucket+`"}`))
+	require.NoError(t, err)
+	resp.Body.Close()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	object := func(name string) (string, bool) {
+		resp, err := http.Get(endpoint + "/storage/v1/b/" + bucket + "/o/" + url.PathEscape(name) + "?alt=media")
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return string(b), resp.StatusCode == http.StatusOK
+	}
+
+	dir := t.TempDir()
+	writeConfig(t, dir, fmt.Sprintf(gcsBackendConfig, bucket, endpoint))
+
+	out := mustRun(t, dir, "apply", "--auto-approve")
+	assert.Contains(t, out, "1 added")
+	body, ok := object("team/state.pkl")
+	require.True(t, ok)
+	assert.Contains(t, body, `name = "db"`)
+	_, locked := object("team/state.pkl.lock")
+	assert.False(t, locked, "apply releases the lock")
+
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "No changes")
+
+	// A held lock stops destroy.
+	resp, err = http.Post(endpoint+"/upload/storage/v1/b/"+bucket+"/o?uploadType=media&name=team/state.pkl.lock",
+		"application/json", strings.NewReader(`{"ID":"other","Who":"someone"}`))
+	require.NoError(t, err)
+	resp.Body.Close()
+	out, err = run(t, dir, "destroy", "--auto-approve")
+	require.Error(t, err, out)
+	assert.Contains(t, out, "held by someone")
+	req, _ := http.NewRequest(http.MethodDelete, endpoint+"/storage/v1/b/"+bucket+"/o/"+url.PathEscape("team/state.pkl.lock"), nil)
+	resp, err = http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	resp.Body.Close()
+
+	out = mustRun(t, dir, "destroy", "--auto-approve")
+	assert.Contains(t, out, "1 resources destroyed")
+	body, _ = object("team/state.pkl")
+	assert.NotContains(t, body, `name = "db"`)
 }

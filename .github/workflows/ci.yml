@@ -50,7 +50,12 @@ jobs:
       - name: Build
         run: go build ./...
 
+      # GCS emulator for the GCS state backend test (services can't pass its flags)
+      - name: Start fake-gcs-server
+        run: docker run -d -p 4443:4443 fsouza/fake-gcs-server -scheme http -port 4443
+
       - name: Test
         env:
           PICKLR_TEST_AWS_ENDPOINT: http://localhost:5000
+          PICKLR_TEST_GCS_ENDPOINT: http://localhost:4443
         run: go test -race ./...

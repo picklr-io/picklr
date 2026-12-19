@@ -56,6 +56,7 @@ Set `backend` in your configuration to keep state somewhere other than `.picklr/
 |---------|-------|---------|
 | Local file (default) | `Backend.Local` | lock file next to the state |
 | Amazon S3 | `Backend.S3` | DynamoDB table (optional) |
+| Google Cloud Storage | `Backend.Gcs` | lock object |
 | HTTP | `Backend.Http` | LOCK/UNLOCK requests (optional) |
 
 Every command (`plan`, `apply`, `destroy`, `refresh`, `import`, `taint`, `state`, `show`, `output`, `console`) reads and writes the configured backend. Commands that change state hold the lock for the whole run.
@@ -125,6 +126,37 @@ aws s3api put-bucket-versioning \
   --versioning-configuration Status=Enabled
 ```
 
+## Remote State: GCS Backend
+
+```pkl
+backend = new Backend.Gcs {
+  bucket = "my-picklr-state"
+  prefix = "prod"
+}
+```
+
+| Property | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `bucket` | Yes | — | GCS bucket name |
+| `prefix` | No | `picklr` | Folder of the state object (`<prefix>/state.pkl`) |
+| `credentials` | No | — | Service account key file; otherwise Application Default Credentials |
+| `endpoint` | No | — | Custom JSON API endpoint (e.g. fake-gcs-server); `STORAGE_EMULATOR_HOST` also works |
+
+Locking creates `<prefix>/state.pkl.lock` with a create-only precondition, so a second writer fails until the first finishes. If a lock is stuck, delete that object. Workspaces other than `default` use `<prefix>/state.<workspace>.pkl`. Turn on object versioning on the bucket to keep state history.
+
+## Remote State: HTTP Backend
+
+```pkl
+backend = new Backend.Http {
+  address = "https://state.example.com/projects/app"
+  lockAddress = "https://state.example.com/projects/app"
+}
+```
+
+Picklr GETs the state from `address` and writes it with `updateMethod` (POST by default). When `lockAddress` is set, it sends `lockMethod` (LOCK) with a JSON lock description before changing state and `unlockMethod` (UNLOCK) to `unlockAddress` (default: `lockAddress`) afterwards; writes made under a lock carry `?ID=<lock id>`. A 423 or 409 answer to LOCK means someone else holds the lock. Basic auth comes from `username`/`password` or `PICKLR_HTTP_USERNAME`/`PICKLR_HTTP_PASSWORD`.
+
+This is the protocol of Terraform's http backend, but the state is Pkl text, so the server must store the body as it receives it.
+
 ## State Encryption
 
 Picklr supports client-side AES-256-GCM encryption for state files. This works with both local and remote backends.
@@ -156,7 +188,7 @@ Local state uses file-based locking (`.picklr/state.pkl.lock`). The lock file co
 
 ### Remote Locking
 
-The S3 backend uses DynamoDB for distributed locking (see above). Without a `dynamodbTable` configured, no locking is performed — this is safe for single-operator use but not recommended for teams.
+The S3 backend uses DynamoDB for distributed locking (see above). Without a `dynamodbTable` configured, no locking is performed — this is safe for single-operator use but not recommended for teams. The GCS backend always locks with a lock object, and the HTTP backend locks when `lockAddress` is set.
 
 ## Workspaces
 

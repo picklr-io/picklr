@@ -104,6 +104,11 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("secret_string"),
 		update: (*Provider).applySecretVersion,
 	},
+	// Tags are added by the EC2 tag updater (ec2Tagged).
+	"aws:EC2.Instance": {
+		attrs:  attrSet("instance_type"),
+		update: (*Provider).updateInstanceType,
+	},
 	"aws:EC2.SecurityGroup": {
 		attrs:  attrSet("ingress", "egress"),
 		update: (*Provider).updateSecurityGroup,
@@ -147,7 +152,11 @@ var ec2Tagged = map[string]string{
 
 func init() {
 	for typ, idKey := range ec2Tagged {
-		inPlaceUpdaters[typ] = ec2TagUpdater(idKey)
+		if base, ok := inPlaceUpdaters[typ]; ok {
+			inPlaceUpdaters[typ] = withTags(base, ec2TagUpdater(idKey))
+		} else {
+			inPlaceUpdaters[typ] = ec2TagUpdater(idKey)
+		}
 	}
 }
 

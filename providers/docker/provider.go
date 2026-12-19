@@ -90,10 +90,11 @@ func (p *Provider) Delete(ctx context.Context, req *pb.DeleteRequest) (*pb.Delet
 	return &pb.DeleteResponse{}, nil
 }
 
-// Read reports whether a container still exists; other resource types return
-// their recorded state.
 // Read reports whether the resource recorded in state still exists, so
-// refresh can drop deleted ones and the next apply recreates them.
+// refresh can drop deleted ones and the next apply recreates them. For
+// containers, networks and volumes it also returns the recorded inputs with
+// live values (new_inputs_json), so a change made outside Picklr shows as
+// drift and the next plan replaces the resource.
 func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadResponse, error) {
 	unchanged := &pb.ReadResponse{NewStateJson: req.CurrentStateJson, Exists: true}
 	var state map[string]any
@@ -104,26 +105,47 @@ func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadRespo
 	}
 	str := func(k string) string { s, _ := state[k].(string); return s }
 
-	var inspect func() error
+	// inspect looks the resource up and returns the live values of the
+	// attributes drift detection compares.
+	var inspect func() (map[string]any, error)
 	switch req.Type {
 	case "docker_container":
 		if id := orString(req.Id, str("id")); id != "" {
-			inspect = func() error {
-				_, err := p.client.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
-				return err
+			inspect = func() (map[string]any, error) {
+				res, err := p.client.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
+				if err != nil {
+					return nil, err
+				}
+				return liveContainer(res.Container), nil
 			}
 		}
 	case "docker_network":
 		if id := orString(str("id"), str("name")); id != "" {
-			inspect = func() error { _, err := p.client.NetworkInspect(ctx, id, client.NetworkInspectOptions{}); return err }
+			inspect = func() (map[string]any, error) {
+				res, err := p.client.NetworkInspect(ctx, id, client.NetworkInspectOptions{})
+				if err != nil {
+					return nil, err
+				}
+				return map[string]any{
+					"driver":   res.Network.Driver,
+					"internal": res.Network.Internal,
+					"labels":   res.Network.Labels,
+				}, nil
+			}
 		}
 	case "docker_volume":
 		if name := str("name"); name != "" {
-			inspect = func() error { _, err := p.client.VolumeInspect(ctx, name, client.VolumeInspectOptions{}); return err }
+			inspect = func() (map[string]any, error) {
+				res, err := p.client.VolumeInspect(ctx, name, client.VolumeInspectOptions{})
+				if err != nil {
+					return nil, err
+				}
+				return map[string]any{"driver": res.Volume.Driver}, nil
+			}
 		}
 	case "docker_image":
 		if id := orString(str("id"), str("name")); id != "" {
-			inspect = func() error { _, err := p.client.ImageInspect(ctx, id); return err }
+			inspect = func() (map[string]any, error) { _, err := p.client.ImageInspect(ctx, id); return nil, err }
 		}
 	}
 	if inspect == nil {
@@ -132,12 +154,18 @@ func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadRespo
 	if err := p.ensureClient(); err != nil {
 		return nil, err
 	}
-	if err := inspect(); err != nil {
+	live, err := inspect()
+	if err != nil {
 		if cerrdefs.IsNotFound(err) {
 			return &pb.ReadResponse{Exists: false}, nil
 		}
 		return nil, fmt.Errorf("failed to inspect %s: %w", req.Type, err)
 	}
+	inputs, err := mergeLive(req.CurrentInputsJson, live)
+	if err != nil {
+		return nil, err
+	}
+	unchanged.NewInputsJson = inputs
 	return unchanged, nil
 }
 

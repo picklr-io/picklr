@@ -267,7 +267,7 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 
 Only attributes your configuration sets are compared, so tags added to a resource that has no `tags` in its configuration are not drift.
 
-The Docker provider checks that containers, networks, volumes and images still exist.
+The Docker provider checks that containers, networks, volumes and images still exist, and reads back a container's `image`, `command`, `env`, `labels`, `ports`, `restart`, `workingDir` and `user`, a network's `driver`, `internal` and `labels`, and a volume's `driver`. For `env` and `labels` only the keys your configuration sets are compared, since images add their own. Docker objects can't be changed in place, so the plan after drift replaces the resource. Networks and volumes attached to a container aren't compared.
 
 ## State Operations
 

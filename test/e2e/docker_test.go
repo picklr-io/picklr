@@ -85,6 +85,19 @@ func TestLifecycle_Docker(t *testing.T) {
 	env, _ := dockerInspect(t, "container", "picklr-e2e-app", "{{range .Config.Env}}{{println .}}{{end}}")
 	assert.Contains(t, env, "GREETING=bonjour")
 
+	// Resources deleted outside of Picklr are noticed and recreated.
+	cleanup()
+	out = mustRun(t, dir, "refresh")
+	for _, addr := range []string{"docker_container.picklr-e2e-app", "docker_network.picklr-e2e-net", "docker_volume.picklr-e2e-vol"} {
+		assert.Contains(t, out, addr+": DELETED")
+	}
+	out = mustRun(t, dir, "apply", "--auto-approve")
+	assert.Contains(t, out, "Resources: 3 added")
+	_, ok = dockerInspect(t, "network", "picklr-e2e-net", "{{.Name}}")
+	assert.True(t, ok, "network recreated")
+	_, ok = dockerInspect(t, "volume", "picklr-e2e-vol", "{{.Name}}")
+	assert.True(t, ok, "volume recreated")
+
 	out = mustRun(t, dir, "destroy", "--auto-approve")
 	assert.Contains(t, out, "3 resources destroyed")
 	_, ok = dockerInspect(t, "container", "picklr-e2e-app", "{{.Name}}")

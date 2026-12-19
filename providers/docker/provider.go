@@ -92,19 +92,60 @@ func (p *Provider) Delete(ctx context.Context, req *pb.DeleteRequest) (*pb.Delet
 
 // Read reports whether a container still exists; other resource types return
 // their recorded state.
+// Read reports whether the resource recorded in state still exists, so
+// refresh can drop deleted ones and the next apply recreates them.
 func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadResponse, error) {
-	if req.Type == "docker_container" && req.Id != "" {
-		if err := p.ensureClient(); err != nil {
-			return nil, err
-		}
-		if _, err := p.client.ContainerInspect(ctx, req.Id, client.ContainerInspectOptions{}); err != nil {
-			if cerrdefs.IsNotFound(err) {
-				return &pb.ReadResponse{Exists: false}, nil
-			}
-			return nil, fmt.Errorf("failed to inspect container: %w", err)
+	unchanged := &pb.ReadResponse{NewStateJson: req.CurrentStateJson, Exists: true}
+	var state map[string]any
+	if len(req.CurrentStateJson) > 0 {
+		if err := json.Unmarshal(req.CurrentStateJson, &state); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal state: %w", err)
 		}
 	}
-	return &pb.ReadResponse{NewStateJson: req.CurrentStateJson, Exists: true}, nil
+	str := func(k string) string { s, _ := state[k].(string); return s }
+
+	var inspect func() error
+	switch req.Type {
+	case "docker_container":
+		if id := orString(req.Id, str("id")); id != "" {
+			inspect = func() error {
+				_, err := p.client.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
+				return err
+			}
+		}
+	case "docker_network":
+		if id := orString(str("id"), str("name")); id != "" {
+			inspect = func() error { _, err := p.client.NetworkInspect(ctx, id, client.NetworkInspectOptions{}); return err }
+		}
+	case "docker_volume":
+		if name := str("name"); name != "" {
+			inspect = func() error { _, err := p.client.VolumeInspect(ctx, name, client.VolumeInspectOptions{}); return err }
+		}
+	case "docker_image":
+		if id := orString(str("id"), str("name")); id != "" {
+			inspect = func() error { _, err := p.client.ImageInspect(ctx, id); return err }
+		}
+	}
+	if inspect == nil {
+		return unchanged, nil
+	}
+	if err := p.ensureClient(); err != nil {
+		return nil, err
+	}
+	if err := inspect(); err != nil {
+		if cerrdefs.IsNotFound(err) {
+			return &pb.ReadResponse{Exists: false}, nil
+		}
+		return nil, fmt.Errorf("failed to inspect %s: %w", req.Type, err)
+	}
+	return unchanged, nil
+}
+
+func orString(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
 }
 
 func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
@@ -219,12 +260,19 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
 	}
 
-	reader, err := p.client.ImagePull(ctx, desired.Image, client.ImagePullOptions{})
-	if err != nil {
-		return nil, fmt.Errorf("failed to pull image %s: %w", desired.Image, err)
+	// Like `docker run`, pull the image only when it isn't present locally
+	// (manage updates with a docker_image resource).
+	if _, err := p.client.ImageInspect(ctx, desired.Image); err != nil {
+		if !cerrdefs.IsNotFound(err) {
+			return nil, fmt.Errorf("failed to inspect image %s: %w", desired.Image, err)
+		}
+		reader, err := p.client.ImagePull(ctx, desired.Image, client.ImagePullOptions{})
+		if err != nil {
+			return nil, fmt.Errorf("failed to pull image %s: %w", desired.Image, err)
+		}
+		io.Copy(io.Discard, reader)
+		reader.Close()
 	}
-	io.Copy(io.Discard, reader)
-	reader.Close()
 
 	portBindings := network.PortMap{}
 	exposed := network.PortSet{}

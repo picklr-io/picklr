@@ -59,3 +59,11 @@ func TestTagReaderSkipsUntaggedResources(t *testing.T) {
 	assert.Nil(t, live)
 	assert.False(t, called, "no tagging call for a resource without configured tags")
 }
+
+func TestHasReference(t *testing.T) {
+	assert.True(t, hasReference("ptr://aws:SNS.Topic/t/arn"))
+	assert.True(t, hasReference([]any{"arn:aws:sns:x", "ptr://aws:SNS.Topic/t/arn"}))
+	assert.True(t, hasReference(map[string]any{"a": []any{"ptr://x"}}))
+	assert.False(t, hasReference([]any{"arn:aws:sns:x"}))
+	assert.False(t, hasReference(nil))
+}

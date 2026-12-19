@@ -262,6 +262,8 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:SQS.Queue` | `visibility_timeout`, `message_retention_period`, `delay_seconds`, `receive_message_wait_time_seconds`, `tags` |
 | `aws:SNS.Topic` | `display_name`, `tags` |
 | `aws:IAM.Role` | `assume_role_policy`, `tags` |
+| `aws:CloudWatch.Alarm` | metric, namespace, threshold, comparison, periods and statistic; `alarm_description`, `dimensions`, `alarm_actions`, `ok_actions`, `treat_missing_data` and `tags` when configured (actions only when given as ARNs) |
+| `aws:CloudWatch.Dashboard` | `dashboard_body` (compared as JSON) |
 | `aws:Lambda.Function` | `runtime`, `handler`, `role` |
 | EC2 resources with tags (VPCs, subnets, instances, gateways, route tables, ...) | `tags` |
 | RDS clusters, parameter and subnet groups; ElastiCache; Redshift clusters and subnet groups; EKS clusters, node groups, Fargate profiles and add-ons; Glue crawlers, jobs and triggers; Kinesis streams; MSK clusters; OpenSearch domains; EFS file systems; Step Functions state machines; SSM parameters; IAM users | `tags` |

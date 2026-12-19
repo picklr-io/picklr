@@ -32,7 +32,7 @@ class Alarm extends Resource.Resource {
   namespace: String
 
   /// The value against which the specified statistic is compared.
-  threshold: Float
+  threshold: Number
 
   /// The arithmetic operation to use when comparing the specified statistic and threshold.
   comparisonOperator: String // GreaterThanThreshold, LessThanThreshold, etc.
@@ -46,6 +46,24 @@ class Alarm extends Resource.Resource {
   /// The statistic for the metric specified in MetricName.
   statistic: String = "Average"
 
+  /// A description of the alarm.
+  alarmDescription: String?
+
+  /// The metric's dimensions, e.g. `["QueueName"] = "jobs"`.
+  dimensions: Mapping<String, String>?
+
+  /// ARNs (e.g. SNS topics) to notify when the alarm goes into ALARM.
+  alarmActions: Listing<String>?
+
+  /// ARNs to notify when the alarm returns to OK.
+  okActions: Listing<String>?
+
+  /// How to treat missing data: breaching, notBreaching, ignore or missing.
+  treatMissingData: ("breaching"|"notBreaching"|"ignore"|"missing")?
+
+  /// Tags for the alarm.
+  tags: Mapping<String, String>?
+
   properties = new Mapping {
     ["alarm_name"] = alarmName
     ["metric_name"] = metricName
@@ -55,6 +73,12 @@ class Alarm extends Resource.Resource {
     ["evaluation_periods"] = evaluationPeriods
     ["period"] = period
     ["statistic"] = statistic
+    ["alarm_description"] = alarmDescription
+    ["dimensions"] = dimensions
+    ["alarm_actions"] = alarmActions
+    ["ok_actions"] = okActions
+    ["treat_missing_data"] = treatMissingData
+    ["tags"] = tags
   }
 }
 

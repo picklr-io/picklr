@@ -137,6 +137,10 @@ An SSM parameter's `value`, `description`, `tier`, type, KMS key and tags change
 
 Changing an instance's `instanceType` resizes it in place: Picklr stops the instance, changes its type and starts it again, so it keeps its ID, volumes and private address (expect a short outage). An instance that was already stopped stays stopped. Tag changes alone don't stop it. The AMI still forces a new instance.
 
+### EBS volumes and subnets
+
+Growing a volume's `size` or changing its `volumeType` modifies it in place (`ModifyVolume`), so it stays attached and keeps its data while AWS optimizes it. AWS allows one modification per volume every six hours, so a second change within that window fails until it passes. Volumes can't shrink: a smaller `size` replaces the volume, which loses its data. A subnet's `mapPublicIpOnLaunch` changes in place too; its CIDR block, VPC and availability zone force a new subnet.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

@@ -33,6 +33,9 @@ import (
 type inPlaceUpdater struct {
 	attrs  map[string]bool
 	update func(p *Provider, ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error)
+	// forces, when set, names attributes in attrs whose particular change
+	// can't be made in place (e.g. shrinking a volume), so it replaces.
+	forces func(prior, desired []byte) []string
 }
 
 func attrSet(names ...string) map[string]bool {
@@ -128,6 +131,15 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("definition", "role_arn"),
 		update: (*Provider).updateStateMachine,
 	},
+	"aws:EC2.Volume": {
+		attrs:  attrSet("size", "volume_type"),
+		update: (*Provider).updateVolume,
+		forces: volumeShrinks,
+	},
+	"aws:EC2.Subnet": {
+		attrs:  attrSet("map_public_ip_on_launch"),
+		update: (*Provider).updateSubnet,
+	},
 	"aws:EC2.Instance": {
 		attrs:  attrSet("instance_type"),
 		update: (*Provider).updateInstanceType,
@@ -201,6 +213,10 @@ func planByAttributes(req *pb.PlanRequest) (*pb.PlanResponse, error) {
 	forced := changed
 	if u, ok := inPlaceUpdaters[req.Type]; ok {
 		forced = changes.Outside(changed, u.attrs)
+		if u.forces != nil {
+			forced = append(forced, u.forces(req.PriorInputsJson, req.DesiredConfigJson)...)
+			sort.Strings(forced)
+		}
 	}
 	if len(forced) == 0 {
 		return &pb.PlanResponse{Action: pb.PlanResponse_UPDATE, ChangedAttributes: changed}, nil

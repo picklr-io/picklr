@@ -187,7 +187,7 @@ picklr validate examples/<example-name>/main.pkl
 
 ## State Management
 
-- State is stored at `.picklr/state.pkl` relative to the project directory unless the config sets `backend` (`picklr:/Backend.pkl`: Local, S3, Gcs, Http). Config.pkl derives `stateBackend` (string settings) from it; `internal/cli/backend.go` `openState` opens the store via `state.Open` for every command, evaluating `main.pkl` when the command didn't, and records the settings in `.picklr/backend.json` as a fallback. `checkBackendChange` refuses a backend change while the previously recorded backend (local by default) still holds resources; `picklr state migrate` (`internal/cli/state_migrate.go`, also `state pull`/`push`) copies it across
+- State is stored at `.picklr/state.pkl` relative to the project directory unless the config sets `backend` (`picklr:/Backend.pkl`: Local, S3, Gcs, Http). Config.pkl derives `stateBackend` (string settings) from it; `internal/cli/backend.go` `openState` opens the store via `state.Open` for every command, evaluating `main.pkl` when the command didn't, and records the settings in `.picklr/backend.json` as a fallback. `checkBackendChange` refuses a backend change while the previously recorded backend (local by default) still holds resources; `picklr state migrate` (`internal/cli/state_migrate.go`, also `state pull`/`push`) copies it across. Workspaces suffix the state key (`state.WorkspaceKey`); `internal/state/workspaces.go` lists, checks and deletes them for the local, S3 and GCS backends (`objectStore`), which `internal/cli/workspace.go` uses
 - State files are PKL that amend the `State.pkl` schema
 - State serialization is basic (TODOs exist for proper PKL generation of complex types)
 - The `serial` field increments on each apply

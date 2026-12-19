@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/picklr-io/picklr/internal/state"
 	"github.com/spf13/cobra"
@@ -15,7 +16,9 @@ var workspaceCmd = &cobra.Command{
 	Use:   "workspace",
 	Short: "Manage workspaces",
 	Long: `Workspaces allow you to manage multiple distinct sets of infrastructure
-resources with the same configuration. Each workspace has its own state file.
+resources with the same configuration. Each workspace has its own state: a
+".<name>" suffix is added to the backend's state file or object key, so
+workspaces work with the local, s3 and gcs backends.
 
 The default workspace is called "default".`,
 }
@@ -59,6 +62,7 @@ func init() {
 	workspaceCmd.AddCommand(workspaceSelectCmd)
 	workspaceCmd.AddCommand(workspaceDeleteCmd)
 	workspaceCmd.AddCommand(workspaceShowCmd)
+	workspaceDeleteCmd.Flags().BoolVarP(&workspaceDeleteForce, "force", "f", false, "Delete the workspace even if its state still has resources")
 }
 
 func picklrDir() string {
@@ -90,33 +94,29 @@ func WorkspaceStatePath() string {
 	return filepath.Join(picklrDir(), fmt.Sprintf("state.%s.pkl", ws))
 }
 
-func listWorkspaces() ([]string, error) {
-	entries, err := os.ReadDir(picklrDir())
+var workspaceDeleteForce bool
+
+// workspaceBackend returns the backend settings and evaluator the workspace
+// commands act on, for the configuration in the working directory.
+func workspaceBackend(cmd *cobra.Command) (string, *eval.Evaluator, map[string]string, error) {
+	wd, err := os.Getwd()
 	if err != nil {
-		return nil, fmt.Errorf("failed to read .picklr directory: %w", err)
+		return "", nil, nil, fmt.Errorf("failed to get working directory: %w", err)
 	}
-
-	workspaces := []string{"default"}
-	seen := map[string]bool{"default": true}
-
-	for _, entry := range entries {
-		name := entry.Name()
-		if strings.HasPrefix(name, "state.") && strings.HasSuffix(name, ".pkl") {
-			// state.<name>.pkl
-			ws := strings.TrimPrefix(name, "state.")
-			ws = strings.TrimSuffix(ws, ".pkl")
-			if ws != "" && !seen[ws] {
-				workspaces = append(workspaces, ws)
-				seen[ws] = true
-			}
-		}
+	evaluator := eval.NewEvaluator(wd)
+	settings, err := backendSettings(cmd.Context(), wd, evaluator, nil)
+	if err != nil {
+		return "", nil, nil, err
 	}
-
-	return workspaces, nil
+	return wd, evaluator, settings, nil
 }
 
 func runWorkspaceList(cmd *cobra.Command, args []string) error {
-	workspaces, err := listWorkspaces()
+	wd, evaluator, settings, err := workspaceBackend(cmd)
+	if err != nil {
+		return err
+	}
+	workspaces, err := state.ListWorkspaces(cmd.Context(), settings, wd, evaluator)
 	if err != nil {
 		return err
 	}
@@ -132,71 +132,126 @@ func runWorkspaceList(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
+func validWorkspaceName(name string) error {
+	if name == "" || strings.ContainsAny(name, `/\`) || strings.HasPrefix(name, ".") || strings.HasSuffix(name, ".lock") {
+		return fmt.Errorf("invalid workspace name %q", name)
+	}
+	return nil
+}
+
 func runWorkspaceNew(cmd *cobra.Command, args []string) error {
 	name := args[0]
-	if name == "default" {
+	if name == state.DefaultWorkspace {
 		return fmt.Errorf("cannot create a workspace named 'default' - it already exists")
 	}
-
-	statePath := filepath.Join(picklrDir(), fmt.Sprintf("state.%s.pkl", name))
-	if _, err := os.Stat(statePath); err == nil {
+	if err := validWorkspaceName(name); err != nil {
+		return err
+	}
+	ctx := cmd.Context()
+	wd, evaluator, settings, err := workspaceBackend(cmd)
+	if err != nil {
+		return err
+	}
+	exists, err := state.WorkspaceExists(ctx, settings, wd, name, evaluator)
+	if err != nil {
+		return err
+	}
+	if exists {
 		return fmt.Errorf("workspace %q already exists", name)
 	}
 
-	// Create empty state for new workspace
-	content := state.SerializeState(&ir.State{Version: 1, Lineage: state.NewLineage()})
-	if err := os.WriteFile(statePath, []byte(content), 0644); err != nil {
+	backend, err := state.Open(settings, wd, name, evaluator)
+	if err != nil {
+		return err
+	}
+	if err := backend.Write(ctx, &ir.State{Version: 1, Lineage: state.NewLineage()}); err != nil {
 		return fmt.Errorf("failed to create workspace state: %w", err)
 	}
-
-	// Switch to the new workspace
-	if err := os.WriteFile(workspaceFile(), []byte(name), 0644); err != nil {
-		return fmt.Errorf("failed to switch workspace: %w", err)
+	if err := switchWorkspace(name); err != nil {
+		return err
 	}
 
 	fmt.Printf("Created and switched to workspace %q\n", name)
 	return nil
 }
 
+func switchWorkspace(name string) error {
+	if err := os.MkdirAll(picklrDir(), 0o755); err != nil {
+		return fmt.Errorf("failed to switch workspace: %w", err)
+	}
+	if err := os.WriteFile(workspaceFile(), []byte(name), 0o644); err != nil {
+		return fmt.Errorf("failed to switch workspace: %w", err)
+	}
+	return nil
+}
+
 func runWorkspaceSelect(cmd *cobra.Command, args []string) error {
 	name := args[0]
-
-	if name != "default" {
-		statePath := filepath.Join(picklrDir(), fmt.Sprintf("state.%s.pkl", name))
-		if _, err := os.Stat(statePath); os.IsNotExist(err) {
-			return fmt.Errorf("workspace %q does not exist", name)
-		}
+	wd, evaluator, settings, err := workspaceBackend(cmd)
+	if err != nil {
+		return err
 	}
-
-	if err := os.WriteFile(workspaceFile(), []byte(name), 0644); err != nil {
-		return fmt.Errorf("failed to switch workspace: %w", err)
+	exists, err := state.WorkspaceExists(cmd.Context(), settings, wd, name, evaluator)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return fmt.Errorf("workspace %q does not exist", name)
+	}
+	if err := switchWorkspace(name); err != nil {
+		return err
 	}
 
 	fmt.Printf("Switched to workspace %q\n", name)
 	return nil
 }
 
-func runWorkspaceDelete(cmd *cobra.Command, args []string) error {
+func runWorkspaceDelete(cmd *cobra.Command, args []string) (err error) {
 	name := args[0]
-	if name == "default" {
+	if name == state.DefaultWorkspace {
 		return fmt.Errorf("cannot delete the default workspace")
 	}
-
 	if currentWorkspace() == name {
 		return fmt.Errorf("cannot delete the currently active workspace %q - switch to another workspace first", name)
 	}
 
-	statePath := filepath.Join(picklrDir(), fmt.Sprintf("state.%s.pkl", name))
-	if _, err := os.Stat(statePath); os.IsNotExist(err) {
+	ctx := cmd.Context()
+	wd, evaluator, settings, err := workspaceBackend(cmd)
+	if err != nil {
+		return err
+	}
+	exists, err := state.WorkspaceExists(ctx, settings, wd, name, evaluator)
+	if err != nil {
+		return err
+	}
+	if !exists {
 		return fmt.Errorf("workspace %q does not exist", name)
 	}
 
-	if err := os.Remove(statePath); err != nil {
-		return fmt.Errorf("failed to delete workspace state: %w", err)
+	backend, err := state.Open(settings, wd, name, evaluator)
+	if err != nil {
+		return err
+	}
+	if err := backend.Lock(); err != nil {
+		return err
+	}
+	defer func() {
+		if uerr := backend.Unlock(); uerr != nil && err == nil {
+			err = uerr
+		}
+	}()
+
+	st, err := backend.Read(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to read workspace %q state: %w", name, err)
+	}
+	if n := len(st.Resources); n > 0 && !workspaceDeleteForce {
+		return fmt.Errorf("workspace %q still manages %d resource(s); run `picklr destroy` in it first, or pass --force to forget them", name, n)
 	}
 
-	// Also remove lock file if exists
-	os.Remove(statePath + ".lock")
+	if err := state.DeleteWorkspaceState(ctx, settings, wd, name, evaluator); err != nil {
+		return err
+	}
 
 	fmt.Printf("Deleted workspace %q\n", name)
 	return nil

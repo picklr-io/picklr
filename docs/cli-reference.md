@@ -151,11 +151,11 @@ Manage workspaces for isolated state environments.
 picklr workspace list          # List all workspaces
 picklr workspace new staging   # Create a new workspace
 picklr workspace select staging # Switch to a workspace
-picklr workspace delete staging # Delete a workspace
+picklr workspace delete staging # Delete a workspace (refuses while it has resources; --force to forget them)
 picklr workspace show          # Show current workspace
 ```
 
-Each workspace has its own state file (`state.<name>.pkl`) and lineage UUID.
+Each workspace has its own state (`state.<name>.pkl`, or `<key>.<name>.pkl` in an S3 or GCS bucket) and lineage UUID. The commands list, create and delete workspaces in the configured backend.
 
 ### `picklr policy-check [plan-file]`
 

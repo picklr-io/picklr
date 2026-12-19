@@ -265,6 +265,7 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:Lambda.Function` | `runtime`, `handler`, `role` |
 | EC2 resources with tags (VPCs, subnets, instances, gateways, route tables, ...) | `tags` |
 | RDS clusters, parameter and subnet groups; ElastiCache; Redshift clusters and subnet groups; EKS clusters, node groups, Fargate profiles and add-ons; Glue crawlers, jobs and triggers; Kinesis streams; MSK clusters; OpenSearch domains; EFS file systems; Step Functions state machines; SSM parameters; IAM users | `tags` |
+| ACM certificates; API Gateway v2 APIs, stages and domain names; AppConfig applications, environments and configuration profiles; Athena workgroups; CloudTrail trails; Cognito user and identity pools; Global Accelerator accelerators; SES identities and configuration sets; WAFv2 web ACLs, IP sets and rule groups; X-Ray groups and sampling rules; VPN gateways, customer gateways and connections | `tags` |
 
 Changing `tags` on any of these resources is an in-place update, never a replacement.
 

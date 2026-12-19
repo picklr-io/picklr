@@ -82,6 +82,11 @@ func tagUpdater(t tagger) inPlaceUpdater {
 
 func tagReader(t tagger) inputReader {
 	return func(p *Provider, ctx context.Context, _ string, state, inputs map[string]any) (map[string]any, error) {
+		if inputs["tags"] == nil {
+			// The configuration sets no tags, so there's nothing to compare
+			// (and no reason to call a tagging API the account may not allow).
+			return nil, nil
+		}
 		id, err := t.resolve(p, ctx, stateAttrs(state))
 		if err != nil {
 			return nil, err

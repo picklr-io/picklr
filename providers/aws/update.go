@@ -104,6 +104,10 @@ var ec2Tagged = map[string]string{
 	"aws:EC2.TransitGateway":           "id",
 	"aws:EC2.TransitGatewayAttachment": "id",
 	"aws:EC2.PlacementGroup":           "id",
+	// VPN gateways and connections are EC2 resources too.
+	"aws:VPN.VpnGateway":      "vpnGatewayId",
+	"aws:VPN.CustomerGateway": "customerGatewayId",
+	"aws:VPN.VpnConnection":   "vpnConnectionId",
 }
 
 func init() {

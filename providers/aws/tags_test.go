@@ -1,0 +1,61 @@
+package aws
+
+import (
+	"bufio"
+	"context"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TestEveryTaggedTypeUpdatesTagsInPlace checks that every AWS resource class
+// with a tags field has an in-place updater covering tags, so a tag change
+// never replaces a resource.
+func TestEveryTaggedTypeUpdatesTagsInPlace(t *testing.T) {
+	files, err := filepath.Glob("../../pkg/schemas/aws/*.pkl")
+	require.NoError(t, err)
+	require.NotEmpty(t, files)
+	class := regexp.MustCompile(`^\s*(?:open |abstract )?class (\w+)`)
+	tags := regexp.MustCompile(`^\s*tags\s*:`)
+	found := 0
+	for _, f := range files {
+		module := strings.TrimSuffix(filepath.Base(f), ".pkl")
+		fh, err := os.Open(f)
+		require.NoError(t, err)
+		current := ""
+		sc := bufio.NewScanner(fh)
+		for sc.Scan() {
+			if m := class.FindStringSubmatch(sc.Text()); m != nil {
+				current = m[1]
+			}
+			if current != "" && tags.MatchString(sc.Text()) {
+				typ := "aws:" + module + "." + current
+				found++
+				u, ok := inPlaceUpdaters[typ]
+				if assert.True(t, ok, "%s has tags but no in-place updater", typ) {
+					assert.Contains(t, u.attrs, "tags", "%s's updater doesn't cover tags", typ)
+				}
+			}
+		}
+		require.NoError(t, sc.Err())
+		fh.Close()
+	}
+	assert.Greater(t, found, 50)
+}
+
+func TestTagReaderSkipsUntaggedResources(t *testing.T) {
+	called := false
+	read := tagReader(tagger{resolve: func(*Provider, context.Context, stateAttrs) (string, error) {
+		called = true
+		return "arn", nil
+	}})
+	live, err := read(&Provider{}, context.Background(), "", map[string]any{}, map[string]any{"name": "x", "tags": nil})
+	require.NoError(t, err)
+	assert.Nil(t, live)
+	assert.False(t, called, "no tagging call for a resource without configured tags")
+}

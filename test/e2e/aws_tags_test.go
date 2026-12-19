@@ -19,8 +19,14 @@ import (
 
 // taggedConfig declares taggable resources of many types. %[1]s is the
 // emulator endpoint, %[2]s the value of the "env" tag and %[3]s extra tag
-// entries.
+// entries. Moto can't tag Cognito pools, API Gateway v2 stages or Global
+// Accelerators, and files an SES identity's creation tags under the wrong
+// ARN, so those types are left out.
 const taggedConfig = `amends "picklr:/Config.pkl"
+import "picklr:/aws/ACM.pkl"
+import "picklr:/aws/APIGatewayV2.pkl"
+import "picklr:/aws/AppConfig.pkl"
+import "picklr:/aws/Athena.pkl"
 import "picklr:/aws/EC2.pkl"
 import "picklr:/aws/EFS.pkl"
 import "picklr:/aws/Glue.pkl"
@@ -31,6 +37,8 @@ import "picklr:/aws/RDS.pkl"
 import "picklr:/aws/Redshift.pkl"
 import "picklr:/aws/SSM.pkl"
 import "picklr:/aws/StepFunctions.pkl"
+import "picklr:/aws/VPN.pkl"
+import "picklr:/aws/WAFv2.pkl"
 
 local myTags = new Mapping<String, String> {
   ["env"] = "%[2]s"
@@ -85,6 +93,14 @@ aws {
   }
   fileSystems { new EFS.FileSystem { name = "shared"; creationToken = "picklr-tags-fs"; tags = myTags } }
   openSearchDomains { new OpenSearch.Domain { name = "search"; domainName = "picklr-tags"; tags = myTags } }
+
+  certificates { new ACM.Certificate { name = "cert"; domainName = "tags.example.com"; validationMethod = "DNS"; tags = myTags } }
+  apiV2s { new APIGatewayV2.Api { name = "api"; apiName = "picklr-tags-api"; tags = myTags } }
+  appConfigApplications { new AppConfig.Application { name = "picklr-tags-app"; tags = myTags } }
+  workgroups { new Athena.Workgroup { name = "picklr-tags-wg"; tags = myTags } }
+  ipSets { new WAFv2.IPSet { name = "office"; ipSetName = "picklr-tags-office"; addresses { "203.0.113.0/24" }; tags = myTags } }
+  vpnGateways { new VPN.VpnGateway { name = "vgw"; tags = myTags } }
+  customerGateways { new VPN.CustomerGateway { name = "cgw"; bgpAsn = 65000; ipAddress = "198.51.100.7"; tags = myTags } }
 }
 `
 

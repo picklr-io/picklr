@@ -46,7 +46,7 @@ aws {
   secretKey = "test"
 
   buckets { new S3.Bucket { name = "logs"; bucket = "picklr-it-logs" } }
-  vpcs { new EC2.Vpc { name = "main"; cidrBlock = "10.42.0.0/16" } }
+  vpcs { new EC2.Vpc { name = "main"; cidrBlock = "10.42.0.0/16"; tags { ["env"] = "%[2]s" } } }
   subnets {
     new EC2.Subnet { name = "a"; vpcId = "ptr://aws:EC2.Vpc/main/id"; cidrBlock = "10.42.1.0/24" }
   }
@@ -170,6 +170,25 @@ func TestLifecycle_AWS(t *testing.T) {
 		return aws.ToString(out.Configuration.CodeSha256)
 	}
 	shaBefore := codeSHA()
+	vpcs := func() []ec2types.Vpc {
+		out, err := ec2c.DescribeVpcs(ctx, &ec2.DescribeVpcsInput{Filters: []ec2types.Filter{
+			{Name: aws.String("cidr"), Values: []string{"10.42.0.0/16"}},
+		}})
+		require.NoError(t, err)
+		require.Len(t, out.Vpcs, 1)
+		return out.Vpcs
+	}
+	vpcID := func() string { return aws.ToString(vpcs()[0].VpcId) }
+	vpcTag := func() string {
+		for _, tg := range vpcs()[0].Tags {
+			if aws.ToString(tg.Key) == "env" {
+				return aws.ToString(tg.Value)
+			}
+		}
+		return ""
+	}
+	vpcBefore := vpcID()
+	assert.Equal(t, "one", vpcTag())
 
 	// Attributes that AWS can change in place are updated, not replaced; that
 	// includes new code in the function's zip.
@@ -179,7 +198,10 @@ func TestLifecycle_AWS(t *testing.T) {
 	assert.Contains(t, out, "aws:SNS.Topic.picklr-it-events will be updated in-place")
 	assert.Contains(t, out, "aws:SQS.Queue.jobs will be updated in-place")
 	assert.Contains(t, out, "aws:Lambda.Function.fn will be updated in-place")
-	assert.Contains(t, out, "0 added, 3 changed, 0 destroyed")
+	assert.Contains(t, out, "aws:EC2.Vpc.main will be updated in-place")
+	assert.Contains(t, out, "0 added, 4 changed, 0 destroyed")
+	assert.Equal(t, vpcBefore, vpcID(), "the VPC kept its identity")
+	assert.Equal(t, "two", vpcTag())
 	assert.NotEqual(t, shaBefore, codeSHA(), "function code was redeployed")
 	assert.Equal(t, arnBefore, topicARN(), "topic kept its identity")
 	attrs, err := snsc.GetTopicAttributes(ctx, &sns.GetTopicAttributesInput{TopicArn: aws.String(arnBefore)})

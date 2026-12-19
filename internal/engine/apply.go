@@ -391,6 +391,11 @@ func (e *Engine) applyChange(ctx context.Context, change *ir.ResourceChange, sta
 		// A replacement destroys the old resource and creates a new one; the
 		// provider sees a plain create. With createBeforeDestroy the order flips.
 		applyPrior, applyPriorInputs := priorJSON, priorInputsJSON
+		if change.Action == "CREATE" {
+			// Recreating a resource that vanished: the provider must not see
+			// the old state as something to update.
+			applyPrior, applyPriorInputs = nil, nil
+		}
 		if replace {
 			applyPrior, applyPriorInputs = nil, nil
 			if !createFirst {

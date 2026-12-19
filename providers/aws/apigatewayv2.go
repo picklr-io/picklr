@@ -54,7 +54,7 @@ func (p *Provider) applyApiV2(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 	}
 
 	var desired ApiV2Config
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -142,7 +142,7 @@ func (p *Provider) applyStageV2(ctx context.Context, req *pb.ApplyRequest) (*pb.
 	}
 
 	var desired StageV2Config
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -223,7 +223,7 @@ func (p *Provider) applyRouteV2(ctx context.Context, req *pb.ApplyRequest) (*pb.
 	}
 
 	var desired RouteV2Config
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -296,7 +296,7 @@ func (p *Provider) applyIntegrationV2(ctx context.Context, req *pb.ApplyRequest)
 	}
 
 	var desired IntegrationV2Config
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -379,7 +379,7 @@ func (p *Provider) applyDomainNameV2(ctx context.Context, req *pb.ApplyRequest) 
 	}
 
 	var desired DomainNameV2Config
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

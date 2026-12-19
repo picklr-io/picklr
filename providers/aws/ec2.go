@@ -41,7 +41,7 @@ func (p *Provider) planInstance(ctx context.Context, req *pb.PlanRequest) (*pb.P
 	}
 
 	var desired InstanceConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
 	}
 
@@ -113,7 +113,7 @@ func (p *Provider) applyInstance(ctx context.Context, req *pb.ApplyRequest) (*pb
 	}
 
 	var desired InstanceConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
 	}
 
@@ -224,7 +224,7 @@ func (p *Provider) applyKeyPair(ctx context.Context, req *pb.ApplyRequest) (*pb.
 	}
 
 	var desired KeyPairConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -297,7 +297,7 @@ func (p *Provider) applyLaunchTemplate(ctx context.Context, req *pb.ApplyRequest
 	}
 
 	var desired LaunchTemplateConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -372,7 +372,7 @@ func (p *Provider) applyVolume(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 	}
 
 	var desired VolumeConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -436,7 +436,7 @@ func (p *Provider) applyNetworkAcl(ctx context.Context, req *pb.ApplyRequest) (*
 	}
 
 	var desired NetworkAclConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -533,7 +533,7 @@ func (p *Provider) applyVpcPeeringConnection(ctx context.Context, req *pb.ApplyR
 	}
 
 	var desired VpcPeeringConnectionConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -595,7 +595,7 @@ func (p *Provider) applyTransitGateway(ctx context.Context, req *pb.ApplyRequest
 	}
 
 	var desired TransitGatewayConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -648,7 +648,7 @@ func (p *Provider) applyTransitGatewayAttachment(ctx context.Context, req *pb.Ap
 	}
 
 	var desired TransitGatewayAttachmentConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -705,7 +705,7 @@ func (p *Provider) applyVpcEndpoint(ctx context.Context, req *pb.ApplyRequest) (
 	}
 
 	var desired VpcEndpointConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -769,7 +769,7 @@ func (p *Provider) applyPlacementGroup(ctx context.Context, req *pb.ApplyRequest
 	}
 
 	var desired PlacementGroupConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

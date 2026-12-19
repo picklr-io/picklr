@@ -39,7 +39,7 @@ func (p *Provider) applyCertificate(ctx context.Context, req *pb.ApplyRequest) (
 	}
 
 	var desired CertificateConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -74,6 +74,9 @@ func (p *Provider) applyCertificate(ctx context.Context, req *pb.ApplyRequest) (
 
 type CertificateValidationConfig struct {
 	CertificateArn string `json:"certificate_arn"`
+	// ValidationRecordFqdns is accepted for compatibility; validation is
+	// detected by waiting for the certificate to be issued.
+	ValidationRecordFqdns []string `json:"validation_record_fqdns"`
 }
 
 type CertificateValidationState struct {
@@ -88,7 +91,7 @@ func (p *Provider) applyCertificateValidation(ctx context.Context, req *pb.Apply
 	}
 
 	var desired CertificateValidationConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

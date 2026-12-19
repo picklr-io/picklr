@@ -50,7 +50,7 @@ func (p *Provider) applyRole(ctx context.Context, req *pb.ApplyRequest) (*pb.App
 	}
 
 	var desired RoleConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
 	}
 
@@ -102,7 +102,7 @@ func (p *Provider) applyPolicy(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 	}
 
 	var desired PolicyConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
 	}
 
@@ -141,12 +141,18 @@ func (p *Provider) applyInstanceProfile(ctx context.Context, req *pb.ApplyReques
 			return nil, fmt.Errorf("failed to unmarshal prior: %w", err)
 		}
 		if prior.Name != "" {
-			// Detach role first (best effort, assuming single role)
-			// Using RemoveRoleFromInstanceProfile
-			// Actually we need the role name. If we don't have it in state, we might fail.
-			// Ideally state should include attached role.
-			// For simplified delete, we just delete the profile. AWS might error if roles attached.
-			_, err := p.iamClient.DeleteInstanceProfile(ctx, &iam.DeleteInstanceProfileInput{
+			// A profile can't be deleted while roles are attached to it.
+			out, err := p.iamClient.GetInstanceProfile(ctx, &iam.GetInstanceProfileInput{InstanceProfileName: &prior.Name})
+			if err == nil && out.InstanceProfile != nil {
+				for _, r := range out.InstanceProfile.Roles {
+					if _, err := p.iamClient.RemoveRoleFromInstanceProfile(ctx, &iam.RemoveRoleFromInstanceProfileInput{
+						InstanceProfileName: &prior.Name, RoleName: r.RoleName,
+					}); err != nil {
+						return nil, fmt.Errorf("failed to detach role from instance profile: %w", err)
+					}
+				}
+			}
+			_, err = p.iamClient.DeleteInstanceProfile(ctx, &iam.DeleteInstanceProfileInput{
 				InstanceProfileName: &prior.Name,
 			})
 			if err != nil {
@@ -157,7 +163,7 @@ func (p *Provider) applyInstanceProfile(ctx context.Context, req *pb.ApplyReques
 	}
 
 	var desired InstanceProfileConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -217,7 +223,7 @@ func (p *Provider) applyUser(ctx context.Context, req *pb.ApplyRequest) (*pb.App
 	}
 
 	var desired UserConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -269,7 +275,7 @@ func (p *Provider) applyGroup(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 	}
 
 	var desired GroupConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -327,7 +333,7 @@ func (p *Provider) applyPolicyAttachment(ctx context.Context, req *pb.ApplyReque
 	}
 
 	var desired PolicyAttachmentConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -387,7 +393,7 @@ func (p *Provider) applyServiceLinkedRole(ctx context.Context, req *pb.ApplyRequ
 	}
 
 	var desired ServiceLinkedRoleConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

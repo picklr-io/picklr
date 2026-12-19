@@ -3,8 +3,10 @@ package aws
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/apigateway"
 	"github.com/aws/aws-sdk-go-v2/service/apigateway/types"
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
@@ -16,8 +18,9 @@ type RestApiConfig struct {
 }
 
 type RestApiState struct {
-	Name string `json:"name"`
-	ID   string `json:"id"`
+	Name           string `json:"name"`
+	ID             string `json:"id"`
+	RootResourceID string `json:"root_resource_id,omitempty"`
 }
 
 type ApiResourceConfig struct {
@@ -27,7 +30,8 @@ type ApiResourceConfig struct {
 }
 
 type ApiResourceState struct {
-	ID string `json:"id"`
+	ID        string `json:"id"`
+	RestApiID string `json:"rest_api_id,omitempty"`
 }
 
 type MethodConfig struct {
@@ -38,7 +42,10 @@ type MethodConfig struct {
 }
 
 type MethodState struct {
-	ID string `json:"id"` // Unique ID for method (RestApiID + ResourceID + HttpMethod)
+	ID         string `json:"id"` // Unique ID for method (RestApiID + ResourceID + HttpMethod)
+	RestApiID  string `json:"rest_api_id,omitempty"`
+	ResourceID string `json:"resource_id,omitempty"`
+	HttpMethod string `json:"http_method,omitempty"`
 }
 
 type DeploymentConfig struct {
@@ -47,7 +54,9 @@ type DeploymentConfig struct {
 }
 
 type DeploymentState struct {
-	ID string `json:"id"`
+	ID        string `json:"id"`
+	RestApiID string `json:"rest_api_id,omitempty"`
+	StageName string `json:"stage_name,omitempty"`
 }
 
 func (p *Provider) applyRestApi(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
@@ -68,7 +77,7 @@ func (p *Provider) applyRestApi(ctx context.Context, req *pb.ApplyRequest) (*pb.
 	}
 
 	var desired RestApiConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -81,8 +90,9 @@ func (p *Provider) applyRestApi(ctx context.Context, req *pb.ApplyRequest) (*pb.
 	}
 
 	newState := RestApiState{
-		Name: *resp.Name,
-		ID:   *resp.Id,
+		Name:           aws.ToString(resp.Name),
+		ID:             aws.ToString(resp.Id),
+		RootResourceID: aws.ToString(resp.RootResourceId),
 	}
 	stateJSON, _ := json.Marshal(newState)
 
@@ -95,17 +105,19 @@ func (p *Provider) applyApiResource(ctx context.Context, req *pb.ApplyRequest) (
 		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
 			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
 		}
-		if prior.ID != "" {
-			// Need RestApiId to delete resource, which is tricky without storing it in state or context
-			// Simplified: Skipping delete for MVP or assuming we can fetch it.
-			// Ideally state should include RestApiId.
-			_ = prior
+		if prior.ID != "" && prior.RestApiID != "" {
+			_, err := p.apigatewayClient.DeleteResource(ctx, &apigateway.DeleteResourceInput{
+				RestApiId: &prior.RestApiID, ResourceId: &prior.ID,
+			})
+			if err != nil && !isAPIGatewayNotFound(err) {
+				return nil, fmt.Errorf("failed to delete resource: %w", err)
+			}
 		}
 		return &pb.ApplyResponse{}, nil
 	}
 
 	var desired ApiResourceConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -119,7 +131,8 @@ func (p *Provider) applyApiResource(ctx context.Context, req *pb.ApplyRequest) (
 	}
 
 	newState := ApiResourceState{
-		ID: *resp.Id,
+		ID:        aws.ToString(resp.Id),
+		RestApiID: desired.RestApiID,
 	}
 	stateJSON, _ := json.Marshal(newState)
 
@@ -128,11 +141,23 @@ func (p *Provider) applyApiResource(ctx context.Context, req *pb.ApplyRequest) (
 
 func (p *Provider) applyMethod(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
 	if req.DesiredConfigJson == nil {
+		var prior MethodState
+		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
+		}
+		if prior.RestApiID != "" {
+			_, err := p.apigatewayClient.DeleteMethod(ctx, &apigateway.DeleteMethodInput{
+				RestApiId: &prior.RestApiID, ResourceId: &prior.ResourceID, HttpMethod: &prior.HttpMethod,
+			})
+			if err != nil && !isAPIGatewayNotFound(err) {
+				return nil, fmt.Errorf("failed to delete method: %w", err)
+			}
+		}
 		return &pb.ApplyResponse{}, nil
 	}
 
 	var desired MethodConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -147,7 +172,10 @@ func (p *Provider) applyMethod(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 	}
 
 	newState := MethodState{
-		ID: fmt.Sprintf("%s-%s-%s", desired.RestApiID, desired.ResourceID, desired.HttpMethod),
+		ID:         fmt.Sprintf("%s-%s-%s", desired.RestApiID, desired.ResourceID, desired.HttpMethod),
+		RestApiID:  desired.RestApiID,
+		ResourceID: desired.ResourceID,
+		HttpMethod: desired.HttpMethod,
 	}
 	stateJSON, _ := json.Marshal(newState)
 
@@ -156,11 +184,32 @@ func (p *Provider) applyMethod(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 
 func (p *Provider) applyDeployment(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
 	if req.DesiredConfigJson == nil {
+		var prior DeploymentState
+		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
+		}
+		if prior.RestApiID != "" {
+			// A deployment can't be deleted while a stage points at it.
+			if prior.StageName != "" {
+				_, err := p.apigatewayClient.DeleteStage(ctx, &apigateway.DeleteStageInput{
+					RestApiId: &prior.RestApiID, StageName: &prior.StageName,
+				})
+				if err != nil && !isAPIGatewayNotFound(err) {
+					return nil, fmt.Errorf("failed to delete stage: %w", err)
+				}
+			}
+			_, err := p.apigatewayClient.DeleteDeployment(ctx, &apigateway.DeleteDeploymentInput{
+				RestApiId: &prior.RestApiID, DeploymentId: &prior.ID,
+			})
+			if err != nil && !isAPIGatewayNotFound(err) {
+				return nil, fmt.Errorf("failed to delete deployment: %w", err)
+			}
+		}
 		return &pb.ApplyResponse{}, nil
 	}
 
 	var desired DeploymentConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -173,7 +222,9 @@ func (p *Provider) applyDeployment(ctx context.Context, req *pb.ApplyRequest) (*
 	}
 
 	newState := DeploymentState{
-		ID: *resp.Id,
+		ID:        aws.ToString(resp.Id),
+		RestApiID: desired.RestApiID,
+		StageName: desired.StageName,
 	}
 	stateJSON, _ := json.Marshal(newState)
 
@@ -189,17 +240,27 @@ type IntegrationConfig struct {
 	Uri                   string `json:"uri"`
 }
 
-type IntegrationState struct {
-	ID string `json:"id"`
-}
+type IntegrationState = MethodState
 
 func (p *Provider) applyIntegration(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
 	if req.DesiredConfigJson == nil {
+		var prior IntegrationState
+		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
+		}
+		if prior.RestApiID != "" {
+			_, err := p.apigatewayClient.DeleteIntegration(ctx, &apigateway.DeleteIntegrationInput{
+				RestApiId: &prior.RestApiID, ResourceId: &prior.ResourceID, HttpMethod: &prior.HttpMethod,
+			})
+			if err != nil && !isAPIGatewayNotFound(err) {
+				return nil, fmt.Errorf("failed to delete integration: %w", err)
+			}
+		}
 		return &pb.ApplyResponse{}, nil
 	}
 
 	var desired IntegrationConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -223,9 +284,19 @@ func (p *Provider) applyIntegration(ctx context.Context, req *pb.ApplyRequest) (
 	}
 
 	newState := IntegrationState{
-		ID: fmt.Sprintf("%s-%s-%s", desired.RestApiID, desired.ResourceID, desired.HttpMethod),
+		ID:         fmt.Sprintf("%s-%s-%s", desired.RestApiID, desired.ResourceID, desired.HttpMethod),
+		RestApiID:  desired.RestApiID,
+		ResourceID: desired.ResourceID,
+		HttpMethod: desired.HttpMethod,
 	}
 	stateJSON, _ := json.Marshal(newState)
 
 	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
+}
+
+// isAPIGatewayNotFound reports whether err means the object is already gone,
+// for example because its REST API was deleted first.
+func isAPIGatewayNotFound(err error) bool {
+	var nf *types.NotFoundException
+	return errors.As(err, &nf)
 }

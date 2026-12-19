@@ -42,7 +42,7 @@ func (p *Provider) applyFunction(ctx context.Context, req *pb.ApplyRequest) (*pb
 	}
 
 	var desired FunctionConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -101,7 +101,7 @@ func (p *Provider) applyLayer(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 	}
 
 	var desired LayerConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -164,7 +164,7 @@ func (p *Provider) applyPermission(ctx context.Context, req *pb.ApplyRequest) (*
 	}
 
 	var desired PermissionConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

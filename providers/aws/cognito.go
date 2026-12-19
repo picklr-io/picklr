@@ -71,7 +71,7 @@ func (p *Provider) applyUserPool(ctx context.Context, req *pb.ApplyRequest) (*pb
 	}
 
 	var desired UserPoolConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -194,7 +194,7 @@ func (p *Provider) applyUserPoolClient(ctx context.Context, req *pb.ApplyRequest
 	}
 
 	var desired UserPoolClientConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -294,7 +294,7 @@ func (p *Provider) applyIdentityPool(ctx context.Context, req *pb.ApplyRequest) 
 	}
 
 	var desired IdentityPoolConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

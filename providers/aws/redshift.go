@@ -45,7 +45,7 @@ func (p *Provider) applyRedshiftCluster(ctx context.Context, req *pb.ApplyReques
 	}
 
 	var desired RedshiftClusterConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -71,7 +71,7 @@ func (p *Provider) applyRedshiftCluster(ctx context.Context, req *pb.ApplyReques
 
 	_, err := p.redshiftClient.CreateCluster(ctx, input)
 	if err != nil {
-		// return nil, fmt.Errorf("failed to create cluster: %w", err)
+		return nil, fmt.Errorf("failed to create cluster: %w", err)
 	}
 
 	newState := RedshiftClusterState{Identifier: desired.ClusterIdentifier}

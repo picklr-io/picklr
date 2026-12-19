@@ -55,7 +55,7 @@ func (p *Provider) applyLogGroup(ctx context.Context, req *pb.ApplyRequest) (*pb
 	}
 
 	var desired LogGroupConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -104,7 +104,7 @@ func (p *Provider) applyAlarm(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 	}
 
 	var desired AlarmConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -156,7 +156,7 @@ func (p *Provider) applyDashboard(ctx context.Context, req *pb.ApplyRequest) (*p
 	}
 
 	var desired DashboardConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -201,7 +201,7 @@ func (p *Provider) applyLogStream(ctx context.Context, req *pb.ApplyRequest) (*p
 	}
 
 	var desired LogStreamConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

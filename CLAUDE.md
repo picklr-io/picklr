@@ -203,7 +203,7 @@ picklr validate examples/<example-name>/main.pkl
 
 ## Testing end to end
 
-`test/e2e` builds the binary and runs init → plan → apply → plan (no changes) → taint → destroy against the null provider, checks validation errors, and plans every example. It exits early (passing) when `pkl` is not installed. `docker_test.go` needs a Docker daemon; `aws_test.go` runs only when `PICKLR_TEST_AWS_ENDPOINT` points at an AWS emulator (CI runs moto as a service: `docker run -p 5000:5000 motoserver/moto`). AWS config structs' json tags must match the snake_case keys the PKL `properties` emit. CI (`.github/workflows/ci.yml`) installs pkl, so it always runs there.
+`test/e2e` builds the binary and runs init → plan → apply → plan (no changes) → taint → destroy against the null provider, checks validation errors, and plans every example. It exits early (passing) when `pkl` is not installed. `docker_test.go` needs a Docker daemon; `aws_test.go` runs only when `PICKLR_TEST_AWS_ENDPOINT` points at an AWS emulator (CI runs moto as a service: `docker run -p 5000:5000 motoserver/moto`). `aws_examples_test.go` applies, re-plans and destroys every `examples/aws-*` there too, copying non-Pkl files (e.g. Lambda zips) into the working directory. Both set `PICKLR_STRICT_DECODE=1`, which makes the AWS provider reject desired-config keys its Go structs don't know: json tags must match the snake_case keys the PKL `properties` emit. Examples must reference other resources with `ptr://` (not literal names or mock IDs) so dependencies order creates and deletes. CI (`.github/workflows/ci.yml`) installs pkl, so it always runs there.
 
 ## Releasing
 

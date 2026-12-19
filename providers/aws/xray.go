@@ -12,7 +12,7 @@ import (
 
 type XRayGroupConfig struct {
 	Name             string            `json:"name"`
-	FilterExpression string            `json:"filterExpression"`
+	FilterExpression string            `json:"filter_expression"`
 	Tags             map[string]string `json:"tags"`
 }
 
@@ -39,7 +39,7 @@ func (p *Provider) applyXRayGroup(ctx context.Context, req *pb.ApplyRequest) (*p
 	}
 
 	var desired XRayGroupConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -82,13 +82,13 @@ type SamplingRuleConfig struct {
 	Name          *string           `json:"name"`
 	ARN           *string           `json:"arn"`
 	Priority      int               `json:"priority"`
-	FixedRate     float64           `json:"fixedRate"`
-	ReservoirSize int               `json:"reservoirSize"`
+	FixedRate     float64           `json:"fixed_rate"`
+	ReservoirSize int               `json:"reservoir_size"`
 	Host          string            `json:"host"`
-	HTTPMethod    string            `json:"httpMethod"`
-	URLPath       string            `json:"urlPath"`
-	ServiceName   string            `json:"serviceName"`
-	ServiceType   string            `json:"serviceType"`
+	HTTPMethod    string            `json:"http_method"`
+	URLPath       string            `json:"url_path"`
+	ServiceName   string            `json:"service_name"`
+	ServiceType   string            `json:"service_type"`
 	Attributes    map[string]string `json:"attributes"`
 	Tags          map[string]string `json:"tags"`
 }
@@ -120,7 +120,7 @@ func (p *Provider) applySamplingRule(ctx context.Context, req *pb.ApplyRequest) 
 	}
 
 	var desired SamplingRuleConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

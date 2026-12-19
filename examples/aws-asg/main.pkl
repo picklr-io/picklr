@@ -26,6 +26,14 @@ aws {
   }
 
   // 2. Launch Template
+  securityGroups = new Listing {
+    new EC2.SecurityGroup {
+      name = "asg-web"
+      description = "Instances in the auto scaling group"
+      vpcId = "ptr://aws:EC2.Vpc/asg-vpc/id"
+    }
+  }
+
   launchTemplates = new Listing {
     new EC2.LaunchTemplate {
       name = "my-template"
@@ -34,8 +42,7 @@ aws {
       userData = "IyEvYmluL2Jhc2gKZWNobyAiaGVsbG8i" // Base64 "echo "hello""
 
       // New fields
-      iamInstanceProfile = new Mapping { ["arn"] = "arn:aws:iam::123:instance-profile/role" }
-      securityGroupIds = new Listing { "sg-123456" }
+      securityGroupIds = new Listing { "ptr://aws:EC2.SecurityGroup/asg-web/id" }
       blockDeviceMappings = new Listing {
         new EC2.BlockDeviceMapping {
           deviceName = "/dev/xvda"
@@ -53,12 +60,11 @@ aws {
   autoScalingGroups = new Listing {
     new AutoScaling.AutoScalingGroup {
       name = "my-asg"
-      launchTemplateName = "my-template"
+      launchTemplateName = "ptr://aws:EC2.LaunchTemplate/my-template/name"
       minSize = 1
       maxSize = 3
       desiredCapacity = 2
       vpcZoneIdentifier = new Listing { "ptr://aws:EC2.Subnet/asg-subnet-1/id" }
-      targetGroupArns = new Listing { "arn:aws:elasticloadbalancing:us-east-1:123:targetgroup/tg/123" }
     }
   }
 }

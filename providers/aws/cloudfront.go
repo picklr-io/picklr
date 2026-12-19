@@ -72,7 +72,7 @@ func (p *Provider) applyDistribution(ctx context.Context, req *pb.ApplyRequest) 
 	}
 
 	var desired DistributionConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

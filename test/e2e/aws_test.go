@@ -72,6 +72,8 @@ func TestLifecycle_AWS(t *testing.T) {
 	if endpoint == "" {
 		t.Skipf("set %s to an AWS emulator endpoint to run", awsEndpointEnv)
 	}
+	t.Setenv("PICKLR_STRICT_DECODE", "1")
+	resetEmulator(t, endpoint)
 	ctx := context.Background()
 	cfg, err := config.LoadDefaultConfig(ctx,
 		config.WithRegion("us-east-1"),

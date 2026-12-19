@@ -49,7 +49,7 @@ func (p *Provider) applySecret(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 	}
 
 	var desired SecretConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -88,7 +88,7 @@ func (p *Provider) applySecretVersion(ctx context.Context, req *pb.ApplyRequest)
 	}
 
 	var desired SecretVersionConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -114,9 +114,9 @@ func (p *Provider) applySecretVersion(ctx context.Context, req *pb.ApplyRequest)
 
 // SecretPolicy
 type SecretPolicyConfig struct {
-	SecretID          string `json:"secretId"`
-	ResourcePolicy    string `json:"resourcePolicy"`
-	BlockPublicPolicy bool   `json:"blockPublicPolicy"`
+	SecretID          string `json:"secret_id"`
+	ResourcePolicy    string `json:"resource_policy"`
+	BlockPublicPolicy bool   `json:"block_public_policy"`
 }
 
 type SecretPolicyState struct {
@@ -138,7 +138,7 @@ func (p *Provider) applySecretPolicy(ctx context.Context, req *pb.ApplyRequest) 
 	}
 
 	var desired SecretPolicyConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

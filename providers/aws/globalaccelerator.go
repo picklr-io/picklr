@@ -53,7 +53,7 @@ func (p *Provider) applyAccelerator(ctx context.Context, req *pb.ApplyRequest) (
 	}
 
 	var desired AcceleratorConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -118,7 +118,7 @@ func (p *Provider) applyGlobalAcceleratorListener(ctx context.Context, req *pb.A
 	}
 
 	var desired GlobalAcceleratorListenerConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -188,7 +188,7 @@ func (p *Provider) applyEndpointGroup(ctx context.Context, req *pb.ApplyRequest)
 	}
 
 	var desired EndpointGroupConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

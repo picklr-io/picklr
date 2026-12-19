@@ -17,7 +17,7 @@ aws {
     new KMS.Alias {
       name = "alias-my-key"
       aliasName = "alias/my-key"
-      targetKeyId = "key-123" // Mock ID
+      targetKeyId = "ptr://aws:KMS.Key/key/key_id"
     }
   }
 

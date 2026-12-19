@@ -40,7 +40,7 @@ func (p *Provider) applyAppConfigApplication(ctx context.Context, req *pb.ApplyR
 	}
 
 	var desired AppConfigApplicationConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -92,7 +92,7 @@ func (p *Provider) applyAppConfigEnvironment(ctx context.Context, req *pb.ApplyR
 	}
 
 	var desired AppConfigEnvironmentConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -146,7 +146,7 @@ func (p *Provider) applyAppConfigProfile(ctx context.Context, req *pb.ApplyReque
 	}
 
 	var desired AppConfigProfileConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

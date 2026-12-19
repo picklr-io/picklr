@@ -70,7 +70,7 @@ func (p *Provider) applyQueue(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 	}
 
 	var desired QueueConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -137,7 +137,7 @@ func (p *Provider) applyTopic(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 	}
 
 	var desired TopicConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -198,7 +198,7 @@ func (p *Provider) applySubscription(ctx context.Context, req *pb.ApplyRequest) 
 	}
 
 	var desired SubscriptionConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

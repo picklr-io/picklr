@@ -14,7 +14,7 @@ import (
 type AutoScalingGroupConfig struct {
 	Name           string `json:"auto_scaling_group_name"`
 	LaunchTemplate struct {
-		LaunchTemplateName *string `json:"launchTemplateName"`
+		LaunchTemplateName *string `json:"launch_template_name"`
 	} `json:"launch_template"`
 	MinSize           int      `json:"min_size"`
 	MaxSize           int      `json:"max_size"`
@@ -47,7 +47,7 @@ func (p *Provider) applyAutoScalingGroup(ctx context.Context, req *pb.ApplyReque
 	}
 
 	var desired AutoScalingGroupConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

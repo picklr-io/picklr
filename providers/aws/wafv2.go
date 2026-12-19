@@ -61,7 +61,7 @@ func (p *Provider) applyWebACL(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 	}
 
 	var desired WebACLConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -200,7 +200,7 @@ func (p *Provider) applyIPSet(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 	}
 
 	var desired IPSetConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -284,7 +284,7 @@ func (p *Provider) applyWAFRuleGroup(ctx context.Context, req *pb.ApplyRequest) 
 	}
 
 	var desired WAFRuleGroupConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

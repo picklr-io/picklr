@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/service/ecs"
 	"github.com/aws/aws-sdk-go-v2/service/ecs/types"
@@ -11,7 +12,7 @@ import (
 )
 
 type ClusterConfig struct {
-	ClusterName string `json:"clusterName"`
+	ClusterName string `json:"cluster_name"`
 }
 
 type ClusterState struct {
@@ -21,10 +22,10 @@ type ClusterState struct {
 
 type TaskDefinitionConfig struct {
 	Family               string                `json:"family"`
-	NetworkMode          string                `json:"networkMode"`
+	NetworkMode          string                `json:"network_mode"`
 	Cpu                  string                `json:"cpu"`
 	Memory               string                `json:"memory"`
-	ContainerDefinitions []ContainerDefinition `json:"containerDefinitions"`
+	ContainerDefinitions []ContainerDefinition `json:"container_definitions"`
 }
 
 type ContainerDefinition struct {
@@ -47,30 +48,45 @@ type TaskDefinitionState struct {
 }
 
 type ServiceConfig struct {
-	ServiceName          string                `json:"serviceName"`
+	ServiceName          string                `json:"service_name"`
 	Cluster              string                `json:"cluster"`
-	TaskDefinition       string                `json:"taskDefinition"`
-	DesiredCount         int                   `json:"desiredCount"`
-	LaunchType           string                `json:"launchType"`
-	NetworkConfiguration *NetworkConfiguration `json:"networkConfiguration"`
-	LoadBalancers        []LoadBalancer        `json:"loadBalancers"`
+	TaskDefinition       string                `json:"task_definition"`
+	DesiredCount         int                   `json:"desired_count"`
+	LaunchType           string                `json:"launch_type"`
+	NetworkConfiguration *NetworkConfiguration `json:"network_configuration"`
+	LoadBalancers        []LoadBalancer        `json:"load_balancers"`
 }
 
 type NetworkConfiguration struct {
 	Subnets        []string `json:"subnets"`
-	SecurityGroups []string `json:"securityGroups"`
-	AssignPublicIp bool     `json:"assignPublicIp"`
+	SecurityGroups []string `json:"security_groups"`
+	AssignPublicIp bool     `json:"assign_public_ip"`
 }
 
 type LoadBalancer struct {
-	TargetGroupArn string `json:"targetGroupArn"`
-	ContainerName  string `json:"containerName"`
-	ContainerPort  int    `json:"containerPort"`
+	TargetGroupArn string `json:"target_group_arn"`
+	ContainerName  string `json:"container_name"`
+	ContainerPort  int    `json:"container_port"`
 }
 
 type ServiceState struct {
-	Name string `json:"name"`
-	ARN  string `json:"arn"`
+	Name    string `json:"name"`
+	ARN     string `json:"arn"`
+	Cluster string `json:"cluster,omitempty"`
+}
+
+// serviceCluster returns the cluster a service belongs to: the recorded one,
+// else the one in a long-format service ARN (…:service/<cluster>/<name>).
+func serviceCluster(s ServiceState) *string {
+	if s.Cluster != "" {
+		return &s.Cluster
+	}
+	if i := strings.Index(s.ARN, ":service/"); i >= 0 {
+		if parts := strings.Split(s.ARN[i+len(":service/"):], "/"); len(parts) == 2 {
+			return &parts[0]
+		}
+	}
+	return nil
 }
 
 func (p *Provider) applyCluster(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
@@ -91,7 +107,7 @@ func (p *Provider) applyCluster(ctx context.Context, req *pb.ApplyRequest) (*pb.
 	}
 
 	var desired ClusterConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -129,7 +145,7 @@ func (p *Provider) applyTaskDefinition(ctx context.Context, req *pb.ApplyRequest
 	}
 
 	var desired TaskDefinitionConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -184,8 +200,8 @@ func (p *Provider) applyService(ctx context.Context, req *pb.ApplyRequest) (*pb.
 			// Simplified: Assuming we can find it or it's not strictly required if we destroy cluster.
 			_, err := p.ecsClient.DeleteService(ctx, &ecs.DeleteServiceInput{
 				Service: &prior.Name,
-				// Cluster: ???,
-				Force: func(b bool) *bool { return &b }(true),
+				Cluster: serviceCluster(prior),
+				Force:   func(b bool) *bool { return &b }(true),
 			})
 			if err != nil {
 				return nil, fmt.Errorf("failed to delete service: %w", err)
@@ -195,7 +211,7 @@ func (p *Provider) applyService(ctx context.Context, req *pb.ApplyRequest) (*pb.
 	}
 
 	var desired ServiceConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -239,8 +255,9 @@ func (p *Provider) applyService(ctx context.Context, req *pb.ApplyRequest) (*pb.
 	}
 
 	newState := ServiceState{
-		Name: *resp.Service.ServiceName,
-		ARN:  *resp.Service.ServiceArn,
+		Name:    *resp.Service.ServiceName,
+		ARN:     *resp.Service.ServiceArn,
+		Cluster: desired.Cluster,
 	}
 	stateJSON, _ := json.Marshal(newState)
 

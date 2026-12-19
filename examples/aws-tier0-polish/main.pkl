@@ -65,7 +65,7 @@ aws {
   instanceProfiles = new Listing {
     new IAM.InstanceProfile {
       name = "example-instance-profile"
-      role = "example-role-for-profile"
+      role = "ptr://aws:IAM.Role/example-role-for-profile/name"
     }
   }
 
@@ -80,7 +80,7 @@ aws {
   bucketPolicies = new Listing {
     new S3.BucketPolicy {
       name = "picklr-polish-bucket-123456-2"
-      bucket = "picklr-polish-bucket-123456"
+      bucket = "ptr://aws:S3.Bucket/picklr-polish-bucket-123456/name"
       policy =
         """
         {

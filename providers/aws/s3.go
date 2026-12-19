@@ -38,7 +38,7 @@ func (p *Provider) planBucket(ctx context.Context, req *pb.PlanRequest) (*pb.Pla
 	}
 
 	var desired BucketConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
 	}
 
@@ -95,7 +95,7 @@ func (p *Provider) applyBucket(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 	}
 
 	var desired BucketConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
 	}
 
@@ -160,7 +160,7 @@ func (p *Provider) applyBucketPolicy(ctx context.Context, req *pb.ApplyRequest) 
 	}
 
 	var desired BucketPolicyConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -210,7 +210,7 @@ func (p *Provider) applyBucketLifecycle(ctx context.Context, req *pb.ApplyReques
 	}
 
 	var desired BucketLifecycleConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -274,7 +274,7 @@ func (p *Provider) applyBucketNotification(ctx context.Context, req *pb.ApplyReq
 	}
 
 	var desired BucketNotificationConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

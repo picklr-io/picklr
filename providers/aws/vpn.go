@@ -42,7 +42,7 @@ func (p *Provider) applyVpnGateway(ctx context.Context, req *pb.ApplyRequest) (*
 	}
 
 	var desired VpnGatewayConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -129,7 +129,7 @@ func (p *Provider) applyCustomerGateway(ctx context.Context, req *pb.ApplyReques
 	}
 
 	var desired CustomerGatewayConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -210,7 +210,7 @@ func (p *Provider) applyVpnConnection(ctx context.Context, req *pb.ApplyRequest)
 	}
 
 	var desired VpnConnectionConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

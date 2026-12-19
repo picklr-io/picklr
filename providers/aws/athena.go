@@ -39,7 +39,7 @@ func (p *Provider) applyWorkgroup(ctx context.Context, req *pb.ApplyRequest) (*p
 	}
 
 	var desired WorkgroupConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
@@ -54,8 +54,7 @@ func (p *Provider) applyWorkgroup(ctx context.Context, req *pb.ApplyRequest) (*p
 		Tags:        tags,
 	})
 	if err != nil {
-		// Ignore if already exists logic or real error handling
-		// return nil, fmt.Errorf("failed to create workgroup: %w", err)
+		return nil, fmt.Errorf("failed to create workgroup: %w", err)
 	}
 
 	newState := WorkgroupState{
@@ -96,7 +95,7 @@ func (p *Provider) applyNamedQuery(ctx context.Context, req *pb.ApplyRequest) (*
 	}
 
 	var desired NamedQueryConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

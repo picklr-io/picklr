@@ -11,8 +11,8 @@ import (
 )
 
 type RepositoryConfig struct {
-	RepositoryName     string `json:"repositoryName"`
-	ImageTagMutability string `json:"imageTagMutability"`
+	RepositoryName     string `json:"repository_name"`
+	ImageTagMutability string `json:"image_tag_mutability"`
 }
 
 type RepositoryState struct {
@@ -39,7 +39,7 @@ func (p *Provider) applyRepository(ctx context.Context, req *pb.ApplyRequest) (*
 	}
 
 	var desired RepositoryConfig
-	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
+	if err := decodeDesired(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 

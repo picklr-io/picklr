@@ -41,6 +41,9 @@ func backendSettings(ctx context.Context, wd string, evaluator *eval.Evaluator, 
 		}
 	}
 	if cfg != nil {
+		if err := checkBackendChange(ctx, wd, evaluator, cfg.StateBackend); err != nil {
+			return nil, err
+		}
 		if err := recordBackend(wd, cfg.StateBackend); err != nil {
 			return nil, err
 		}
@@ -101,4 +104,70 @@ func isLocalBackend(settings map[string]string) bool {
 	}
 	t := settings["type"]
 	return (t == "" || t == "local") && (settings["path"] == "" || settings["path"] == state.DefaultLocalPath)
+}
+
+// sameBackend reports whether two backend settings name the same state
+// location; nil means the default local file.
+func sameBackend(a, b map[string]string) bool {
+	if isLocalBackend(a) && isLocalBackend(b) {
+		return true
+	}
+	return maps.Equal(a, b)
+}
+
+// describeBackend names a backend's state location for messages, without
+// credentials.
+func describeBackend(settings map[string]string) string {
+	switch settings["type"] {
+	case "s3":
+		return fmt.Sprintf("s3://%s/%s", settings["bucket"], settings["key"])
+	case "gcs":
+		return fmt.Sprintf("gs://%s/%s", settings["bucket"], settings["prefix"])
+	case "http":
+		return settings["address"]
+	default:
+		if p := settings["path"]; p != "" {
+			return p
+		}
+		return state.DefaultLocalPath
+	}
+}
+
+// errBackendChanged stops commands from silently starting over with the new
+// backend's (usually empty) state when the configuration's backend changes
+// while the previous one still holds resources.
+type errBackendChanged struct {
+	from, to  string
+	resources int
+}
+
+func (e *errBackendChanged) Error() string {
+	return fmt.Sprintf("the state backend changed from %s to %s, but %s still holds %d resource(s).\n"+
+		"Run `picklr state migrate` to copy that state to the new backend, or change the backend back", e.from, e.to, e.from, e.resources)
+}
+
+// checkBackendChange compares the configured backend with the one state was
+// last kept in (the record, or the local file when there is none).
+func checkBackendChange(ctx context.Context, wd string, evaluator *eval.Evaluator, next map[string]string) error {
+	prev, err := readBackendRecord(wd)
+	if err != nil {
+		return err
+	}
+	if sameBackend(prev, next) {
+		return nil
+	}
+	old, err := state.Open(prev, wd, currentWorkspace(), evaluator)
+	if err != nil {
+		return fmt.Errorf("the state backend changed from %s to %s, and the previous one can't be opened to check for state: %w",
+			describeBackend(prev), describeBackend(next), err)
+	}
+	st, err := old.Read(ctx)
+	if err != nil {
+		return fmt.Errorf("the state backend changed from %s to %s, and the previous state can't be read: %w",
+			describeBackend(prev), describeBackend(next), err)
+	}
+	if len(st.Resources) == 0 {
+		return nil
+	}
+	return &errBackendChanged{from: describeBackend(prev), to: describeBackend(next), resources: len(st.Resources)}
 }

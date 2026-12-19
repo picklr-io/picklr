@@ -150,11 +150,10 @@ func (b *httpBackend) Lock() error {
 		return nil
 	}
 
-	who, _ := os.Hostname()
 	info := &httpLockInfo{
 		ID:        NewLineage(),
 		Operation: "picklr",
-		Who:       fmt.Sprintf("pid %d@%s", os.Getpid(), who),
+		Who:       lockOwner(),
 		Created:   time.Now().UTC().Format(time.RFC3339),
 		Path:      b.address,
 	}
@@ -171,12 +170,11 @@ func (b *httpBackend) Lock() error {
 		b.lock = info
 		return nil
 	case http.StatusLocked, http.StatusConflict:
-		holder := ""
 		var existing httpLockInfo
-		if data, err := io.ReadAll(resp.Body); err == nil && json.Unmarshal(data, &existing) == nil && existing.ID != "" {
-			holder = fmt.Sprintf(" (lock %s held by %s since %s)", existing.ID, existing.Who, existing.Created)
+		if data, err := io.ReadAll(resp.Body); err == nil {
+			_ = json.Unmarshal(data, &existing)
 		}
-		return fmt.Errorf("state is locked by another process%s. If this is an error, release the lock on the server at %s", holder, b.lockAddress)
+		return &LockedError{ID: existing.ID, Who: existing.Who, Created: existing.Created}
 	default:
 		return fmt.Errorf("failed to lock state at %s: %s%s", b.lockAddress, resp.Status, responseDetail(resp))
 	}
@@ -186,7 +184,19 @@ func (b *httpBackend) Unlock() error {
 	if b.lock == nil || b.unlockAddress == "" {
 		return nil
 	}
-	body, _ := json.Marshal(b.lock)
+	return b.unlock(b.lock)
+}
+
+// ForceUnlock sends the unlock request for another process's lock.
+func (b *httpBackend) ForceUnlock(id string) error {
+	if b.unlockAddress == "" {
+		return fmt.Errorf("the http backend has no lockAddress, so state is never locked")
+	}
+	return b.unlock(&httpLockInfo{ID: id})
+}
+
+func (b *httpBackend) unlock(info *httpLockInfo) error {
+	body, _ := json.Marshal(info)
 	resp, err := b.do(context.Background(), b.unlockMethod, b.unlockAddress, body)
 	if err != nil {
 		return fmt.Errorf("failed to unlock state at %s: %w", b.unlockAddress, err)

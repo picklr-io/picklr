@@ -162,11 +162,10 @@ func (b *gcsBackend) Write(ctx context.Context, state *ir.State) error {
 func (b *gcsBackend) Lock() error {
 	ctx := context.Background()
 	lockObject := b.object + ".lock"
-	who, _ := os.Hostname()
 	info := &httpLockInfo{
 		ID:        NewLineage(),
 		Operation: "picklr",
-		Who:       fmt.Sprintf("pid %d@%s", os.Getpid(), who),
+		Who:       lockOwner(),
 		Created:   time.Now().UTC().Format(time.RFC3339),
 		Path:      b.location(),
 	}
@@ -190,15 +189,11 @@ func (b *gcsBackend) Lock() error {
 		b.lockGen, b.lockInfo = meta.Generation, info
 		return nil
 	case http.StatusPreconditionFailed:
-		holder := ""
-		if r, err := b.do(ctx, http.MethodGet, b.objectURL(lockObject)+"?alt=media", nil); err == nil {
-			var existing httpLockInfo
-			if json.NewDecoder(r.Body).Decode(&existing) == nil && existing.ID != "" {
-				holder = fmt.Sprintf(" (lock %s held by %s since %s)", existing.ID, existing.Who, existing.Created)
-			}
-			r.Body.Close()
+		existing, _, _ := b.readLock(ctx)
+		if existing == nil {
+			existing = &httpLockInfo{}
 		}
-		return fmt.Errorf("state is locked by another process%s. If this is an error, delete gs://%s/%s", holder, b.bucket, lockObject)
+		return &LockedError{ID: existing.ID, Who: existing.Who, Created: existing.Created}
 	default:
 		return fmt.Errorf("failed to lock state at %s: %s%s", b.location(), resp.Status, responseDetail(resp))
 	}
@@ -219,5 +214,64 @@ func (b *gcsBackend) Unlock() error {
 		return fmt.Errorf("failed to unlock state at %s: %s%s", b.location(), resp.Status, responseDetail(resp))
 	}
 	b.lockInfo, b.lockGen = nil, ""
+	return nil
+}
+
+// readLock returns the lock object's contents and generation, or nil when
+// state isn't locked.
+func (b *gcsBackend) readLock(ctx context.Context) (*httpLockInfo, string, error) {
+	lockObject := b.object + ".lock"
+	resp, err := b.do(ctx, http.MethodGet, b.objectURL(lockObject), nil)
+	if err != nil {
+		return nil, "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, "", nil
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, "", fmt.Errorf("%s%s", resp.Status, responseDetail(resp))
+	}
+	var meta struct {
+		Generation string `json:"generation"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&meta); err != nil {
+		return nil, "", err
+	}
+
+	data, err := b.do(ctx, http.MethodGet, b.objectURL(lockObject)+"?alt=media&generation="+url.QueryEscape(meta.Generation), nil)
+	if err != nil {
+		return nil, "", err
+	}
+	defer data.Body.Close()
+	var info httpLockInfo
+	if err := json.NewDecoder(data.Body).Decode(&info); err != nil {
+		return nil, "", fmt.Errorf("unreadable lock object: %w", err)
+	}
+	return &info, meta.Generation, nil
+}
+
+// ForceUnlock deletes the lock object if it holds the given lock ID.
+func (b *gcsBackend) ForceUnlock(id string) error {
+	ctx := context.Background()
+	info, gen, err := b.readLock(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to read the lock on %s: %w", b.location(), err)
+	}
+	if info == nil {
+		return fmt.Errorf("state is not locked")
+	}
+	if info.ID != id {
+		return fmt.Errorf("the state lock has ID %q, not %q", info.ID, id)
+	}
+	address := b.objectURL(b.object+".lock") + "?ifGenerationMatch=" + url.QueryEscape(gen)
+	resp, err := b.do(ctx, http.MethodDelete, address, nil)
+	if err != nil {
+		return fmt.Errorf("failed to unlock state at %s: %w", b.location(), err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("failed to unlock state at %s: %s%s", b.location(), resp.Status, responseDetail(resp))
+	}
 	return nil
 }

@@ -21,6 +21,10 @@ type Backend interface {
 
 	// Unlock releases the lock on the state.
 	Unlock() error
+
+	// ForceUnlock releases a lock another process holds, given the ID its
+	// LockedError reported.
+	ForceUnlock(id string) error
 }
 
 // BackendConfig holds configuration for a state backend.

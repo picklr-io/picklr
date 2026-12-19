@@ -46,6 +46,7 @@ func init() {
 	rootCmd.AddCommand(applyCmd)
 	rootCmd.AddCommand(destroyCmd)
 	rootCmd.AddCommand(stateCmd)
+	rootCmd.AddCommand(forceUnlockCmd)
 	rootCmd.AddCommand(importCmd)
 	rootCmd.AddCommand(outputCmd)
 	rootCmd.AddCommand(showCmd)

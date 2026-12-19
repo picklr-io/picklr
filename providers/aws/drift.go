@@ -49,6 +49,8 @@ var inputReaders = map[string]inputReader{
 	"aws:ELBv2.TargetGroup":     readTargetGroupInputs,
 	"aws:SSM.Parameter":         readSSMParameterInputs,
 	"aws:SecretsManager.Secret": readSecretInputs,
+	"aws:IAM.Policy":            readPolicyInputs,
+	"aws:KMS.Key":               readKeyInputs,
 	"aws:EC2.Instance":          readInstanceInputs,
 }
 

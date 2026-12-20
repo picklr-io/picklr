@@ -293,6 +293,8 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:EC2.VpcEndpoint` | `policy` when configured; `route_table_ids`, `subnet_ids` and `security_group_ids` when not references; `tags` when configured |
 | `aws:RDS.DBParameterGroup` | `parameters` (the values of parameters set on the group) and `tags` |
 | `aws:RDS.DBSubnetGroup` | `description` when configured, `subnet_ids` unless they are references, and `tags` |
+| `aws:EC2.Vpc` | `enable_dns_support` and `enable_dns_hostnames` when configured, and `tags` |
+| `aws:EC2.NetworkAcl` | `ingress` and `egress` entries (not the default deny-all entries) and `tags` |
 | `aws:Redshift.Cluster` | `node_type`, `cluster_type`; `number_of_nodes` and `tags` when configured (not the password) |
 | `aws:APIGatewayV2.Api` | `api_name`, `cors_configuration`, `disable_execute_api_endpoint`; `description` and `tags` when configured |
 | `aws:Cognito.UserPool` | `allow_user_self_sign_up`, `mfa_configuration`; `password_policy`, `auto_verified_attributes`, `email_configuration` and `tags` when configured |

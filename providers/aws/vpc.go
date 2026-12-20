@@ -11,8 +11,10 @@ import (
 )
 
 type VpcConfig struct {
-	CidrBlock string            `json:"cidr_block"`
-	Tags      map[string]string `json:"tags"`
+	CidrBlock          string            `json:"cidr_block"`
+	EnableDnsSupport   *bool             `json:"enable_dns_support"`
+	EnableDnsHostnames *bool             `json:"enable_dns_hostnames"`
+	Tags               map[string]string `json:"tags"`
 }
 
 type VpcState struct {
@@ -89,6 +91,10 @@ func (p *Provider) applyVpc(ctx context.Context, req *pb.ApplyRequest) (*pb.Appl
 			Resources: []string{*resp.Vpc.VpcId},
 			Tags:      tags,
 		})
+	}
+
+	if err := p.setVpcDNS(ctx, *resp.Vpc.VpcId, VpcConfig{}, desired); err != nil {
+		return nil, err
 	}
 
 	newState := VpcState{

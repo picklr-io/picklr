@@ -377,44 +377,13 @@ func (p *Provider) applyNetworkAcl(ctx context.Context, req *pb.ApplyRequest) (*
 	}
 	aclID := resp.NetworkAcl.NetworkAclId
 
-	// Helper to create entry
-	createEntry := func(entry NetworkAclEntry, egress bool) error {
-		ruleAction := types.RuleAction(entry.RuleAction) // allow | deny
-		protocol := entry.Protocol
-		cidr := entry.CidrBlock
-		ruleNum := int32(entry.RuleNumber)
-		portRange := &types.PortRange{
-			From: func(i int32) *int32 { return &i }(int32(entry.FromPort)),
-			To:   func(i int32) *int32 { return &i }(int32(entry.ToPort)),
-		}
-		if entry.FromPort == 0 && entry.ToPort == 0 {
-			if protocol == "-1" {
-				portRange = nil
-			}
-		}
-
-		_, err := p.ec2Client.CreateNetworkAclEntry(ctx, &ec2.CreateNetworkAclEntryInput{
-			NetworkAclId: aclID,
-			RuleNumber:   &ruleNum,
-			Protocol:     &protocol,
-			RuleAction:   ruleAction,
-			CidrBlock:    &cidr,
-			Egress:       &egress,
-			PortRange:    portRange,
-		})
-		return err
-	}
-
-	// Ingress
 	for _, entry := range desired.Ingress {
-		if err := createEntry(entry, false); err != nil {
+		if _, err := p.ec2Client.CreateNetworkAclEntry(ctx, entry.createInput(*aclID, false)); err != nil {
 			return nil, fmt.Errorf("failed to create ingress entry %d: %w", entry.RuleNumber, err)
 		}
 	}
-
-	// Egress
 	for _, entry := range desired.Egress {
-		if err := createEntry(entry, true); err != nil {
+		if _, err := p.ec2Client.CreateNetworkAclEntry(ctx, entry.createInput(*aclID, true)); err != nil {
 			return nil, fmt.Errorf("failed to create egress entry %d: %w", entry.RuleNumber, err)
 		}
 	}

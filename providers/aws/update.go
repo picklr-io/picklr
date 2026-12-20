@@ -269,6 +269,16 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("description", "subnet_ids"),
 		update: (*Provider).updateDBSubnetGroup,
 	},
+	// Tags are added by the EC2 tag updater (ec2Tagged).
+	"aws:EC2.Vpc": {
+		attrs:  attrSet("enable_dns_support", "enable_dns_hostnames"),
+		update: (*Provider).updateVpc,
+	},
+	// Tags are added by the EC2 tag updater (ec2Tagged).
+	"aws:EC2.NetworkAcl": {
+		attrs:  attrSet("ingress", "egress"),
+		update: (*Provider).updateNetworkAcl,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

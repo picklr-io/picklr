@@ -65,6 +65,8 @@ var inputReaders = map[string]inputReader{
 	"aws:Kinesis.Stream":              readStreamInputs,
 	"aws:EC2.Volume":                  readVolumeInputs,
 	"aws:EC2.Subnet":                  readSubnetInputs,
+	"aws:EC2.Vpc":                     readVpcInputs,
+	"aws:EC2.NetworkAcl":              readNetworkAclInputs,
 	"aws:EventBridge.Rule":            readRuleInputs,
 	"aws:StepFunctions.StateMachine":  readStateMachineInputs,
 	"aws:CloudTrail.Trail":            readTrailInputs,

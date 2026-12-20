@@ -232,6 +232,10 @@ Changing a launch template's settings saves them as a new version and makes it t
 
 A DB parameter group's `parameters` change in place: changed values and apply methods are set with `ModifyDBParameterGroup` (20 per call), and parameters removed from the configuration go back to the family's defaults with `ResetDBParameterGroup`, so instances using the group keep it. A DB subnet group's `subnetIds` and the new `description` (defaulting to the group's name, as before) change in place with `ModifyDBSubnetGroup`. The name and family force new groups.
 
+### VPC DNS settings and network ACL entries
+
+The new VPC settings `enableDnsSupport` and `enableDnsHostnames` change in place with `ModifyVpcAttribute` (support is turned on before hostnames and off after them, since hostnames need it); removing one returns it to AWS's default (support on, hostnames off). A network ACL's `ingress` and `egress` entries change in place against the live ACL: entries are matched by rule number, then created, replaced or deleted, so the ACL keeps its ID and subnet associations. Protocol names (`tcp`, `udp`, `icmp`, `all`) match the numbers AWS reports. The VPC's CIDR block and the ACL's VPC force new resources.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

@@ -54,6 +54,7 @@ var inputReaders = map[string]inputReader{
 	"aws:KMS.Key":                    readKeyInputs,
 	"aws:ECR.Repository":             readRepositoryInputs,
 	"aws:EC2.Instance":               readInstanceInputs,
+	"aws:OpenSearch.Domain":          readOpenSearchDomainInputs,
 	"aws:CloudFront.Distribution":    readDistributionInputs,
 	"aws:Kinesis.Stream":             readStreamInputs,
 	"aws:EC2.Volume":                 readVolumeInputs,

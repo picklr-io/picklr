@@ -145,6 +145,11 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("map_public_ip_on_launch"),
 		update: (*Provider).updateSubnet,
 	},
+	// Tags are added by the domain's tagger (registerTaggers).
+	"aws:OpenSearch.Domain": {
+		attrs:  attrSet("cluster_config", "ebs_options"),
+		update: (*Provider).updateOpenSearchDomain,
+	},
 	"aws:SNS.Subscription": {
 		attrs:  attrSet("filter_policy", "filter_policy_scope", "raw_message_delivery", "redrive_policy"),
 		update: (*Provider).updateSubscription,

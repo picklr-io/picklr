@@ -149,6 +149,10 @@ Growing a volume's `size` or changing its `volumeType` modifies it in place (`Mo
 
 A distribution's `enabled`, `priceClass`, `origins`, `defaultCacheBehavior` and `orderedCacheBehaviors` change in place, so it keeps its ID and `*.cloudfront.net` domain name (and any DNS records pointing at it). Picklr applies the change to the distribution's current configuration, keeping settings it doesn't manage, and CloudFront then deploys it to the edge in the background, which can take several minutes. Destroying an enabled distribution disables it and waits for that to deploy before deleting it.
 
+### OpenSearch domains
+
+A domain's `clusterConfig` (instance type and count, dedicated masters, zone awareness) and `ebsOptions` (volume size, type, IOPS) change in place, keeping its data and endpoint. Picklr lays the keys you set over the domain's live settings, so settings you leave out keep their values. OpenSearch applies the change with a blue/green deployment that can take a while on large domains. The domain name and engine version force a new domain.
+
 ### SNS subscriptions
 
 A subscription's `filterPolicy`, `filterPolicyScope`, `rawMessageDelivery` and `redrivePolicy` are set when it is created and change in place afterwards, so the endpoint doesn't need to confirm again. Removing `filterPolicy` delivers every message again. The topic, protocol and endpoint force a new subscription.

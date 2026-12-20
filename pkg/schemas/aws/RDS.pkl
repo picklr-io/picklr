@@ -62,6 +62,9 @@ class DBSubnetGroup extends Resource.Resource {
   /// The name of the DB subnet group.
   name: String
 
+  /// The description of the DB subnet group (defaults to its name).
+  description: String?
+
   /// A list of VPC subnet IDs.
   subnetIds: Listing<String>
 
@@ -70,6 +73,7 @@ class DBSubnetGroup extends Resource.Resource {
 
   properties = new {
     ["name"] = name
+    ["description"] = description
     ["subnet_ids"] = subnetIds.toList()
     ["tags"] = tags
   }

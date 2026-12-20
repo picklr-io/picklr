@@ -259,6 +259,16 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("route_table_ids", "subnet_ids", "security_group_ids", "policy"),
 		update: (*Provider).updateVpcEndpoint,
 	},
+	// Tags are added by the group's tagger (registerTaggers).
+	"aws:RDS.DBParameterGroup": {
+		attrs:  attrSet("parameters"),
+		update: (*Provider).updateDBParameterGroup,
+	},
+	// Tags are added by the group's tagger (registerTaggers).
+	"aws:RDS.DBSubnetGroup": {
+		attrs:  attrSet("description", "subnet_ids"),
+		update: (*Provider).updateDBSubnetGroup,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

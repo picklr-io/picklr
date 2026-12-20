@@ -208,6 +208,10 @@ A health check's `ipAddress`, `fullyQualifiedDomainName`, `port`, `resourcePath`
 
 Changing a KMS alias's `targetKeyId` points the alias at the new key with `UpdateAlias`, so callers that encrypt with the alias use the new key from then on (data encrypted under the old key still decrypts with it). Picklr records the key it applied, so drift is detected even when the target is a `ptr://` reference. A secret policy's `resourcePolicy` and `blockPublicPolicy` change in place with `PutResourcePolicy`. The alias name and the secret force new resources.
 
+### S3 bucket policies, lifecycle rules and notifications
+
+A bucket policy's `policy`, a bucket lifecycle's `rules` and a bucket notification's `lambdaFunctionConfigurations` change in place with the same `Put` call that creates them, which replaces the whole configuration, so there's no moment without a policy, rules or notifications as there was when Picklr deleted and recreated them. The bucket forces a new resource. A policy or notification configuration deleted outside Picklr reads as deleted, and the next apply creates it again.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

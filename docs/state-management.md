@@ -283,6 +283,9 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:Route53.HealthCheck` | `failure_threshold`; `ip_address`, `fully_qualified_domain_name`, `resource_path` and `port` when configured |
 | `aws:KMS.Alias` | `target_key_id` (compared with the key applied last when it is a reference) |
 | `aws:SecretsManager.SecretPolicy` | `resource_policy` (not `block_public_policy`) |
+| `aws:S3.BucketPolicy` | `policy` |
+| `aws:S3.BucketLifecycle` | `rules` |
+| `aws:S3.BucketNotification` | `lambda_function_configurations` (not when a function ARN is a reference) |
 | `aws:Redshift.Cluster` | `node_type`, `cluster_type`; `number_of_nodes` and `tags` when configured (not the password) |
 | `aws:APIGatewayV2.Api` | `api_name`, `cors_configuration`, `disable_execute_api_endpoint`; `description` and `tags` when configured |
 | `aws:Cognito.UserPool` | `allow_user_self_sign_up`, `mfa_configuration`; `password_policy`, `auto_verified_attributes`, `email_configuration` and `tags` when configured |

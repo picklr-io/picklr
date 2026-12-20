@@ -262,37 +262,11 @@ func (p *Provider) applyListenerRule(ctx context.Context, req *pb.ApplyRequest) 
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
-	var actions []types.Action
-	for _, a := range desired.Actions {
-		actions = append(actions, types.Action{
-			Type:           types.ActionTypeEnum(a.Type),
-			TargetGroupArn: &a.TargetGroupArn,
-		})
-	}
-
-	var conditions []types.RuleCondition
-	for _, c := range desired.Conditions {
-		cond := types.RuleCondition{}
-		if c.Field != nil {
-			cond.Field = c.Field
-		}
-		if len(c.Values) > 0 {
-			cond.Values = c.Values
-		}
-		if c.HostHeaderConfig != nil {
-			cond.HostHeaderConfig = &types.HostHeaderConditionConfig{Values: c.HostHeaderConfig.Values}
-		}
-		if c.PathPatternConfig != nil {
-			cond.PathPatternConfig = &types.PathPatternConditionConfig{Values: c.PathPatternConfig.Values}
-		}
-		conditions = append(conditions, cond)
-	}
-
 	input := &elasticloadbalancingv2.CreateRuleInput{
 		ListenerArn: &desired.ListenerArn,
 		Priority:    func(i int32) *int32 { return &i }(int32(desired.Priority)),
-		Actions:     actions,
-		Conditions:  conditions,
+		Actions:     desired.actions(),
+		Conditions:  desired.conditions(),
 	}
 
 	resp, err := p.elbv2Client.CreateRule(ctx, input)

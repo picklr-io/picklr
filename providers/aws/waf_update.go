@@ -146,3 +146,59 @@ func optional(s string) *string {
 	}
 	return &s
 }
+
+// updateIPSet changes an IP set's addresses and description with UpdateIPSet,
+// which replaces both, after reading the current lock token. Rules that use
+// the set see the new addresses at once. Tags change through its tagger.
+func (p *Provider) updateIPSet(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
+	var prior, desired IPSetConfig
+	var state IPSetState
+	if err := decodeUpdate(req, &prior, &desired, &state); err != nil {
+		return nil, err
+	}
+	scope := wafScopeOf(desired.Scope)
+	live, err := p.wafv2Client.GetIPSet(ctx, &wafv2.GetIPSetInput{Id: &state.Id, Name: &state.Name, Scope: scope})
+	if err != nil {
+		return nil, fmt.Errorf("failed to read IP set: %w", err)
+	}
+	addresses := desired.Addresses
+	if addresses == nil {
+		addresses = []string{}
+	}
+	out, err := p.wafv2Client.UpdateIPSet(ctx, &wafv2.UpdateIPSetInput{
+		Id:          &state.Id,
+		Name:        &state.Name,
+		Scope:       scope,
+		LockToken:   live.LockToken,
+		Addresses:   addresses,
+		Description: optional(desired.Description),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to update IP set: %w", err)
+	}
+	state.LockToken = aws.ToString(out.NextLockToken)
+	return marshalNewState(state)
+}
+
+// readIPSetInputs reads an IP set's live addresses (compared as a set, in the
+// configured order) and description.
+func readIPSetInputs(p *Provider, ctx context.Context, id string, state, inputs map[string]any) (map[string]any, error) {
+	s := stateAttrs(state)
+	out, err := p.wafv2Client.GetIPSet(ctx, &wafv2.GetIPSetInput{Id: aws.String(id), Name: aws.String(s.get("name")), Scope: wafScope(s.get("arn"))})
+	if err != nil {
+		if ok, ferr := found(err); !ok && ferr == nil {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if out.IPSet == nil {
+		return nil, nil
+	}
+	live := map[string]any{
+		"description": unlessDefault(aws.ToString(out.IPSet.Description), "", inputs["description"]),
+	}
+	if !hasReference(inputs["addresses"]) {
+		live["addresses"] = liveList(out.IPSet.Addresses, inputs["addresses"])
+	}
+	return live, nil
+}

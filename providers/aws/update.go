@@ -192,6 +192,11 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 			"metric_name", "sampled_requests_enabled"),
 		update: (*Provider).updateWebACL,
 	},
+	// Tags are added by the IP set's tagger (registerTaggers).
+	"aws:WAFv2.IPSet": {
+		attrs:  attrSet("addresses", "description"),
+		update: (*Provider).updateIPSet,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

@@ -126,8 +126,9 @@ type TargetConfig struct {
 	Rule         string  `json:"Rule"`
 	EventBusName *string `json:"EventBusName"`
 	Targets      []struct {
-		Id  string `json:"Id"`
-		Arn string `json:"Arn"`
+		Id    string  `json:"Id"`
+		Arn   string  `json:"Arn"`
+		Input *string `json:"Input"`
 	} `json:"Targets"`
 }
 
@@ -168,8 +169,9 @@ func (p *Provider) applyTarget(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 	var ids []string
 	for _, t := range desired.Targets {
 		targets = append(targets, types.Target{
-			Id:  func(s string) *string { return &s }(t.Id),
-			Arn: func(s string) *string { return &s }(t.Arn),
+			Id:    func(s string) *string { return &s }(t.Id),
+			Arn:   func(s string) *string { return &s }(t.Arn),
+			Input: t.Input,
 		})
 		ids = append(ids, t.Id)
 	}

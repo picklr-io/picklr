@@ -244,6 +244,12 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("priority", "actions", "conditions"),
 		update: (*Provider).updateListenerRule,
 	},
+	// PutTargets replaces a target with the same ID, as on create.
+	"aws:EventBridge.Target": {
+		attrs:  attrSet("Targets"),
+		update: (*Provider).applyTarget,
+		forces: eventTargetIDChanges,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

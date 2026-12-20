@@ -29,11 +29,19 @@ class Vpc extends Resource.Resource {
   /// The CIDR block for the VPC.
   cidrBlock: String
 
+  /// Whether the Amazon DNS server resolves names in the VPC (AWS default: true).
+  enableDnsSupport: Boolean?
+
+  /// Whether instances get public DNS hostnames (AWS default: false).
+  enableDnsHostnames: Boolean?
+
   /// A mapping of tags to assign to the resource.
   tags: Mapping<String, String>?
 
   properties = new {
     ["cidr_block"] = cidrBlock
+    ["enable_dns_support"] = enableDnsSupport
+    ["enable_dns_hostnames"] = enableDnsHostnames
     ["tags"] = tags
   }
 }

@@ -196,6 +196,10 @@ An IP set's `addresses` and `description` change in place with `UpdateIPSet`, so
 
 A new trail starts logging right away (CreateTrail on its own doesn't); set `enableLogging = false` to keep it, or stop it, from recording events. Its `s3BucketName`, `s3KeyPrefix`, `includeGlobalServiceEvents`, `isMultiRegionTrail`, `enableLogFileValidation`, CloudWatch Logs settings, `kmsKeyId` and `isOrganizationTrail` change in place with `UpdateTrail`, so it keeps its ARN. Removing the prefix, CloudWatch Logs settings or KMS key clears them. The trail name forces a new trail.
 
+### Aurora clusters
+
+An RDS cluster's `backupRetentionPeriod`, `preferredBackupWindow`, `preferredMaintenanceWindow`, `deletionProtection` and `masterUserPassword` are set when it is created and change in place with `ModifyDBCluster`, applied immediately, so the cluster keeps its data and endpoints. Removing `backupRetentionPeriod` goes back to one day and removing `deletionProtection` turns it off; a removed window stays as it is. Set `deletionProtection = false` and apply before destroying a protected cluster. The identifier, engine, master user name, database name and subnet group force a new cluster.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

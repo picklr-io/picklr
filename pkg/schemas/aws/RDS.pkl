@@ -97,6 +97,18 @@ class DBCluster extends Resource.Resource {
   /// A DB subnet group to associate with this DB cluster.
   dbSubnetGroupName: String?
 
+  /// The number of days automated backups are kept (1 to 35).
+  backupRetentionPeriod: Int(isBetween(1, 35))?
+
+  /// The daily time range for automated backups, in UTC (e.g. "03:00-04:00").
+  preferredBackupWindow: String?
+
+  /// The weekly time range for maintenance, in UTC (e.g. "sun:05:00-sun:06:00").
+  preferredMaintenanceWindow: String?
+
+  /// Whether the cluster can't be deleted. Set it to false before destroying.
+  deletionProtection: Boolean?
+
   /// A mapping of tags to assign to the resource.
   tags: Mapping<String, String>?
 
@@ -107,6 +119,10 @@ class DBCluster extends Resource.Resource {
     ["master_user_password"] = masterUserPassword
     ["database_name"] = databaseName
     ["db_subnet_group_name"] = dbSubnetGroupName
+    ["backup_retention_period"] = backupRetentionPeriod
+    ["preferred_backup_window"] = preferredBackupWindow
+    ["preferred_maintenance_window"] = preferredMaintenanceWindow
+    ["deletion_protection"] = deletionProtection
     ["tags"] = tags
   }
 }

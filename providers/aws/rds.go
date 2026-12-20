@@ -163,6 +163,11 @@ type DBClusterConfig struct {
 	DatabaseName       string            `json:"database_name"`
 	DBSubnetGroupName  string            `json:"db_subnet_group_name"`
 	Tags               map[string]string `json:"tags"`
+
+	BackupRetentionPeriod      *int32 `json:"backup_retention_period"`
+	PreferredBackupWindow      string `json:"preferred_backup_window"`
+	PreferredMaintenanceWindow string `json:"preferred_maintenance_window"`
+	DeletionProtection         *bool  `json:"deletion_protection"`
 }
 
 type DBClusterState struct {
@@ -203,6 +208,10 @@ func (p *Provider) applyDBCluster(ctx context.Context, req *pb.ApplyRequest) (*p
 	if desired.DBSubnetGroupName != "" {
 		input.DBSubnetGroupName = &desired.DBSubnetGroupName
 	}
+	input.BackupRetentionPeriod = desired.BackupRetentionPeriod
+	input.PreferredBackupWindow = optional(desired.PreferredBackupWindow)
+	input.PreferredMaintenanceWindow = optional(desired.PreferredMaintenanceWindow)
+	input.DeletionProtection = desired.DeletionProtection
 
 	if len(desired.Tags) > 0 {
 		var tags []types.Tag

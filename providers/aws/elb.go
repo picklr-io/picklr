@@ -16,6 +16,9 @@ type LoadBalancerConfig struct {
 	Subnets        []string `json:"subnets"`
 	SecurityGroups []string `json:"security_groups"`
 	Scheme         string   `json:"scheme"`
+
+	IdleTimeoutSeconds *int  `json:"idle_timeout_seconds"`
+	DeletionProtection *bool `json:"deletion_protection"`
 }
 
 type LoadBalancerState struct {
@@ -100,6 +103,14 @@ func (p *Provider) applyLoadBalancer(ctx context.Context, req *pb.ApplyRequest) 
 	resp, err := p.elbv2Client.CreateLoadBalancer(ctx, input)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create load balancer: %w", err)
+	}
+
+	arn := resp.LoadBalancers[0].LoadBalancerArn
+	if attrs := desired.attributes(LoadBalancerConfig{}); len(attrs) > 0 {
+		if _, err := p.elbv2Client.ModifyLoadBalancerAttributes(ctx, &elasticloadbalancingv2.ModifyLoadBalancerAttributesInput{
+			LoadBalancerArn: arn, Attributes: attrs}); err != nil {
+			return nil, fmt.Errorf("failed to set load balancer attributes: %w", err)
+		}
 	}
 
 	newState := LoadBalancerState{

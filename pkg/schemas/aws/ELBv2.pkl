@@ -21,12 +21,21 @@ class LoadBalancer extends Resource.Resource {
   /// Scheme: internet-facing or internal.
   scheme: String = "internet-facing"
 
+  /// Seconds a connection may be idle before the load balancer closes it
+  /// (application load balancers; AWS's default is 60).
+  idleTimeoutSeconds: Int(isBetween(1, 4000))?
+
+  /// Whether the load balancer can't be deleted. Set it to false before destroying.
+  deletionProtection: Boolean?
+
   properties = new Mapping {
     ["name"] = name
     ["type"] = type
     ["subnets"] = subnets
     ["security_groups"] = securityGroups
     ["scheme"] = scheme
+    ["idle_timeout_seconds"] = idleTimeoutSeconds
+    ["deletion_protection"] = deletionProtection
   }
 }
 

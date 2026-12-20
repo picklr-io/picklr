@@ -9,8 +9,12 @@ class HostedZone extends Resource.Resource {
   /// The name of the domain.
   name: String
 
+  /// A comment describing the hosted zone.
+  comment: String?
+
   properties = new Mapping {
     ["name"] = name
+    ["comment"] = comment
   }
 }
 

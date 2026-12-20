@@ -16,7 +16,8 @@ import (
 )
 
 type HostedZoneConfig struct {
-	Name string `json:"name"`
+	Name    string `json:"name"`
+	Comment string `json:"comment"`
 }
 
 type HostedZoneState struct {
@@ -68,10 +69,14 @@ func (p *Provider) applyHostedZone(ctx context.Context, req *pb.ApplyRequest) (*
 	}
 
 	callerRef := fmt.Sprintf("picklr-%d", time.Now().UnixNano())
-	resp, err := p.route53Client.CreateHostedZone(ctx, &route53.CreateHostedZoneInput{
+	input := &route53.CreateHostedZoneInput{
 		Name:            &desired.Name,
 		CallerReference: &callerRef,
-	})
+	}
+	if desired.Comment != "" {
+		input.HostedZoneConfig = &types.HostedZoneConfig{Comment: &desired.Comment}
+	}
+	resp, err := p.route53Client.CreateHostedZone(ctx, input)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create hosted zone: %w", err)
 	}

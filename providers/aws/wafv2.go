@@ -203,13 +203,21 @@ func (p *Provider) applyIPSet(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
 			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
 		}
-		if prior.Id != "" && prior.LockToken != "" {
-			scope := types.ScopeRegional
-			_, err := p.wafv2Client.DeleteIPSet(ctx, &wafv2.DeleteIPSetInput{
+		if prior.Id != "" {
+			// The recorded lock token is stale after any change since create.
+			scope := wafScope(prior.ARN)
+			live, err := p.wafv2Client.GetIPSet(ctx, &wafv2.GetIPSetInput{Id: &prior.Id, Name: &prior.Name, Scope: scope})
+			if err != nil {
+				if ok, ferr := found(err); !ok && ferr == nil {
+					return &pb.ApplyResponse{}, nil
+				}
+				return nil, fmt.Errorf("failed to read IP set: %w", err)
+			}
+			_, err = p.wafv2Client.DeleteIPSet(ctx, &wafv2.DeleteIPSetInput{
 				Id:        &prior.Id,
 				Name:      &prior.Name,
 				Scope:     scope,
-				LockToken: &prior.LockToken,
+				LockToken: live.LockToken,
 			})
 			if err != nil {
 				return nil, fmt.Errorf("failed to delete IP set: %w", err)
@@ -223,10 +231,7 @@ func (p *Provider) applyIPSet(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
-	scope := types.ScopeRegional
-	if desired.Scope == "CLOUDFRONT" {
-		scope = types.ScopeCloudfront
-	}
+	scope := wafScopeOf(desired.Scope)
 
 	var tags []types.Tag
 	for k, v := range desired.Tags {
@@ -287,13 +292,21 @@ func (p *Provider) applyWAFRuleGroup(ctx context.Context, req *pb.ApplyRequest) 
 		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
 			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
 		}
-		if prior.Id != "" && prior.LockToken != "" {
-			scope := types.ScopeRegional
-			_, err := p.wafv2Client.DeleteRuleGroup(ctx, &wafv2.DeleteRuleGroupInput{
+		if prior.Id != "" {
+			// The recorded lock token is stale after any change since create.
+			scope := wafScope(prior.ARN)
+			live, err := p.wafv2Client.GetRuleGroup(ctx, &wafv2.GetRuleGroupInput{Id: &prior.Id, Name: &prior.Name, Scope: scope})
+			if err != nil {
+				if ok, ferr := found(err); !ok && ferr == nil {
+					return &pb.ApplyResponse{}, nil
+				}
+				return nil, fmt.Errorf("failed to read rule group: %w", err)
+			}
+			_, err = p.wafv2Client.DeleteRuleGroup(ctx, &wafv2.DeleteRuleGroupInput{
 				Id:        &prior.Id,
 				Name:      &prior.Name,
 				Scope:     scope,
-				LockToken: &prior.LockToken,
+				LockToken: live.LockToken,
 			})
 			if err != nil {
 				return nil, fmt.Errorf("failed to delete rule group: %w", err)
@@ -307,10 +320,7 @@ func (p *Provider) applyWAFRuleGroup(ctx context.Context, req *pb.ApplyRequest) 
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
-	scope := types.ScopeRegional
-	if desired.Scope == "CLOUDFRONT" {
-		scope = types.ScopeCloudfront
-	}
+	scope := wafScopeOf(desired.Scope)
 
 	metricName := desired.MetricName
 	if metricName == "" {

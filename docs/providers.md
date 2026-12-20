@@ -188,6 +188,10 @@ Changing a cluster's `nodeType`, `numberOfNodes` or `clusterType` resizes it in 
 
 A web ACL's `description`, `defaultAction`, `rules`, `cloudWatchMetricsEnabled`, `metricName` and `sampledRequestsEnabled` change in place with `UpdateWebACL`, so it keeps its ID and ARN and stays associated with its resources. Picklr reads the current lock token before each change and before deleting, so a change made outside Picklr doesn't stop either. The name and scope force a new web ACL.
 
+### WAF IP sets
+
+An IP set's `addresses` and `description` change in place with `UpdateIPSet`, so rules that use the set see the new addresses at once and the set keeps its ID and ARN. Deleting an IP set or rule group reads the current lock token, like web ACLs. The name, scope and IP address version force a new set.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

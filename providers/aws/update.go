@@ -176,6 +176,11 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("api_name", "description", "cors_configuration", "disable_execute_api_endpoint"),
 		update: (*Provider).updateApiV2,
 	},
+	// Tags are added by the cluster's tagger (registerTaggers).
+	"aws:Redshift.Cluster": {
+		attrs:  attrSet("node_type", "cluster_type", "number_of_nodes", "master_user_password"),
+		update: (*Provider).updateRedshiftCluster,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

@@ -180,6 +180,10 @@ An API Gateway v2 API's `apiName`, `description`, `corsConfiguration` and `disab
 
 Changing a cluster's `nodeType`, `numberOfNodes` or `clusterType` resizes it in place with `ModifyCluster`, keeping its data and endpoint; Redshift keeps the cluster read-only while the resize runs. `masterUserPassword` changes in place too. Picklr waits for the cluster to be available before each change. The identifier, database name, master user name and subnet group force a new cluster.
 
+### EFS lifecycle policies
+
+`transitionToIa` and `transitionToArchive` (e.g. `"AFTER_30_DAYS"`) move files nobody has read for that long to cheaper storage classes, and `transitionToPrimaryStorageClass = "AFTER_1_ACCESS"` moves them back when they are read. They are set when the file system is created and change in place afterwards, keeping its data and mount targets. Removing them stops the transitions.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

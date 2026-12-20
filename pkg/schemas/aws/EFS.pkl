@@ -18,6 +18,17 @@ class FileSystem extends Resource.Resource {
   /// KMS Key ID.
   kmsKeyId: String?
   
+  /// Move files not accessed for this long to Infrequent Access storage,
+  /// e.g. "AFTER_30_DAYS".
+  transitionToIa: String?
+
+  /// Move files not accessed for this long to Archive storage, e.g.
+  /// "AFTER_90_DAYS".
+  transitionToArchive: String?
+
+  /// Move files back to primary storage when they are accessed.
+  transitionToPrimaryStorageClass: "AFTER_1_ACCESS"?
+
   /// Tags.
   tags: Mapping<String, String>?
 
@@ -26,6 +37,9 @@ class FileSystem extends Resource.Resource {
     ["performance_mode"] = performanceMode
     ["encrypted"] = encrypted
     ["kms_key_id"] = kmsKeyId
+    ["transition_to_ia"] = transitionToIa
+    ["transition_to_archive"] = transitionToArchive
+    ["transition_to_primary_storage_class"] = transitionToPrimaryStorageClass
     ["tags"] = tags
   }
 }

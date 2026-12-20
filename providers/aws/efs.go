@@ -17,6 +17,10 @@ type FileSystemConfig struct {
 	Encrypted       bool              `json:"encrypted"`
 	KmsKeyId        *string           `json:"kms_key_id"`
 	Tags            map[string]string `json:"tags"`
+
+	TransitionToIA                  string `json:"transition_to_ia"`
+	TransitionToArchive             string `json:"transition_to_archive"`
+	TransitionToPrimaryStorageClass string `json:"transition_to_primary_storage_class"`
 }
 
 type FileSystemState struct {
@@ -62,6 +66,12 @@ func (p *Provider) applyFileSystem(ctx context.Context, req *pb.ApplyRequest) (*
 	resp, err := p.efsClient.CreateFileSystem(ctx, input)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create file system: %w", err)
+	}
+
+	if policies := desired.lifecyclePolicies(); len(policies) > 0 {
+		if err := p.putLifecyclePolicies(ctx, *resp.FileSystemId, policies); err != nil {
+			return nil, err
+		}
 	}
 
 	newState := FileSystemState{ID: *resp.FileSystemId}

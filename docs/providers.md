@@ -200,6 +200,10 @@ A new trail starts logging right away (CreateTrail on its own doesn't); set `ena
 
 An RDS cluster's `backupRetentionPeriod`, `preferredBackupWindow`, `preferredMaintenanceWindow`, `deletionProtection` and `masterUserPassword` are set when it is created and change in place with `ModifyDBCluster`, applied immediately, so the cluster keeps its data and endpoints. Removing `backupRetentionPeriod` goes back to one day and removing `deletionProtection` turns it off; a removed window stays as it is. Set `deletionProtection = false` and apply before destroying a protected cluster. The identifier, engine, master user name, database name and subnet group force a new cluster.
 
+### Route53 health checks
+
+A health check's `ipAddress`, `fullyQualifiedDomainName`, `port`, `resourcePath` and `failureThreshold` change in place with `UpdateHealthCheck`, so it keeps its ID and the records and alarms that use it keep working. Removing the domain name or path resets it; removing the IP address or port, or changing the type, forces a new health check.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

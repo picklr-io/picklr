@@ -64,6 +64,9 @@ class Target extends Resource.Resource {
   /// The unique target assignment ID.
   id: String
 
+  /// Constant JSON passed to the target instead of the matched event.
+  input: String?
+
   properties = new {
     ["Rule"] = rule
     ["EventBusName"] = eventBusName
@@ -71,6 +74,7 @@ class Target extends Resource.Resource {
       new Mapping {
         ["Id"] = id
         ["Arn"] = arn
+        ["Input"] = input
       }
     }
   }

@@ -279,6 +279,18 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("ingress", "egress"),
 		update: (*Provider).updateNetworkAcl,
 	},
+	"aws:APIGateway.RestApi": {
+		attrs:  attrSet("description"),
+		update: (*Provider).updateRestApi,
+	},
+	"aws:Route53.HostedZone": {
+		attrs:  attrSet("comment"),
+		update: (*Provider).updateHostedZone,
+	},
+	"aws:Glue.CatalogDatabase": {
+		attrs:  attrSet("description", "location_uri"),
+		update: (*Provider).updateCatalogDatabase,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

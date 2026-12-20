@@ -236,6 +236,10 @@ A DB parameter group's `parameters` change in place: changed values and apply me
 
 The new VPC settings `enableDnsSupport` and `enableDnsHostnames` change in place with `ModifyVpcAttribute` (support is turned on before hostnames and off after them, since hostnames need it); removing one returns it to AWS's default (support on, hostnames off). A network ACL's `ingress` and `egress` entries change in place against the live ACL: entries are matched by rule number, then created, replaced or deleted, so the ACL keeps its ID and subnet associations. Protocol names (`tcp`, `udp`, `icmp`, `all`) match the numbers AWS reports. The VPC's CIDR block and the ACL's VPC force new resources.
 
+### REST APIs, hosted zones and Glue databases
+
+A REST API's `description` changes in place with `UpdateRestApi`, a hosted zone's new `comment` with `UpdateHostedZoneComment`, and a Glue catalog database's `description` and `locationUri` with `UpdateDatabase`. Each one's `name` is also its Picklr name, so a new name is a new resource.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

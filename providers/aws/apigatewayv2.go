@@ -69,18 +69,7 @@ func (p *Provider) applyApiV2(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		input.Description = &desired.Description
 	}
 
-	if desired.CorsConfiguration != nil {
-		input.CorsConfiguration = &types.Cors{
-			AllowOrigins:     desired.CorsConfiguration.AllowOrigins,
-			AllowMethods:     desired.CorsConfiguration.AllowMethods,
-			AllowHeaders:     desired.CorsConfiguration.AllowHeaders,
-			ExposeHeaders:    desired.CorsConfiguration.ExposeHeaders,
-			AllowCredentials: &desired.CorsConfiguration.AllowCredentials,
-		}
-		if desired.CorsConfiguration.MaxAge != nil {
-			input.CorsConfiguration.MaxAge = desired.CorsConfiguration.MaxAge
-		}
-	}
+	input.CorsConfiguration = desired.CorsConfiguration.cors()
 
 	resp, err := p.apigatewayv2Client.CreateApi(ctx, input)
 	if err != nil {

@@ -291,6 +291,12 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("description", "location_uri"),
 		update: (*Provider).updateCatalogDatabase,
 	},
+	// Tags are added by the rule group's tagger (registerTaggers).
+	"aws:WAFv2.RuleGroup": {
+		attrs: attrSet("description", "cloud_watch_metrics_enabled", "metric_name",
+			"sampled_requests_enabled"),
+		update: (*Provider).updateRuleGroup,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

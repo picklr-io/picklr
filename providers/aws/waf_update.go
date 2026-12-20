@@ -202,3 +202,77 @@ func readIPSetInputs(p *Provider, ctx context.Context, id string, state, inputs 
 	}
 	return live, nil
 }
+
+// metricName returns the rule group's CloudWatch metric name, which
+// defaults to its name.
+func (c WAFRuleGroupConfig) metricName() string {
+	if c.MetricName != "" {
+		return c.MetricName
+	}
+	return c.RuleGroupName
+}
+
+// updateRuleGroup changes a rule group's description and visibility settings
+// with UpdateRuleGroup after reading the current lock token. UpdateRuleGroup
+// replaces the rules too, so it sends the live ones back unchanged. Tags
+// change through its tagger.
+func (p *Provider) updateRuleGroup(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
+	var prior, desired WAFRuleGroupConfig
+	var state WAFRuleGroupState
+	if err := decodeUpdate(req, &prior, &desired, &state); err != nil {
+		return nil, err
+	}
+	scope := wafScopeOf(desired.Scope)
+	live, err := p.wafv2Client.GetRuleGroup(ctx, &wafv2.GetRuleGroupInput{Id: &state.Id, Name: &state.Name, Scope: scope})
+	if err != nil {
+		return nil, fmt.Errorf("failed to read rule group: %w", err)
+	}
+	var rules []types.Rule
+	if live.RuleGroup != nil {
+		rules = live.RuleGroup.Rules
+	}
+	out, err := p.wafv2Client.UpdateRuleGroup(ctx, &wafv2.UpdateRuleGroupInput{
+		Id:          &state.Id,
+		Name:        &state.Name,
+		Scope:       scope,
+		LockToken:   live.LockToken,
+		Description: optional(desired.Description),
+		Rules:       rules,
+		VisibilityConfig: &types.VisibilityConfig{
+			CloudWatchMetricsEnabled: desired.CloudWatchMetricsEnabled,
+			MetricName:               aws.String(desired.metricName()),
+			SampledRequestsEnabled:   desired.SampledRequestsEnabled,
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to update rule group: %w", err)
+	}
+	state.LockToken = aws.ToString(out.NextLockToken)
+	return marshalNewState(state)
+}
+
+// readRuleGroupInputs reads a rule group's description and visibility
+// settings.
+func readRuleGroupInputs(p *Provider, ctx context.Context, id string, state, inputs map[string]any) (map[string]any, error) {
+	s := stateAttrs(state)
+	out, err := p.wafv2Client.GetRuleGroup(ctx, &wafv2.GetRuleGroupInput{Id: aws.String(id), Name: aws.String(s.get("name")), Scope: wafScope(s.get("arn"))})
+	if err != nil {
+		if ok, ferr := found(err); !ok && ferr == nil {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if out.RuleGroup == nil {
+		return nil, nil
+	}
+	g := out.RuleGroup
+	live := map[string]any{
+		"description": unlessDefault(aws.ToString(g.Description), "", inputs["description"]),
+	}
+	if v := g.VisibilityConfig; v != nil {
+		live["cloud_watch_metrics_enabled"] = v.CloudWatchMetricsEnabled
+		live["sampled_requests_enabled"] = v.SampledRequestsEnabled
+		live["metric_name"] = unlessDefault(aws.ToString(v.MetricName), aws.ToString(g.Name), inputs["metric_name"])
+	}
+	return live, nil
+}

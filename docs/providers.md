@@ -240,6 +240,10 @@ The new VPC settings `enableDnsSupport` and `enableDnsHostnames` change in place
 
 A REST API's `description` changes in place with `UpdateRestApi`, a hosted zone's new `comment` with `UpdateHostedZoneComment`, and a Glue catalog database's `description` and `locationUri` with `UpdateDatabase`. Each one's `name` is also its Picklr name, so a new name is a new resource.
 
+### WAF rule groups
+
+A rule group's `description`, `metricName`, `cloudWatchMetricsEnabled` and `sampledRequestsEnabled` change in place with `UpdateRuleGroup`, after reading a fresh lock token. Picklr doesn't manage a rule group's rules, so the update sends the live rules back unchanged. The name, scope and capacity force a new rule group.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

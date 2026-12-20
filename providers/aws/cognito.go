@@ -82,32 +82,8 @@ func (p *Provider) applyUserPool(ctx context.Context, req *pb.ApplyRequest) (*pb
 		UserPoolTags:           desired.Tags,
 	}
 
-	if desired.PasswordPolicy != nil {
-		minLen := int32(desired.PasswordPolicy.MinimumLength)
-		tempDays := int32(desired.PasswordPolicy.TemporaryPasswordValidityDays)
-		input.Policies = &types.UserPoolPolicyType{
-			PasswordPolicy: &types.PasswordPolicyType{
-				MinimumLength:                 &minLen,
-				RequireUppercase:              desired.PasswordPolicy.RequireUppercase,
-				RequireLowercase:              desired.PasswordPolicy.RequireLowercase,
-				RequireNumbers:                desired.PasswordPolicy.RequireNumbers,
-				RequireSymbols:                desired.PasswordPolicy.RequireSymbols,
-				TemporaryPasswordValidityDays: tempDays,
-			},
-		}
-	}
-
-	if desired.EmailConfiguration != nil {
-		input.EmailConfiguration = &types.EmailConfigurationType{
-			EmailSendingAccount: types.EmailSendingAccountType(desired.EmailConfiguration.EmailSendingAccount),
-		}
-		if desired.EmailConfiguration.SourceArn != "" {
-			input.EmailConfiguration.SourceArn = &desired.EmailConfiguration.SourceArn
-		}
-		if desired.EmailConfiguration.ReplyToEmailAddress != "" {
-			input.EmailConfiguration.ReplyToEmailAddress = &desired.EmailConfiguration.ReplyToEmailAddress
-		}
-	}
+	input.Policies = desired.PasswordPolicy.policy()
+	input.EmailConfiguration = desired.EmailConfiguration.email()
 
 	if len(desired.SchemaAttributes) > 0 {
 		var schema []types.SchemaAttributeType

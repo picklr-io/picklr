@@ -145,6 +145,23 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("map_public_ip_on_launch"),
 		update: (*Provider).updateSubnet,
 	},
+	// Tags are added by the pools' taggers (registerTaggers).
+	"aws:Cognito.UserPool": {
+		attrs: attrSet("password_policy", "allow_user_self_sign_up", "auto_verified_attributes",
+			"mfa_configuration", "email_configuration"),
+		update: (*Provider).updateUserPool,
+	},
+	"aws:Cognito.UserPoolClient": {
+		attrs: attrSet("client_name", "allowed_oauth_flows", "allowed_oauth_scopes",
+			"allowed_oauth_flows_user_pool_client", "callback_urls", "logout_urls",
+			"supported_identity_providers", "access_token_validity", "id_token_validity",
+			"refresh_token_validity", "explicit_auth_flows"),
+		update: (*Provider).updateUserPoolClient,
+	},
+	"aws:Cognito.IdentityPool": {
+		attrs:  attrSet("identity_pool_name", "allow_unauthenticated_identities", "cognito_identity_providers"),
+		update: (*Provider).updateIdentityPool,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

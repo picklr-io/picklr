@@ -89,6 +89,7 @@ var inputReaders = map[string]inputReader{
 	"aws:SecretsManager.SecretPolicy": readSecretPolicyInputs,
 	"aws:WAFv2.WebACL":                readWebACLInputs,
 	"aws:WAFv2.IPSet":                 readIPSetInputs,
+	"aws:WAFv2.RuleGroup":             readRuleGroupInputs,
 }
 
 func init() {

@@ -214,6 +214,15 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		update: (*Provider).updateHealthCheck,
 		forces: healthCheckRemovals,
 	},
+	"aws:KMS.Alias": {
+		attrs:  attrSet("target_key_id"),
+		update: (*Provider).updateAlias,
+	},
+	// PutResourcePolicy replaces the policy, as on create.
+	"aws:SecretsManager.SecretPolicy": {
+		attrs:  attrSet("resource_policy", "block_public_policy"),
+		update: (*Provider).applySecretPolicy,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

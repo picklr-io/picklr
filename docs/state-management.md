@@ -278,6 +278,7 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:EFS.FileSystem` | `transition_to_ia`, `transition_to_archive`, `transition_to_primary_storage_class`; `tags` when configured |
 | `aws:WAFv2.WebACL` | `default_action`, `rules`, `cloud_watch_metrics_enabled`, `sampled_requests_enabled`; `description`, `metric_name` and `tags` when configured |
 | `aws:WAFv2.IPSet` | `addresses`; `description` and `tags` when configured |
+| `aws:CloudTrail.Trail` | `enable_logging`, `include_global_service_events`, `is_multi_region_trail`, `enable_log_file_validation`, `is_organization_trail`, `s3_bucket_name`; `s3_key_prefix`, the CloudWatch Logs ARNs and `tags` when configured (not the KMS key) |
 | `aws:Redshift.Cluster` | `node_type`, `cluster_type`; `number_of_nodes` and `tags` when configured (not the password) |
 | `aws:APIGatewayV2.Api` | `api_name`, `cors_configuration`, `disable_execute_api_endpoint`; `description` and `tags` when configured |
 | `aws:Cognito.UserPool` | `allow_user_self_sign_up`, `mfa_configuration`; `password_policy`, `auto_verified_attributes`, `email_configuration` and `tags` when configured |

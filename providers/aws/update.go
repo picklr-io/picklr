@@ -197,6 +197,11 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("addresses", "description"),
 		update: (*Provider).updateIPSet,
 	},
+	// Tags are added by the trail's tagger (registerTaggers).
+	"aws:CloudTrail.Trail": {
+		attrs:  attrSet(append(trailSettings, "enable_logging")...),
+		update: (*Provider).updateTrail,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

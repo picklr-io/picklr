@@ -67,6 +67,7 @@ var inputReaders = map[string]inputReader{
 	"aws:EC2.Subnet":                 readSubnetInputs,
 	"aws:EventBridge.Rule":           readRuleInputs,
 	"aws:StepFunctions.StateMachine": readStateMachineInputs,
+	"aws:CloudTrail.Trail":           readTrailInputs,
 	"aws:WAFv2.WebACL":               readWebACLInputs,
 	"aws:WAFv2.IPSet":                readIPSetInputs,
 }

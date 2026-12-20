@@ -153,6 +153,25 @@ A distribution's `enabled`, `priceClass`, `origins`, `defaultCacheBehavior` and 
 
 A user pool's `passwordPolicy`, `allowUserSelfSignUp`, `autoVerifiedAttributes`, `mfaConfiguration` and `emailConfiguration` change in place, so its users, their passwords and the pool ID survive. An app client's name, OAuth flows and scopes, callback and logout URLs, identity providers, auth flows and token validity change in place too, keeping its client ID and secret. An identity pool's name, `allowUnauthenticatedIdentities` and `cognitoIdentityProviders` change in place, keeping its identities. Cognito's update calls reset any setting they aren't given, so Picklr starts from the live resource and keeps settings it doesn't manage (Lambda triggers, message templates, token units, ...). A pool's schema attributes and a client's `generateSecret` still force a replacement.
 
+### OpenSearch domains
+
+A domain's `clusterConfig` (instance type and count, dedicated masters, zone awareness) and `ebsOptions` (volume size, type, IOPS) change in place, keeping its data and endpoint. Picklr lays the keys you set over the domain's live settings, so settings you leave out keep their values. OpenSearch applies the change with a blue/green deployment that can take a while on large domains. The domain name and engine version force a new domain.
+
+### SNS subscriptions
+
+A subscription's `filterPolicy`, `filterPolicyScope`, `rawMessageDelivery` and `redrivePolicy` are set when it is created and change in place afterwards, so the endpoint doesn't need to confirm again. Removing `filterPolicy` delivers every message again. The topic, protocol and endpoint force a new subscription.
+
+```pkl
+new SNS.Subscription {
+  name = "billing"
+  topicArn = "ptr://aws:SNS.Topic/orders/arn"
+  protocol = "sqs"
+  endpoint = "ptr://aws:SQS.Queue/billing/arn"
+  filterPolicy = #"{"region":["eu"]}"#
+  rawMessageDelivery = true
+}
+```
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

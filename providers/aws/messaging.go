@@ -43,9 +43,31 @@ type TopicState struct {
 }
 
 type SubscriptionConfig struct {
-	TopicArn string `json:"topic_arn"` // fix json tag to match pkl
-	Protocol string `json:"protocol"`
-	Endpoint string `json:"endpoint"`
+	TopicArn           string `json:"topic_arn"`
+	Protocol           string `json:"protocol"`
+	Endpoint           string `json:"endpoint"`
+	FilterPolicy       string `json:"filter_policy"`
+	FilterPolicyScope  string `json:"filter_policy_scope"`
+	RawMessageDelivery bool   `json:"raw_message_delivery"`
+	RedrivePolicy      string `json:"redrive_policy"`
+}
+
+// attributes returns the subscription attributes the configuration sets.
+func (c SubscriptionConfig) attributes() map[string]string {
+	attrs := map[string]string{}
+	if c.FilterPolicy != "" {
+		attrs["FilterPolicy"] = c.FilterPolicy
+	}
+	if c.FilterPolicyScope != "" {
+		attrs["FilterPolicyScope"] = c.FilterPolicyScope
+	}
+	if c.RawMessageDelivery {
+		attrs["RawMessageDelivery"] = "true"
+	}
+	if c.RedrivePolicy != "" {
+		attrs["RedrivePolicy"] = c.RedrivePolicy
+	}
+	return attrs
 }
 
 type SubscriptionState struct {
@@ -202,11 +224,18 @@ func (p *Provider) applySubscription(ctx context.Context, req *pb.ApplyRequest) 
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
-	resp, err := p.snsClient.Subscribe(ctx, &sns.SubscribeInput{
+	input := &sns.SubscribeInput{
 		TopicArn: &desired.TopicArn,
 		Protocol: &desired.Protocol,
 		Endpoint: &desired.Endpoint,
-	})
+		// The real ARN even while an email or HTTP subscription awaits
+		// confirmation, so its settings can change and be read later.
+		ReturnSubscriptionArn: true,
+	}
+	if attrs := desired.attributes(); len(attrs) > 0 {
+		input.Attributes = attrs
+	}
+	resp, err := p.snsClient.Subscribe(ctx, input)
 	if err != nil {
 		return nil, fmt.Errorf("failed to subscribe: %w", err)
 	}

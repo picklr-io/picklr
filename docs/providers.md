@@ -192,6 +192,10 @@ A web ACL's `description`, `defaultAction`, `rules`, `cloudWatchMetricsEnabled`,
 
 An IP set's `addresses` and `description` change in place with `UpdateIPSet`, so rules that use the set see the new addresses at once and the set keeps its ID and ARN. Deleting an IP set or rule group reads the current lock token, like web ACLs. The name, scope and IP address version force a new set.
 
+### CloudTrail trails
+
+A new trail starts logging right away (CreateTrail on its own doesn't); set `enableLogging = false` to keep it, or stop it, from recording events. Its `s3BucketName`, `s3KeyPrefix`, `includeGlobalServiceEvents`, `isMultiRegionTrail`, `enableLogFileValidation`, CloudWatch Logs settings, `kmsKeyId` and `isOrganizationTrail` change in place with `UpdateTrail`, so it keeps its ARN. Removing the prefix, CloudWatch Logs settings or KMS key clears them. The trail name forces a new trail.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

@@ -36,6 +36,10 @@ class Trail extends Resource.Resource {
   /// Whether the trail is an organization trail.
   isOrganizationTrail: Boolean = false
 
+  /// Whether the trail records events. CreateTrail doesn't start logging on
+  /// its own, so Picklr starts it after creating the trail.
+  enableLogging: Boolean = true
+
   /// Tags for the trail.
   tags: Mapping<String, String>?
 
@@ -50,6 +54,7 @@ class Trail extends Resource.Resource {
     ["cloud_watch_logs_role_arn"] = cloudWatchLogsRoleArn
     ["kms_key_id"] = kmsKeyId
     ["is_organization_trail"] = isOrganizationTrail
+    ["enable_logging"] = enableLogging
     ["tags"] = tags
   }
 }

@@ -23,6 +23,7 @@ type TrailConfig struct {
 	CloudWatchLogsRoleArn      string            `json:"cloud_watch_logs_role_arn"`
 	KmsKeyId                   string            `json:"kms_key_id"`
 	IsOrganizationTrail        bool              `json:"is_organization_trail"`
+	EnableLogging              *bool             `json:"enable_logging"`
 	Tags                       map[string]string `json:"tags"`
 }
 
@@ -86,6 +87,12 @@ func (p *Provider) applyTrail(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 	resp, err := p.cloudtrailClient.CreateTrail(ctx, input)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create trail: %w", err)
+	}
+
+	if desired.logging() {
+		if _, err := p.cloudtrailClient.StartLogging(ctx, &cloudtrail.StartLoggingInput{Name: resp.Name}); err != nil {
+			return nil, fmt.Errorf("failed to start logging: %w", err)
+		}
 	}
 
 	newState := TrailState{

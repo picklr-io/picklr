@@ -150,6 +150,10 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("cluster_config", "ebs_options"),
 		update: (*Provider).updateOpenSearchDomain,
 	},
+	"aws:SNS.Subscription": {
+		attrs:  attrSet("filter_policy", "filter_policy_scope", "raw_message_delivery", "redrive_policy"),
+		update: (*Provider).updateSubscription,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

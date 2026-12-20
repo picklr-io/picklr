@@ -47,9 +47,27 @@ class Subscription extends Resource.Resource {
   /// The endpoint that you want to receive notifications.
   endpoint: String
 
+  /// A JSON filter policy; only matching messages are delivered.
+  filterPolicy: String?
+
+  /// What the filter policy applies to.
+  filterPolicyScope: ("MessageAttributes"|"MessageBody")?
+
+  /// Deliver the raw message instead of the JSON envelope (SQS, HTTP/S and
+  /// Firehose endpoints only).
+  rawMessageDelivery: Boolean = false
+
+  /// A JSON redrive policy sending undeliverable messages to an SQS dead-letter
+  /// queue, e.g. `{"deadLetterTargetArn":"arn:aws:sqs:..."}`.
+  redrivePolicy: String?
+
   properties = new {
     ["topic_arn"] = topicArn
     ["protocol"] = protocol
     ["endpoint"] = endpoint
+    ["filter_policy"] = filterPolicy
+    ["filter_policy_scope"] = filterPolicyScope
+    ["raw_message_delivery"] = rawMessageDelivery
+    ["redrive_policy"] = redrivePolicy
   }
 }

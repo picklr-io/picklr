@@ -39,6 +39,7 @@ var inputReaders = map[string]inputReader{
 	"aws:S3.Bucket":                  readBucketInputs,
 	"aws:SQS.Queue":                  readQueueInputs,
 	"aws:SNS.Topic":                  readTopicInputs,
+	"aws:SNS.Subscription":           readSubscriptionInputs,
 	"aws:IAM.Role":                   readRoleInputs,
 	"aws:Lambda.Function":            readFunctionInputs,
 	"aws:RDS.Instance":               readDBInstanceInputs,

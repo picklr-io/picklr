@@ -240,6 +240,10 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("subnets", "security_groups", "idle_timeout_seconds", "deletion_protection"),
 		update: (*Provider).updateLoadBalancer,
 	},
+	"aws:ELBv2.ListenerRule": {
+		attrs:  attrSet("priority", "actions", "conditions"),
+		update: (*Provider).updateListenerRule,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

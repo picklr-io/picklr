@@ -216,6 +216,10 @@ A bucket policy's `policy`, a bucket lifecycle's `rules` and a bucket notificati
 
 A load balancer's `subnets` and `securityGroups` change in place with `SetSubnets` and `SetSecurityGroups`, and the new `idleTimeoutSeconds` and `deletionProtection` settings with `ModifyLoadBalancerAttributes`, so it keeps its ARN and DNS name and the listeners and records that use it keep working. Removing `idleTimeoutSeconds` goes back to 60 seconds and removing `deletionProtection` turns it off; set `deletionProtection = false` and apply before destroying a protected load balancer. The name, type and scheme force a new load balancer.
 
+### Listener rules
+
+A listener rule's `conditions` and `actions` change in place with `ModifyRule`, and its `priority` with `SetRulePriorities`, so it keeps its ARN. Conditions compare by field and values, whether the configuration lists `values` or a `pathPatternConfig`/`hostHeaderConfig`. The listener forces a new rule.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

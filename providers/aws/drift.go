@@ -72,6 +72,7 @@ var inputReaders = map[string]inputReader{
 	"aws:Route53.HealthCheck":         readHealthCheckInputs,
 	"aws:KMS.Alias":                   readAliasInputs,
 	"aws:S3.BucketPolicy":             readBucketPolicyInputs,
+	"aws:ELBv2.ListenerRule":          readListenerRuleInputs,
 	"aws:ELBv2.LoadBalancer":          readLoadBalancerInputs,
 	"aws:S3.BucketLifecycle":          readBucketLifecycleInputs,
 	"aws:S3.BucketNotification":       readBucketNotificationInputs,

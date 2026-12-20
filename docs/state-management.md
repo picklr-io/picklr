@@ -291,6 +291,8 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:EventBridge.Target` | each target's `Arn` and `Input` (not when the ARN is a reference) |
 | `aws:EC2.LaunchTemplate` | the default version's `image_id`, `instance_type`, `key_name`, `user_data` and `security_group_ids` (when not references) |
 | `aws:EC2.VpcEndpoint` | `policy` when configured; `route_table_ids`, `subnet_ids` and `security_group_ids` when not references; `tags` when configured |
+| `aws:RDS.DBParameterGroup` | `parameters` (the values of parameters set on the group) and `tags` |
+| `aws:RDS.DBSubnetGroup` | `description` when configured, `subnet_ids` unless they are references, and `tags` |
 | `aws:Redshift.Cluster` | `node_type`, `cluster_type`; `number_of_nodes` and `tags` when configured (not the password) |
 | `aws:APIGatewayV2.Api` | `api_name`, `cors_configuration`, `disable_execute_api_endpoint`; `description` and `tags` when configured |
 | `aws:Cognito.UserPool` | `allow_user_self_sign_up`, `mfa_configuration`; `password_policy`, `auto_verified_attributes`, `email_configuration` and `tags` when configured |

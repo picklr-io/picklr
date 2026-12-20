@@ -228,6 +228,10 @@ A target's `arn` and the new `input` setting (constant JSON passed instead of th
 
 Changing a launch template's settings saves them as a new version and makes it the default, so the template keeps its ID and name and Auto Scaling groups that launch its default version pick up the change (earlier versions stay for rollback). A VPC endpoint's `routeTableIds`, `subnetIds`, `securityGroupIds` and the new `policy` change in place with `ModifyVpcEndpoint`, which adds and removes only what differs from the live endpoint; removing `policy` resets it to AWS's full-access default. The template name, and the endpoint's VPC, service and type, force new resources.
 
+### RDS parameter and subnet groups
+
+A DB parameter group's `parameters` change in place: changed values and apply methods are set with `ModifyDBParameterGroup` (20 per call), and parameters removed from the configuration go back to the family's defaults with `ResetDBParameterGroup`, so instances using the group keep it. A DB subnet group's `subnetIds` and the new `description` (defaulting to the group's name, as before) change in place with `ModifyDBSubnetGroup`. The name and family force new groups.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

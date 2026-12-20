@@ -69,6 +69,8 @@ var inputReaders = map[string]inputReader{
 	"aws:StepFunctions.StateMachine":  readStateMachineInputs,
 	"aws:CloudTrail.Trail":            readTrailInputs,
 	"aws:RDS.DBCluster":               readDBClusterInputs,
+	"aws:RDS.DBParameterGroup":        readDBParameterGroupInputs,
+	"aws:RDS.DBSubnetGroup":           readDBSubnetGroupInputs,
 	"aws:Route53.HealthCheck":         readHealthCheckInputs,
 	"aws:KMS.Alias":                   readAliasInputs,
 	"aws:S3.BucketPolicy":             readBucketPolicyInputs,

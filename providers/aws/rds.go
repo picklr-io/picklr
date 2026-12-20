@@ -102,9 +102,19 @@ func (p *Provider) applyDBInstance(ctx context.Context, req *pb.ApplyRequest) (*
 
 // DBSubnetGroup
 type DBSubnetGroupConfig struct {
-	Name      string            `json:"name"`
-	SubnetIds []string          `json:"subnet_ids"`
-	Tags      map[string]string `json:"tags"`
+	Name        string            `json:"name"`
+	Description string            `json:"description"`
+	SubnetIds   []string          `json:"subnet_ids"`
+	Tags        map[string]string `json:"tags"`
+}
+
+// description returns the configured description, or the group's name,
+// which Picklr has always used when none is set.
+func (c DBSubnetGroupConfig) description() *string {
+	if c.Description != "" {
+		return &c.Description
+	}
+	return &c.Name
 }
 
 type DBSubnetGroupState struct {
@@ -131,7 +141,7 @@ func (p *Provider) applyDBSubnetGroup(ctx context.Context, req *pb.ApplyRequest)
 	// Create
 	input := &rds.CreateDBSubnetGroupInput{
 		DBSubnetGroupName:        &desired.Name,
-		DBSubnetGroupDescription: &desired.Name, // Use name as description
+		DBSubnetGroupDescription: desired.description(),
 		SubnetIds:                desired.SubnetIds,
 	}
 
@@ -302,25 +312,8 @@ func (p *Provider) applyDBParameterGroup(ctx context.Context, req *pb.ApplyReque
 		return nil, fmt.Errorf("failed to create db parameter group: %w", err)
 	}
 
-	// Apply Parameters
-	if len(desired.Parameters) > 0 {
-		var params []types.Parameter
-		for _, param := range desired.Parameters {
-			params = append(params, types.Parameter{
-				ParameterName:  &param.Name,
-				ParameterValue: &param.Value,
-				ApplyMethod:    types.ApplyMethod(param.ApplyMethod),
-			})
-		}
-		// Max 20 parameters per call usually, but we'll try batch. AWS limit is 20.
-		// Need chunking implementation for robust provider, assume small list for now.
-		_, err := p.rdsClient.ModifyDBParameterGroup(ctx, &rds.ModifyDBParameterGroupInput{
-			DBParameterGroupName: &desired.Name,
-			Parameters:           params,
-		})
-		if err != nil {
-			return nil, fmt.Errorf("failed to modify db parameter group: %w", err)
-		}
+	if err := p.modifyDBParameters(ctx, desired.Name, desired.Parameters); err != nil {
+		return nil, err
 	}
 
 	newState := DBParameterGroupState{Name: *resp.DBParameterGroup.DBParameterGroupName, ARN: *resp.DBParameterGroup.DBParameterGroupArn}

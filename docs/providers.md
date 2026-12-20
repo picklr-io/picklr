@@ -172,6 +172,10 @@ new SNS.Subscription {
 }
 ```
 
+### HTTP APIs
+
+An API Gateway v2 API's `apiName`, `description`, `corsConfiguration` and `disableExecuteApiEndpoint` change in place, so it keeps its ID, its `execute-api` URL, and its routes, integrations and stages. Removing `corsConfiguration` deletes the API's CORS settings. The protocol type forces a new API.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

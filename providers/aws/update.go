@@ -171,6 +171,11 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("filter_policy", "filter_policy_scope", "raw_message_delivery", "redrive_policy"),
 		update: (*Provider).updateSubscription,
 	},
+	// Tags are added by the API's tagger (registerTaggers).
+	"aws:APIGatewayV2.Api": {
+		attrs:  attrSet("api_name", "description", "cors_configuration", "disable_execute_api_endpoint"),
+		update: (*Provider).updateApiV2,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,
@@ -302,6 +307,16 @@ func tagChanges(prior, desired map[string]string) (map[string]string, []string) 
 // identifiers.
 func unchanged(req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
 	return &pb.ApplyResponse{NewStateJson: req.PriorStateJson}, nil
+}
+
+// marshalNewState returns state as the new state, for in-place updates that
+// change a recorded attribute such as a name.
+func marshalNewState(state any) (*pb.ApplyResponse, error) {
+	stateJSON, err := json.Marshal(state)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal state: %w", err)
+	}
+	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
 }
 
 func (p *Provider) updateTopic(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {

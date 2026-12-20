@@ -32,6 +32,9 @@ type AliasConfig struct {
 type AliasState struct {
 	AliasName string `json:"alias_name"`
 	ARN       string `json:"arn"`
+	// TargetKeyID is the key applied last, with references resolved, so
+	// drift can be read for an alias whose target is a ptr:// reference.
+	TargetKeyID string `json:"target_key_id,omitempty"`
 }
 
 func (p *Provider) applyKey(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
@@ -123,7 +126,8 @@ func (p *Provider) applyAlias(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 	}
 
 	newState := AliasState{
-		AliasName: desired.AliasName,
+		AliasName:   desired.AliasName,
+		TargetKeyID: desired.TargetKeyID,
 	}
 	stateJSON, _ := json.Marshal(newState)
 

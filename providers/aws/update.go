@@ -236,6 +236,10 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("lambda_function_configurations"),
 		update: (*Provider).applyBucketNotification,
 	},
+	"aws:ELBv2.LoadBalancer": {
+		attrs:  attrSet("subnets", "security_groups", "idle_timeout_seconds", "deletion_protection"),
+		update: (*Provider).updateLoadBalancer,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

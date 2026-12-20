@@ -286,6 +286,7 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:S3.BucketPolicy` | `policy` |
 | `aws:S3.BucketLifecycle` | `rules` |
 | `aws:S3.BucketNotification` | `lambda_function_configurations` (not when a function ARN is a reference) |
+| `aws:ELBv2.LoadBalancer` | `subnets` and `security_groups` (as sets, when not references); `idle_timeout_seconds` and `deletion_protection` when configured |
 | `aws:Redshift.Cluster` | `node_type`, `cluster_type`; `number_of_nodes` and `tags` when configured (not the password) |
 | `aws:APIGatewayV2.Api` | `api_name`, `cors_configuration`, `disable_execute_api_endpoint`; `description` and `tags` when configured |
 | `aws:Cognito.UserPool` | `allow_user_self_sign_up`, `mfa_configuration`; `password_policy`, `auto_verified_attributes`, `email_configuration` and `tags` when configured |

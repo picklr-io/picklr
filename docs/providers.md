@@ -212,6 +212,10 @@ Changing a KMS alias's `targetKeyId` points the alias at the new key with `Updat
 
 A bucket policy's `policy`, a bucket lifecycle's `rules` and a bucket notification's `lambdaFunctionConfigurations` change in place with the same `Put` call that creates them, which replaces the whole configuration, so there's no moment without a policy, rules or notifications as there was when Picklr deleted and recreated them. The bucket forces a new resource. A policy or notification configuration deleted outside Picklr reads as deleted, and the next apply creates it again.
 
+### Load balancers
+
+A load balancer's `subnets` and `securityGroups` change in place with `SetSubnets` and `SetSecurityGroups`, and the new `idleTimeoutSeconds` and `deletionProtection` settings with `ModifyLoadBalancerAttributes`, so it keeps its ARN and DNS name and the listeners and records that use it keep working. Removing `idleTimeoutSeconds` goes back to 60 seconds and removing `deletionProtection` turns it off; set `deletionProtection = false` and apply before destroying a protected load balancer. The name, type and scheme force a new load balancer.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

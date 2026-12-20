@@ -208,6 +208,12 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 			"deletion_protection", "master_user_password"),
 		update: (*Provider).updateDBCluster,
 	},
+	"aws:Route53.HealthCheck": {
+		attrs: attrSet("ip_address", "port", "resource_path", "fully_qualified_domain_name",
+			"failure_threshold"),
+		update: (*Provider).updateHealthCheck,
+		forces: healthCheckRemovals,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

@@ -149,6 +149,10 @@ Growing a volume's `size` or changing its `volumeType` modifies it in place (`Mo
 
 A distribution's `enabled`, `priceClass`, `origins`, `defaultCacheBehavior` and `orderedCacheBehaviors` change in place, so it keeps its ID and `*.cloudfront.net` domain name (and any DNS records pointing at it). Picklr applies the change to the distribution's current configuration, keeping settings it doesn't manage, and CloudFront then deploys it to the edge in the background, which can take several minutes. Destroying an enabled distribution disables it and waits for that to deploy before deleting it.
 
+### Cognito
+
+A user pool's `passwordPolicy`, `allowUserSelfSignUp`, `autoVerifiedAttributes`, `mfaConfiguration` and `emailConfiguration` change in place, so its users, their passwords and the pool ID survive. An app client's name, OAuth flows and scopes, callback and logout URLs, identity providers, auth flows and token validity change in place too, keeping its client ID and secret. An identity pool's name, `allowUnauthenticatedIdentities` and `cognitoIdentityProviders` change in place, keeping its identities. Cognito's update calls reset any setting they aren't given, so Picklr starts from the live resource and keeps settings it doesn't manage (Lambda triggers, message templates, token units, ...). A pool's schema attributes and a client's `generateSecret` still force a replacement.
+
 ### OpenSearch domains
 
 A domain's `clusterConfig` (instance type and count, dedicated masters, zone awareness) and `ebsOptions` (volume size, type, IOPS) change in place, keeping its data and endpoint. Picklr lays the keys you set over the domain's live settings, so settings you leave out keep their values. OpenSearch applies the change with a blue/green deployment that can take a while on large domains. The domain name and engine version force a new domain.

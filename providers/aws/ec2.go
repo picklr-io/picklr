@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	"github.com/aws/aws-sdk-go-v2/service/ec2/types"
 	"github.com/aws/smithy-go"
@@ -225,6 +226,8 @@ type LaunchTemplateConfig struct {
 type LaunchTemplateState struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Version is the default version Picklr made last.
+	Version int64 `json:"version,omitempty"`
 }
 
 func (p *Provider) applyLaunchTemplate(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
@@ -246,38 +249,7 @@ func (p *Provider) applyLaunchTemplate(ctx context.Context, req *pb.ApplyRequest
 
 	input := &ec2.CreateLaunchTemplateInput{
 		LaunchTemplateName: &desired.Name,
-		LaunchTemplateData: &types.RequestLaunchTemplateData{
-			ImageId:      &desired.ImageID,
-			InstanceType: types.InstanceType(desired.InstanceType),
-		},
-	}
-	if desired.KeyName != "" {
-		input.LaunchTemplateData.KeyName = &desired.KeyName
-	}
-	if desired.UserData != "" {
-		input.LaunchTemplateData.UserData = &desired.UserData
-	}
-	if len(desired.SecurityGroupIDs) > 0 {
-		input.LaunchTemplateData.SecurityGroupIds = desired.SecurityGroupIDs
-	}
-	if v, ok := desired.IAMInstanceProfile["arn"]; ok && v != "" {
-		input.LaunchTemplateData.IamInstanceProfile = &types.LaunchTemplateIamInstanceProfileSpecificationRequest{
-			Arn: &v,
-		}
-	}
-	if len(desired.BlockDevices) > 0 {
-		var mappings []types.LaunchTemplateBlockDeviceMappingRequest
-		for _, bd := range desired.BlockDevices {
-			mappings = append(mappings, types.LaunchTemplateBlockDeviceMappingRequest{
-				DeviceName: &bd.DeviceName,
-				Ebs: &types.LaunchTemplateEbsBlockDeviceRequest{
-					VolumeSize:          func(i int32) *int32 { return &i }(int32(bd.EBS.VolumeSize)),
-					VolumeType:          types.VolumeType(bd.EBS.VolumeType),
-					DeleteOnTermination: &bd.EBS.DeleteOnTermination,
-				},
-			})
-		}
-		input.LaunchTemplateData.BlockDeviceMappings = mappings
+		LaunchTemplateData: desired.data(),
 	}
 
 	resp, err := p.ec2Client.CreateLaunchTemplate(ctx, input)
@@ -285,7 +257,8 @@ func (p *Provider) applyLaunchTemplate(ctx context.Context, req *pb.ApplyRequest
 		return nil, fmt.Errorf("failed to create launch template: %w", err)
 	}
 
-	newState := LaunchTemplateState{ID: *resp.LaunchTemplate.LaunchTemplateId, Name: *resp.LaunchTemplate.LaunchTemplateName}
+	newState := LaunchTemplateState{ID: *resp.LaunchTemplate.LaunchTemplateId, Name: *resp.LaunchTemplate.LaunchTemplateName,
+		Version: aws.ToInt64(resp.LaunchTemplate.LatestVersionNumber)}
 	stateJSON, _ := json.Marshal(newState)
 	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
 }
@@ -628,6 +601,7 @@ type VpcEndpointConfig struct {
 	RouteTableIDs    []string          `json:"route_table_ids"`
 	SubnetIDs        []string          `json:"subnet_ids"`
 	SecurityGroupIDs []string          `json:"security_group_ids"`
+	Policy           string            `json:"policy"`
 	Tags             map[string]string `json:"tags"`
 }
 
@@ -666,6 +640,7 @@ func (p *Provider) applyVpcEndpoint(ctx context.Context, req *pb.ApplyRequest) (
 	if len(desired.SecurityGroupIDs) > 0 {
 		input.SecurityGroupIds = desired.SecurityGroupIDs
 	}
+	input.PolicyDocument = optional(desired.Policy)
 
 	if len(desired.Tags) > 0 {
 		var tags []types.Tag

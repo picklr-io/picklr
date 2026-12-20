@@ -33,7 +33,7 @@ aws {
   targets {
     new EventBridge.Target {
       name = "nightly-job"
-      rule = "nightly"
+      rule = "ptr://aws:EventBridge.Rule/nightly/name"
       %[2]s
     }
   }

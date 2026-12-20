@@ -350,6 +350,9 @@ class VpcEndpoint extends Resource.Resource {
   routeTableIds: Listing<String>?
   subnetIds: Listing<String>?
   securityGroupIds: Listing<String>?
+  /// The endpoint policy (JSON). Unset means AWS's full-access default.
+  policy: String?
+
   tags: Mapping<String, String>?
 
   properties = new {
@@ -359,6 +362,7 @@ class VpcEndpoint extends Resource.Resource {
     ["route_table_ids"] = if (routeTableIds != null) routeTableIds.toList() else null
     ["subnet_ids"] = if (subnetIds != null) subnetIds.toList() else null
     ["security_group_ids"] = if (securityGroupIds != null) securityGroupIds.toList() else null
+    ["policy"] = policy
     ["tags"] = tags
   }
 }

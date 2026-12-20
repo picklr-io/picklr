@@ -54,6 +54,7 @@ var inputReaders = map[string]inputReader{
 	"aws:KMS.Key":                    readKeyInputs,
 	"aws:ECR.Repository":             readRepositoryInputs,
 	"aws:EC2.Instance":               readInstanceInputs,
+	"aws:EFS.FileSystem":             readFileSystemInputs,
 	"aws:Redshift.Cluster":           readRedshiftClusterInputs,
 	"aws:APIGatewayV2.Api":           readApiV2Inputs,
 	"aws:Cognito.UserPool":           readUserPoolInputs,

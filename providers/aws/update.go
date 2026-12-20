@@ -181,6 +181,11 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("node_type", "cluster_type", "number_of_nodes", "master_user_password"),
 		update: (*Provider).updateRedshiftCluster,
 	},
+	// Tags are added by the file system's tagger (registerTaggers).
+	"aws:EFS.FileSystem": {
+		attrs:  attrSet("transition_to_ia", "transition_to_archive", "transition_to_primary_storage_class"),
+		update: (*Provider).updateFileSystem,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

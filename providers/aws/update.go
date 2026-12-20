@@ -223,6 +223,19 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("resource_policy", "block_public_policy"),
 		update: (*Provider).applySecretPolicy,
 	},
+	// The S3 Put calls replace the whole configuration, as on create.
+	"aws:S3.BucketPolicy": {
+		attrs:  attrSet("policy"),
+		update: (*Provider).applyBucketPolicy,
+	},
+	"aws:S3.BucketLifecycle": {
+		attrs:  attrSet("rules"),
+		update: (*Provider).applyBucketLifecycle,
+	},
+	"aws:S3.BucketNotification": {
+		attrs:  attrSet("lambda_function_configurations"),
+		update: (*Provider).applyBucketNotification,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

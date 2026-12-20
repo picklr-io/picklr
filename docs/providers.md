@@ -224,6 +224,10 @@ A listener rule's `conditions` and `actions` change in place with `ModifyRule`, 
 
 A target's `arn` and the new `input` setting (constant JSON passed instead of the matched event) change in place with `PutTargets`, which replaces the target with the same `id`. A new `id` or rule replaces the target: the old one is removed from the rule.
 
+### Launch templates and VPC endpoints
+
+Changing a launch template's settings saves them as a new version and makes it the default, so the template keeps its ID and name and Auto Scaling groups that launch its default version pick up the change (earlier versions stay for rollback). A VPC endpoint's `routeTableIds`, `subnetIds`, `securityGroupIds` and the new `policy` change in place with `ModifyVpcEndpoint`, which adds and removes only what differs from the live endpoint; removing `policy` resets it to AWS's full-access default. The template name, and the endpoint's VPC, service and type, force new resources.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

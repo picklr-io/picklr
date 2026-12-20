@@ -72,6 +72,8 @@ var inputReaders = map[string]inputReader{
 	"aws:Route53.HealthCheck":         readHealthCheckInputs,
 	"aws:KMS.Alias":                   readAliasInputs,
 	"aws:S3.BucketPolicy":             readBucketPolicyInputs,
+	"aws:EC2.LaunchTemplate":          readLaunchTemplateInputs,
+	"aws:EC2.VpcEndpoint":             readVpcEndpointInputs,
 	"aws:EventBridge.Target":          readEventTargetInputs,
 	"aws:ELBv2.ListenerRule":          readListenerRuleInputs,
 	"aws:ELBv2.LoadBalancer":          readLoadBalancerInputs,

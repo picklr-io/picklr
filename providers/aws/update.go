@@ -250,6 +250,15 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		update: (*Provider).applyTarget,
 		forces: eventTargetIDChanges,
 	},
+	"aws:EC2.LaunchTemplate": {
+		attrs: attrSet("image_id", "instance_type", "key_name", "user_data", "iam_instance_profile",
+			"security_group_ids", "block_device_mappings"),
+		update: (*Provider).updateLaunchTemplate,
+	},
+	"aws:EC2.VpcEndpoint": {
+		attrs:  attrSet("route_table_ids", "subnet_ids", "security_group_ids", "policy"),
+		update: (*Provider).updateVpcEndpoint,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

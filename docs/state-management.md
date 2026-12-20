@@ -276,6 +276,7 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:SecretsManager.Secret` | `description` and `kms_key_id` when configured |
 | `aws:EC2.Instance` | `instance_type`; `tags` when configured |
 | `aws:EFS.FileSystem` | `transition_to_ia`, `transition_to_archive`, `transition_to_primary_storage_class`; `tags` when configured |
+| `aws:WAFv2.WebACL` | `default_action`, `rules`, `cloud_watch_metrics_enabled`, `sampled_requests_enabled`; `description`, `metric_name` and `tags` when configured |
 | `aws:Redshift.Cluster` | `node_type`, `cluster_type`; `number_of_nodes` and `tags` when configured (not the password) |
 | `aws:APIGatewayV2.Api` | `api_name`, `cors_configuration`, `disable_execute_api_endpoint`; `description` and `tags` when configured |
 | `aws:Cognito.UserPool` | `allow_user_self_sign_up`, `mfa_configuration`; `password_policy`, `auto_verified_attributes`, `email_configuration` and `tags` when configured |

@@ -184,6 +184,10 @@ Changing a cluster's `nodeType`, `numberOfNodes` or `clusterType` resizes it in 
 
 `transitionToIa` and `transitionToArchive` (e.g. `"AFTER_30_DAYS"`) move files nobody has read for that long to cheaper storage classes, and `transitionToPrimaryStorageClass = "AFTER_1_ACCESS"` moves them back when they are read. They are set when the file system is created and change in place afterwards, keeping its data and mount targets. Removing them stops the transitions.
 
+### WAF web ACLs
+
+A web ACL's `description`, `defaultAction`, `rules`, `cloudWatchMetricsEnabled`, `metricName` and `sampledRequestsEnabled` change in place with `UpdateWebACL`, so it keeps its ID and ARN and stays associated with its resources. Picklr reads the current lock token before each change and before deleting, so a change made outside Picklr doesn't stop either. The name and scope force a new web ACL.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

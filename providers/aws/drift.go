@@ -67,6 +67,7 @@ var inputReaders = map[string]inputReader{
 	"aws:EC2.Subnet":                 readSubnetInputs,
 	"aws:EventBridge.Rule":           readRuleInputs,
 	"aws:StepFunctions.StateMachine": readStateMachineInputs,
+	"aws:WAFv2.WebACL":               readWebACLInputs,
 }
 
 func init() {

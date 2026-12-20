@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/wafv2"
 	"github.com/aws/aws-sdk-go-v2/service/wafv2/types"
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
@@ -45,13 +46,21 @@ func (p *Provider) applyWebACL(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
 			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
 		}
-		if prior.Id != "" && prior.LockToken != "" {
-			scope := types.ScopeRegional
-			_, err := p.wafv2Client.DeleteWebACL(ctx, &wafv2.DeleteWebACLInput{
+		if prior.Id != "" {
+			// The recorded lock token is stale after any change since create.
+			scope := wafScope(prior.ARN)
+			live, err := p.wafv2Client.GetWebACL(ctx, &wafv2.GetWebACLInput{Id: &prior.Id, Name: &prior.Name, Scope: scope})
+			if err != nil {
+				if ok, ferr := found(err); !ok && ferr == nil {
+					return &pb.ApplyResponse{}, nil
+				}
+				return nil, fmt.Errorf("failed to read web ACL: %w", err)
+			}
+			_, err = p.wafv2Client.DeleteWebACL(ctx, &wafv2.DeleteWebACLInput{
 				Id:        &prior.Id,
 				Name:      &prior.Name,
 				Scope:     scope,
-				LockToken: &prior.LockToken,
+				LockToken: live.LockToken,
 			})
 			if err != nil {
 				return nil, fmt.Errorf("failed to delete web ACL: %w", err)
@@ -65,63 +74,8 @@ func (p *Provider) applyWebACL(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
-	scope := types.ScopeRegional
-	if desired.Scope == "CLOUDFRONT" {
-		scope = types.ScopeCloudfront
-	}
-
-	defaultAction := &types.DefaultAction{}
-	if desired.DefaultAction == "block" {
-		defaultAction.Block = &types.BlockAction{}
-	} else {
-		defaultAction.Allow = &types.AllowAction{}
-	}
-
-	metricName := desired.MetricName
-	if metricName == "" {
-		metricName = desired.WebAclName
-	}
-
-	var rules []types.Rule
-	for _, r := range desired.Rules {
-		rule := types.Rule{
-			Name:     &r.Name,
-			Priority: r.Priority,
-			VisibilityConfig: &types.VisibilityConfig{
-				CloudWatchMetricsEnabled: desired.CloudWatchMetricsEnabled,
-				MetricName:               &r.Name,
-				SampledRequestsEnabled:   desired.SampledRequestsEnabled,
-			},
-		}
-
-		if r.ManagedRuleGroupName != "" {
-			vendor := r.ManagedRuleGroupVendor
-			if vendor == "" {
-				vendor = "AWS"
-			}
-			rule.Statement = &types.Statement{
-				ManagedRuleGroupStatement: &types.ManagedRuleGroupStatement{
-					VendorName: &vendor,
-					Name:       &r.ManagedRuleGroupName,
-				},
-			}
-			rule.OverrideAction = &types.OverrideAction{None: &types.NoneAction{}}
-		} else {
-			rule.Statement = &types.Statement{
-				// Default to a size constraint as placeholder
-			}
-			if r.Action == "block" {
-				rule.Action = &types.RuleAction{Block: &types.BlockAction{}}
-			} else if r.Action == "count" {
-				rule.Action = &types.RuleAction{Count: &types.CountAction{}}
-			} else {
-				rule.Action = &types.RuleAction{Allow: &types.AllowAction{}}
-			}
-		}
-
-		rules = append(rules, rule)
-	}
-
+	scope := wafScopeOf(desired.Scope)
+	metricName := desired.metricName()
 	var tags []types.Tag
 	for k, v := range desired.Tags {
 		tags = append(tags, types.Tag{Key: strPtr(k), Value: strPtr(v)})
@@ -130,8 +84,8 @@ func (p *Provider) applyWebACL(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 	input := &wafv2.CreateWebACLInput{
 		Name:          &desired.WebAclName,
 		Scope:         scope,
-		DefaultAction: defaultAction,
-		Rules:         rules,
+		DefaultAction: desired.defaultAction(),
+		Rules:         desired.rules(),
 		VisibilityConfig: &types.VisibilityConfig{
 			CloudWatchMetricsEnabled: desired.CloudWatchMetricsEnabled,
 			MetricName:               &metricName,
@@ -158,6 +112,71 @@ func (p *Provider) applyWebACL(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 	stateJSON, _ := json.Marshal(newState)
 
 	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
+}
+
+// wafScopeOf returns the WAFv2 scope for a configured scope name.
+func wafScopeOf(scope string) types.Scope {
+	if scope == "CLOUDFRONT" {
+		return types.ScopeCloudfront
+	}
+	return types.ScopeRegional
+}
+
+// metricName is the web ACL's CloudWatch metric name, defaulting to its name.
+func (c WebACLConfig) metricName() string {
+	if c.MetricName == "" {
+		return c.WebAclName
+	}
+	return c.MetricName
+}
+
+func (c WebACLConfig) defaultAction() *types.DefaultAction {
+	if c.DefaultAction == "block" {
+		return &types.DefaultAction{Block: &types.BlockAction{}}
+	}
+	return &types.DefaultAction{Allow: &types.AllowAction{}}
+}
+
+// rules builds the web ACL's rules: a managed rule group when one is named,
+// otherwise a rule with the configured action.
+func (c WebACLConfig) rules() []types.Rule {
+	var rules []types.Rule
+	for _, r := range c.Rules {
+		rule := types.Rule{
+			Name:     aws.String(r.Name),
+			Priority: r.Priority,
+			VisibilityConfig: &types.VisibilityConfig{
+				CloudWatchMetricsEnabled: c.CloudWatchMetricsEnabled,
+				MetricName:               aws.String(r.Name),
+				SampledRequestsEnabled:   c.SampledRequestsEnabled,
+			},
+		}
+		if r.ManagedRuleGroupName != "" {
+			vendor := r.ManagedRuleGroupVendor
+			if vendor == "" {
+				vendor = "AWS"
+			}
+			rule.Statement = &types.Statement{
+				ManagedRuleGroupStatement: &types.ManagedRuleGroupStatement{
+					VendorName: aws.String(vendor),
+					Name:       aws.String(r.ManagedRuleGroupName),
+				},
+			}
+			rule.OverrideAction = &types.OverrideAction{None: &types.NoneAction{}}
+		} else {
+			rule.Statement = &types.Statement{}
+			switch r.Action {
+			case "block":
+				rule.Action = &types.RuleAction{Block: &types.BlockAction{}}
+			case "count":
+				rule.Action = &types.RuleAction{Count: &types.CountAction{}}
+			default:
+				rule.Action = &types.RuleAction{Allow: &types.AllowAction{}}
+			}
+		}
+		rules = append(rules, rule)
+	}
+	return rules
 }
 
 // WAFv2 IP Set

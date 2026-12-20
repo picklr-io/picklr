@@ -186,6 +186,12 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("transition_to_ia", "transition_to_archive", "transition_to_primary_storage_class"),
 		update: (*Provider).updateFileSystem,
 	},
+	// Tags are added by the web ACL's tagger (registerTaggers).
+	"aws:WAFv2.WebACL": {
+		attrs: attrSet("description", "default_action", "rules", "cloud_watch_metrics_enabled",
+			"metric_name", "sampled_requests_enabled"),
+		update: (*Provider).updateWebACL,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

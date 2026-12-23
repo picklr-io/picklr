@@ -276,6 +276,10 @@ Peering connections gain `requesterAllowRemoteVpcDnsResolution` and `accepterAll
 
 Clusters gain `containerInsights` (`enabled`, `enhanced` or `disabled`), `capacityProviders` and `defaultCapacityProviderStrategy` (each item a `capacityProvider` with a `weight` and `base`). Container Insights changes in place with `UpdateCluster`, and the providers and strategy with `PutClusterCapacityProviders`, so the cluster keeps its services and tasks. Removing `containerInsights` leaves the setting as it is; removing the providers clears them.
 
+### Transit gateway VPC attachments
+
+An attachment's `subnetIds` change in place with `ModifyTransitGatewayVpcAttachment`: subnets are added and removed against the live attachment. Attachments gain `dnsSupport`, `ipv6Support` and `applianceModeSupport`, set on create, changed in place and left alone when unset. State records the applied subnets, so refresh reports drift on them even when they are `ptr://` references. The transit gateway and VPC force a new attachment.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

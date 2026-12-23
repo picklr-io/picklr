@@ -90,6 +90,21 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 		forceReplace[addr] = true
 	}
 
+	// 2.5 Apply moved entries to state, so moved resources plan under their
+	// new addresses.
+	for _, m := range cfg.Moved {
+		if _, ok := dag.nodes[m.To]; !ok {
+			return nil, fmt.Errorf("moved %s to %s, which isn't in the configuration", m.From, m.To)
+		}
+		found, err := MoveResource(state, m.From, m.To)
+		if err != nil {
+			return nil, fmt.Errorf("moved: %w", err)
+		}
+		if found {
+			plan.Moves = append(plan.Moves, m)
+		}
+	}
+
 	// 3. Build state map for quick lookup
 	stateMap := make(map[string]*ir.ResourceState)
 	for _, res := range state.Resources {

@@ -124,6 +124,22 @@ new S3.Bucket {
 | `preventDestroy` | Error if the plan would destroy this resource |
 | `ignoreChanges` | List of attributes to ignore when computing changes |
 
+## Moving resources
+
+Renaming a resource in the configuration would destroy it and create a new one. A `moved` entry tells Picklr it is the same resource under a new address, so the plan moves it in state instead:
+
+```pkl
+moved {
+  new { from = "aws:S3.Bucket.logs"; to = "aws:S3.Bucket.audit-logs" }
+}
+```
+
+```
+  # aws:S3.Bucket.logs has moved to aws:S3.Bucket.audit-logs
+```
+
+References to the old address recorded for other resources follow the move, so they don't plan an update. A move whose `from` is no longer in state is skipped, so the entry can stay until every workspace has applied it; `to` must be in the configuration. A saved plan carries its moves. `picklr state mv` makes the same change by hand.
+
 ## Outputs
 
 Outputs expose values from your infrastructure for use by other tools or configurations:

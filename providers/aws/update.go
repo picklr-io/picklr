@@ -318,6 +318,11 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 			"connection_id", "payload_format_version", "timeout_in_millis"),
 		update: (*Provider).updateIntegrationV2,
 	},
+	// Tags are added by the node group's tagger (registerTaggers).
+	"aws:EKS.NodeGroup": {
+		attrs:  attrSet("scaling_config", "labels"),
+		update: (*Provider).updateEKSNodeGroup,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

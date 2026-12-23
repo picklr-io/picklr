@@ -297,6 +297,11 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 			"sampled_requests_enabled"),
 		update: (*Provider).updateRuleGroup,
 	},
+	// Tags are added by the EC2 tag updater (ec2Tagged).
+	"aws:EC2.RouteTable": {
+		attrs:  attrSet("routes"),
+		update: (*Provider).updateRouteTable,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

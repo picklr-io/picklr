@@ -8,6 +8,7 @@ import (
 
 	"github.com/picklr-io/picklr/internal/engine"
 	"github.com/picklr-io/picklr/internal/eval"
+	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/picklr-io/picklr/internal/provider"
 	"github.com/spf13/cobra"
 )
@@ -17,6 +18,7 @@ var (
 	planJSON     bool
 	planRefresh  bool
 	planDetailed bool
+	planProps    map[string]string
 )
 
 var planCmd = &cobra.Command{
@@ -36,6 +38,7 @@ func init() {
 	planCmd.Flags().StringVarP(&planOutFile, "out", "o", "", "Write plan to file")
 	planCmd.Flags().BoolVar(&planJSON, "json", false, "Output in JSON format")
 	planCmd.Flags().BoolVar(&planRefresh, "refresh", false, "Refresh state before planning")
+	planCmd.Flags().StringToStringVarP(&planProps, "prop", "D", nil, "Set external properties (format: key=value)")
 	planCmd.Flags().StringSliceVar(&replace, "replace", nil, "Plan a replacement of this resource even if its configuration is unchanged (can be specified multiple times)")
 	planCmd.Flags().BoolVar(&planDetailed, "detailed-exitcode", false, "Exit 0 when there are no changes, 1 on an error, 2 when there are changes")
 }
@@ -86,7 +89,7 @@ func runPlan(cmd *cobra.Command, args []string) error {
 	if !planJSON {
 		fmt.Print("Loading configuration... ")
 	}
-	cfg, err := evaluator.LoadConfig(ctx, entryPoint, nil)
+	cfg, err := evaluator.LoadConfig(ctx, entryPoint, planProps)
 	if err != nil {
 		if !planJSON {
 			fmt.Println("FAILED")
@@ -153,6 +156,9 @@ func runPlan(cmd *cobra.Command, args []string) error {
 		if err := renderPlanJSON(plan, cliOutput()); err != nil {
 			return err
 		}
+		if err := savePlan(plan, false); err != nil {
+			return err
+		}
 		return planExit(len(plan.Changes))
 	}
 
@@ -165,17 +171,27 @@ func runPlan(cmd *cobra.Command, args []string) error {
 
 	renderPlanSummary(plan)
 
-	// Save plan to file if requested
-	if planOutFile != "" {
-		planJSONData, err := json.MarshalIndent(plan, "", "  ")
-		if err != nil {
-			return fmt.Errorf("failed to marshal plan: %w", err)
-		}
-		if err := os.WriteFile(planOutFile, planJSONData, 0644); err != nil {
-			return fmt.Errorf("failed to write plan to %s: %w", planOutFile, err)
-		}
-		fmt.Printf("\nPlan saved to %s\n", planOutFile)
+	if err := savePlan(plan, true); err != nil {
+		return err
 	}
 
 	return planExit(len(plan.Changes))
+}
+
+// savePlan writes the plan to the --out file, if one was given.
+func savePlan(plan *ir.Plan, announce bool) error {
+	if planOutFile == "" {
+		return nil
+	}
+	data, err := json.MarshalIndent(plan, "", "  ")
+	if err != nil {
+		return fmt.Errorf("failed to marshal plan: %w", err)
+	}
+	if err := os.WriteFile(planOutFile, data, 0644); err != nil {
+		return fmt.Errorf("failed to write plan to %s: %w", planOutFile, err)
+	}
+	if announce {
+		fmt.Printf("\nPlan saved to %s\n", planOutFile)
+	}
+	return nil
 }

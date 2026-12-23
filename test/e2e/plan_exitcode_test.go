@@ -3,6 +3,7 @@ package e2e
 import (
 	"errors"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -74,4 +75,35 @@ func TestReplace(t *testing.T) {
 	assert.Contains(t, out, "1 added, 0 changed, 1 destroyed")
 	out = mustRun(t, dir, "plan")
 	assert.Contains(t, out, "No changes")
+}
+
+// propsConfig reads its trigger from an external property.
+const propsConfig = `amends "picklr:/Config.pkl"
+import "picklr:/null/Resource.pkl" as Null
+
+resources {
+  new Null.Resource { name = "env"; triggers { ["env"] = read("prop:env") } }
+}
+`
+
+// TestPlanProps checks plan takes -D like apply, and that a plan saved
+// with -o (also with --json) applies with the values it was made with.
+func TestPlanProps(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	writeConfig(t, dir, propsConfig)
+
+	out := mustRun(t, dir, "plan", "-D", "env=prod")
+	assert.Contains(t, out, `"env":"prod"`)
+	_, err := run(t, dir, "plan")
+	require.Error(t, err, "the property is required")
+
+	out = mustRun(t, dir, "plan", "--json", "-D", "env=staging", "-o", "saved.json")
+	assert.Contains(t, out, "staging")
+	assert.FileExists(t, filepath.Join(dir, "saved.json"), "--json honours -o")
+	mustRun(t, dir, "apply", "--auto-approve", "saved.json")
+	out = mustRun(t, dir, "plan", "-D", "env=staging")
+	assert.Contains(t, out, "No changes")
+	out = mustRun(t, dir, "plan", "-D", "env=prod")
+	assert.Contains(t, out, "null_resource.env will be replaced")
 }

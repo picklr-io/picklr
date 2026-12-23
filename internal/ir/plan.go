@@ -10,12 +10,15 @@ type Plan struct {
 	// Moves are moved entries applied to state before planning; apply
 	// makes them in state too.
 	Moves []*Move `pkl:"moves" json:"moves,omitempty"`
+	// Forget lists resources apply drops from state without destroying
+	// them (removed entries).
+	Forget []string `pkl:"forget" json:"forget,omitempty"`
 }
 
 // HasChanges reports whether applying the plan changes anything,
 // including state-only changes such as moves.
 func (p *Plan) HasChanges() bool {
-	return len(p.Changes) > 0 || len(p.Moves) > 0
+	return len(p.Changes) > 0 || len(p.Moves) > 0 || len(p.Forget) > 0
 }
 
 type PlanMetadata struct {

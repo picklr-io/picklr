@@ -59,6 +59,12 @@ outputs: Mapping<String, Any>?
 /// workspace has applied it.
 moved: Listing<Moved>?
 
+/// Resources Picklr should stop managing without destroying them, by
+/// address (e.g. `"aws:S3.Bucket.legacy"`). Apply drops them from state; the
+/// real resources are left alone. An address that is also configured is an
+/// error, and one that isn't in state is skipped.
+removed: Listing<String>?
+
 class Moved {
   /// The address the resource had, e.g. `"aws:S3.Bucket.old"`.
   from: String

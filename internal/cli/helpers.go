@@ -49,6 +49,9 @@ func renderPlanChanges(plan *ir.Plan) {
 	for _, m := range plan.Moves {
 		fmt.Printf("\n  # %s has moved to %s\n", m.From, m.To)
 	}
+	for _, addr := range plan.Forget {
+		fmt.Printf("\n  # %s will be removed from state (it is not destroyed)\n", addr)
+	}
 	for _, change := range plan.Changes {
 		symbol := "~"
 		color := colorize("\033[33m")
@@ -248,6 +251,9 @@ func renderPlanSummary(plan *ir.Plan) {
 	fmt.Printf("  NoOp:    %d\n", plan.Summary.NoOp)
 	if len(plan.Moves) > 0 {
 		fmt.Printf("  Move:    %d\n", len(plan.Moves))
+	}
+	if len(plan.Forget) > 0 {
+		fmt.Printf("  Forget:  %d\n", len(plan.Forget))
 	}
 }
 

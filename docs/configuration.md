@@ -140,6 +140,20 @@ moved {
 
 References to the old address recorded for other resources follow the move, so they don't plan an update. A move whose `from` is no longer in state is skipped, so the entry can stay until every workspace has applied it; `to` must be in the configuration. A saved plan carries its moves. `picklr state mv` makes the same change by hand.
 
+## Removing resources from management
+
+To stop managing a resource without destroying it, take it out of the configuration and list its address under `removed`:
+
+```pkl
+removed { "aws:S3.Bucket.legacy" }
+```
+
+```
+  # aws:S3.Bucket.legacy will be removed from state (it is not destroyed)
+```
+
+Apply drops it from state and leaves the real resource alone. An address that is still configured is an error, and one that isn't in state is skipped, so the entry can stay until every workspace has applied it. `picklr state rm` does the same by hand.
+
 ## Outputs
 
 Outputs expose values from your infrastructure for use by other tools or configurations:

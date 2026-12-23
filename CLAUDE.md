@@ -80,6 +80,7 @@ Cross-resource references use the `ptr://` protocol:
 ptr://<resourceType>/<name>/<attribute>
 ```
 Example: `ptr://aws:EC2.Vpc/my-vpc/id` resolves at apply time from state outputs.
+When planning, a reference to a resource being created or replaced is *known after apply* (`internal/engine/known_after_apply.go`): the engine plans its dependents again with those references replaced by `(known after apply)`, so the provider picks an update or a replacement, and this cascades through replaced dependents.
 
 ### PKL Schema Pattern
 

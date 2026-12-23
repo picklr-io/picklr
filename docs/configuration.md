@@ -77,6 +77,17 @@ new EC2.Subnet {
 }
 ```
 
+### Changes to referenced resources
+
+When a resource is created or replaced, its attributes get new values, so a reference to it is *known after apply*. Picklr plans every resource referencing it again with those attributes changed, even though its configuration hasn't, and the provider decides whether that is an in-place update or a replacement:
+
+```
+  ~ aws:ECS.Service.web will be updated in-place
+      ~ task_definition = "ptr://aws:ECS.TaskDefinition/web/arn" -> "(known after apply)"
+```
+
+A dependent that is replaced in turn re-plans its own dependents. A reference to a resource that is only updated in place keeps its value and doesn't re-plan anything. Explicit `dependsOn` only orders resources.
+
 ### Explicit Dependencies
 
 Use `dependsOn` for dependencies that aren't captured by references:

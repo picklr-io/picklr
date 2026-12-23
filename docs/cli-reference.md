@@ -42,12 +42,14 @@ picklr plan
 picklr plan --refresh          # Refresh state from providers before planning
 picklr plan --json             # Output plan as JSON
 picklr plan --target aws:S3.Bucket.logs
+picklr plan --refresh --detailed-exitcode   # In CI: exit 2 on changes or drift
 ```
 
 | Flag | Description |
 |------|-------------|
 | `--refresh` | Refresh resource state from providers before planning (drift detection) |
 | `--json` | Output the plan in JSON format |
+| `--detailed-exitcode` | Exit 0 when there are no changes, 1 on an error and 2 when the plan has changes |
 | `-D key=value` | Set external properties passed to the PKL configuration |
 
 ### `picklr apply [path]`
@@ -196,4 +198,4 @@ All plan/apply/destroy commands support `--json` for structured output suitable 
 |------|---------|
 | 0 | Success |
 | 1 | Error (configuration, provider, or apply failure) |
-| 2 | Plan has changes (useful for CI: `picklr plan` exits 2 if drift is detected) |
+| 2 | `picklr plan --detailed-exitcode` found changes (with `--refresh`, drift counts). Without the flag a plan with changes exits 0 |

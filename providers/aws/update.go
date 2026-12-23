@@ -334,6 +334,16 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("role_arn", "artifact_store", "stages"),
 		update: (*Provider).updatePipeline,
 	},
+	// Tags are added by the EC2 tag updater (ec2Tagged).
+	"aws:EC2.VpcPeeringConnection": {
+		attrs:  attrSet("requester_allow_remote_vpc_dns_resolution", "accepter_allow_remote_vpc_dns_resolution"),
+		update: (*Provider).updateVpcPeeringConnection,
+	},
+	// Tags are added by the user's tagger (registerTaggers).
+	"aws:IAM.User": {
+		attrs:  attrSet("path"),
+		update: (*Provider).updateUser,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

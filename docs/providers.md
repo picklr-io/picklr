@@ -268,6 +268,10 @@ A cluster's `endpointPublicAccess` and `endpointPrivateAccess` and its control p
 
 A pipeline's `roleArn`, `artifactStore` and `stages` change in place with `UpdatePipeline`, so its execution history is kept. Only the name forces a new pipeline. Refresh compares the live role, artifact store and stages with the recorded configuration, skipping any that hold a `ptr://` reference.
 
+### VPC peering options and IAM user paths
+
+Peering connections gain `requesterAllowRemoteVpcDnsResolution` and `accepterAllowRemoteVpcDnsResolution`, which let each VPC resolve the other's private DNS names. They are set with `ModifyVpcPeeringConnectionOptions` once the connection is accepted, change in place, and are left alone when unset. An IAM user's `path` changes in place with `UpdateUser`, keeping its access keys, groups and policies.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

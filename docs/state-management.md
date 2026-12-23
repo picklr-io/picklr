@@ -304,8 +304,10 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:APIGatewayV2.Route` | `route_key`, `authorization_type`, the target or `integration_id` (compared with the applied target when it is a reference), and `authorizer_id` and `operation_name` when configured |
 | `aws:APIGatewayV2.Integration` | the configured URI, method, passthrough behavior, connection, payload format version and timeout, unless set by reference |
 | `aws:CodePipeline.Pipeline` | `role_arn`, `artifact_store` and `stages` |
+| `aws:EC2.VpcPeeringConnection` | the DNS resolution options it sets and `tags` |
 | `aws:EKS.Cluster` | endpoint access (`vpc_config`), `enabled_log_types` and `tags` |
 | `aws:EKS.NodeGroup` | `scaling_config`, `labels` and `tags` |
+| `aws:IAM.User` | `path` and `tags` |
 | `aws:Redshift.Cluster` | `node_type`, `cluster_type`; `number_of_nodes` and `tags` when configured (not the password) |
 | `aws:APIGatewayV2.Api` | `api_name`, `cors_configuration`, `disable_execute_api_endpoint`; `description` and `tags` when configured |
 | `aws:Cognito.UserPool` | `allow_user_self_sign_up`, `mfa_configuration`; `password_policy`, `auto_verified_attributes`, `email_configuration` and `tags` when configured |

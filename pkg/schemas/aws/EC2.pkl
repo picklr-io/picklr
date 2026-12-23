@@ -308,12 +308,22 @@ class VpcPeeringConnection extends Resource.Resource {
   /// Auto-accept the peering connection.
   autoAccept: Boolean = true
 
+  /// Let the requester VPC resolve the accepter VPC's private DNS names.
+  /// Left alone when null.
+  requesterAllowRemoteVpcDnsResolution: Boolean?
+
+  /// Let the accepter VPC resolve the requester VPC's private DNS names.
+  /// Left alone when null.
+  accepterAllowRemoteVpcDnsResolution: Boolean?
+
   tags: Mapping<String, String>?
 
   properties = new {
     ["vpc_id"] = vpcId
     ["peer_vpc_id"] = peerVpcId
     ["auto_accept"] = autoAccept
+    ["requester_allow_remote_vpc_dns_resolution"] = requesterAllowRemoteVpcDnsResolution
+    ["accepter_allow_remote_vpc_dns_resolution"] = accepterAllowRemoteVpcDnsResolution
     ["tags"] = tags
   }
 }

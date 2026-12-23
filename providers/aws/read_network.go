@@ -37,6 +37,11 @@ func init() {
 			_, err := p.iamClient.GetInstanceProfile(ctx, &iam.GetInstanceProfileInput{InstanceProfileName: &name})
 			return found(err)
 		}},
+		// A policy attachment is gone once its policy is.
+		"aws:IAM.PolicyAttachment": {"policy_arn", func(p *Provider, ctx context.Context, arn string) (bool, error) {
+			_, err := p.iamClient.GetPolicy(ctx, &iam.GetPolicyInput{PolicyArn: &arn})
+			return found(err)
+		}},
 		"aws:IAM.ServiceLinkedRole": {"name", func(p *Provider, ctx context.Context, name string) (bool, error) {
 			_, err := p.iamClient.GetRole(ctx, &iam.GetRoleInput{RoleName: &name})
 			return found(err)

@@ -41,6 +41,7 @@ var inputReaders = map[string]inputReader{
 	"aws:SNS.Topic":                      readTopicInputs,
 	"aws:SNS.Subscription":               readSubscriptionInputs,
 	"aws:IAM.InstanceProfile":            readInstanceProfileInputs,
+	"aws:IAM.PolicyAttachment":           readPolicyAttachmentInputs,
 	"aws:IAM.Role":                       readRoleInputs,
 	"aws:IAM.ServiceLinkedRole":          readServiceLinkedRoleInputs,
 	"aws:IAM.User":                       readUserInputs,

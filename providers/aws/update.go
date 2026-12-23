@@ -364,6 +364,11 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		update: (*Provider).updateAppConfigProfile,
 		forces: profileRoleRemoved,
 	},
+	// Instance profiles have no tags in Picklr.
+	"aws:IAM.InstanceProfile": {
+		attrs:  attrSet("role"),
+		update: (*Provider).updateInstanceProfile,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

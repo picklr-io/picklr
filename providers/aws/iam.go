@@ -142,6 +142,9 @@ type InstanceProfileConfig struct {
 type InstanceProfileState struct {
 	Name string `json:"name"`
 	ARN  string `json:"arn"`
+	// Role records the applied (resolved) role, so refresh can check it for
+	// drift when the configuration references it.
+	Role string `json:"role,omitempty"`
 }
 
 func (p *Provider) applyInstanceProfile(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
@@ -203,7 +206,7 @@ func (p *Provider) applyInstanceProfile(ctx context.Context, req *pb.ApplyReques
 		arn = *resp.InstanceProfile.Arn
 	}
 
-	newState := InstanceProfileState{Name: desired.Name, ARN: arn}
+	newState := InstanceProfileState{Name: desired.Name, ARN: arn, Role: desired.Role}
 	stateJSON, _ := json.Marshal(newState)
 	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
 }

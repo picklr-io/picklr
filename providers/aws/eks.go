@@ -19,6 +19,7 @@ type EKSClusterConfig struct {
 	VpcConfig            EKSVpcConfig      `json:"vpc_config"`
 	EncryptionConfig     *EKSEncryption    `json:"encryption_config"`
 	KubernetesNetworkCfg *EKSNetworkConfig `json:"kubernetes_network_config"`
+	EnabledLogTypes      []string          `json:"enabled_log_types"`
 	Tags                 map[string]string `json:"tags"`
 }
 
@@ -82,6 +83,9 @@ func (p *Provider) applyEKSCluster(ctx context.Context, req *pb.ApplyRequest) (*
 
 	if desired.Version != "" {
 		input.Version = &desired.Version
+	}
+	if len(desired.EnabledLogTypes) > 0 {
+		input.Logging = clusterLogging(desired.EnabledLogTypes)
 	}
 
 	if desired.EncryptionConfig != nil {

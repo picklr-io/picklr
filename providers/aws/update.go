@@ -323,6 +323,12 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("scaling_config", "labels"),
 		update: (*Provider).updateEKSNodeGroup,
 	},
+	// Tags are added by the cluster's tagger (registerTaggers).
+	"aws:EKS.Cluster": {
+		attrs:  attrSet("vpc_config", "enabled_log_types"),
+		update: (*Provider).updateEKSCluster,
+		forces: eksClusterNetworkChanges,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

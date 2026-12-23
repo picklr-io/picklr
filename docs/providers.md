@@ -260,6 +260,10 @@ A route's `routeKey`, target, `authorizationType`, `authorizerId` and `operation
 
 A node group's `scalingConfig` and `labels` change in place with `UpdateNodegroupConfig`, after waiting for the node group to be `ACTIVE` (EKS runs one update at a time). Only labels that differ from the live node group are added, changed or removed. Instance types, AMI type, capacity type, disk size, subnets and the role force a new node group.
 
+### EKS clusters
+
+A cluster's `endpointPublicAccess` and `endpointPrivateAccess` and its control plane logging change in place with `UpdateClusterConfig`, one update at a time after waiting for the cluster to be `ACTIVE`. Clusters gain `enabledLogTypes` (`api`, `audit`, `authenticator`, `controllerManager`, `scheduler`): the listed types are sent to CloudWatch Logs and the rest are turned off. Subnets, security groups, the role, encryption and network settings force a new cluster.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

@@ -30,6 +30,10 @@ class Cluster extends Resource.Resource {
   /// The Kubernetes network configuration for the cluster.
   kubernetesNetworkConfig: KubernetesNetworkConfig?
 
+  /// Control plane log types sent to CloudWatch Logs (api, audit,
+  /// authenticator, controllerManager, scheduler).
+  enabledLogTypes: Listing<String>?
+
   /// Tags for the cluster.
   tags: Mapping<String, String>?
 
@@ -59,6 +63,7 @@ class Cluster extends Resource.Resource {
         }
       else
         null
+    ["enabled_log_types"] = enabledLogTypes
     ["tags"] = tags
   }
 }

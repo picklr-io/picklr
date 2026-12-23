@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	"github.com/aws/aws-sdk-go-v2/service/ec2/types"
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
@@ -288,18 +289,29 @@ func (p *Provider) applyInternetGateway(ctx context.Context, req *pb.ApplyReques
 
 // ElasticIP
 type ElasticIPConfig struct {
-	Tags map[string]string `json:"tags"`
+	InstanceID         string            `json:"instance_id"`
+	NetworkInterfaceID string            `json:"network_interface_id"`
+	Tags               map[string]string `json:"tags"`
 }
 
 type ElasticIPState struct {
 	AllocationID string `json:"allocationId"`
 	PublicIP     string `json:"publicIp"`
+	// InstanceID and NetworkInterfaceID record the applied (resolved)
+	// association, so refresh can check it for drift when the configuration
+	// references it.
+	InstanceID         string `json:"instanceId,omitempty"`
+	NetworkInterfaceID string `json:"networkInterfaceId,omitempty"`
 }
 
 func (p *Provider) applyElasticIP(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
 	if req.DesiredConfigJson == nil {
 		var prior ElasticIPState
 		if err := json.Unmarshal(req.PriorStateJson, &prior); err == nil && prior.AllocationID != "" {
+			// An associated address can't be released.
+			if err := p.associateAddress(ctx, prior.AllocationID, ElasticIPConfig{}); err != nil {
+				return nil, err
+			}
 			_, err := p.ec2Client.ReleaseAddress(ctx, &ec2.ReleaseAddressInput{AllocationId: &prior.AllocationID})
 			if err != nil {
 				return nil, fmt.Errorf("failed to release EIP: %w", err)
@@ -319,12 +331,24 @@ func (p *Provider) applyElasticIP(ctx context.Context, req *pb.ApplyRequest) (*p
 		return &pb.ApplyResponse{NewStateJson: req.PriorStateJson}, nil
 	}
 
-	resp, err := p.ec2Client.AllocateAddress(ctx, &ec2.AllocateAddressInput{Domain: types.DomainTypeVpc})
+	input := &ec2.AllocateAddressInput{Domain: types.DomainTypeVpc}
+	if len(desired.Tags) > 0 {
+		var tags []types.Tag
+		for k, v := range desired.Tags {
+			tags = append(tags, types.Tag{Key: aws.String(k), Value: aws.String(v)})
+		}
+		input.TagSpecifications = []types.TagSpecification{{ResourceType: types.ResourceTypeElasticIp, Tags: tags}}
+	}
+	resp, err := p.ec2Client.AllocateAddress(ctx, input)
 	if err != nil {
 		return nil, fmt.Errorf("failed to allocate address: %w", err)
 	}
+	if err := p.associateAddress(ctx, *resp.AllocationId, desired); err != nil {
+		return nil, err
+	}
 
-	newState := ElasticIPState{AllocationID: *resp.AllocationId, PublicIP: *resp.PublicIp}
+	newState := ElasticIPState{AllocationID: *resp.AllocationId, PublicIP: *resp.PublicIp,
+		InstanceID: desired.InstanceID, NetworkInterfaceID: desired.NetworkInterfaceID}
 	stateJSON, _ := json.Marshal(newState)
 	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
 }

@@ -146,8 +146,21 @@ class InternetGateway extends Resource.Resource {
 /// An Elastic IP.
 class ElasticIP extends Resource.Resource {
   provider = "aws"
+
+  /// The instance to associate the address with. Changing it moves the
+  /// address in place.
+  instanceId: String?
+
+  /// The network interface to associate the address with, instead of an
+  /// instance.
+  networkInterfaceId: String?
+
   tags: Mapping<String, String>?
-  properties = new { ["tags"] = tags }
+  properties = new {
+    ["instance_id"] = instanceId
+    ["network_interface_id"] = networkInterfaceId
+    ["tags"] = tags
+  }
 }
 
 /// A NAT Gateway.

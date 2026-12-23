@@ -76,6 +76,7 @@ var inputReaders = map[string]inputReader{
 	"aws:Glue.CatalogDatabase":           readCatalogDatabaseInputs,
 	"aws:EC2.RouteTable":                 readRouteTableInputs,
 	"aws:VPN.VpnGateway":                 readVpnGatewayInputs,
+	"aws:EC2.ElasticIP":                  readElasticIPInputs,
 	"aws:EC2.InternetGateway":            readInternetGatewayInputs,
 	"aws:EC2.TransitGatewayAttachment":   readTransitGatewayAttachmentInputs,
 	"aws:EC2.TransitGateway":             readTransitGatewayInputs,

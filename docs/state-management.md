@@ -261,6 +261,7 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:S3.Bucket` | `versioning`, `tags`, `acl` (`private`/`public-read`) |
 | `aws:SQS.Queue` | `visibility_timeout`, `message_retention_period`, `delay_seconds`, `receive_message_wait_time_seconds`, `tags` |
 | `aws:SNS.Topic` | `display_name`, `tags` |
+| `aws:EC2.ElasticIP` | `instance_id` or `network_interface_id` (against the applied association) |
 | `aws:IAM.PolicyAttachment` | `users`, `roles` and `groups` (against the applied members) |
 | `aws:IAM.Role` | `assume_role_policy`, `tags` |
 | `aws:AutoScaling.AutoScalingGroup` | `min_size`, `max_size`, `desired_capacity` (when configured) |

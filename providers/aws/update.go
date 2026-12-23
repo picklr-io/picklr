@@ -401,6 +401,11 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("users", "roles", "groups"),
 		update: (*Provider).updatePolicyAttachment,
 	},
+	// Tags are added by the EC2 tag updater (ec2Tagged).
+	"aws:EC2.ElasticIP": {
+		attrs:  attrSet("instance_id", "network_interface_id"),
+		update: (*Provider).updateElasticIP,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

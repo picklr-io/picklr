@@ -312,6 +312,10 @@ A replication group's description, `nodeType`, `engineVersion`, `automaticFailov
 
 Changing a policy attachment's `users`, `roles` or `groups` updates it in place. Picklr attaches the policy to new members and detaches it from removed ones, diffed against the live attachments, so members that stay keep the policy throughout. An attachment is exclusive: the policy ends up attached to exactly the listed members, and refresh reports members attached or detached outside Picklr as drift. Refresh compares with the applied members in state, so references are checked too. The policy forces a new attachment, and an attachment is gone once its policy is.
 
+### Elastic IPs
+
+An Elastic IP can be associated with an instance (`instanceId`) or a network interface (`networkInterfaceId`). Changing either moves the address in place with AssociateAddress (allowing reassociation), so the public IP stays the same; removing both disassociates it. Destroy disassociates the address before releasing it. Refresh reports an address moved or disassociated outside Picklr as drift, comparing with the applied association in state when the configuration references the instance. Tags are now set when the address is allocated.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

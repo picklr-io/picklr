@@ -395,10 +395,14 @@ func (p *Provider) applyNetworkAcl(ctx context.Context, req *pb.ApplyRequest) (*
 
 // VpcPeeringConnection
 type VpcPeeringConnectionConfig struct {
-	VpcID      string            `json:"vpc_id"`
-	PeerVpcID  string            `json:"peer_vpc_id"`
-	AutoAccept bool              `json:"auto_accept"`
-	Tags       map[string]string `json:"tags"`
+	VpcID      string `json:"vpc_id"`
+	PeerVpcID  string `json:"peer_vpc_id"`
+	AutoAccept bool   `json:"auto_accept"`
+	// RequesterDNS and AccepterDNS allow each side to resolve the other's
+	// private DNS names; nil leaves the setting alone.
+	RequesterDNS *bool             `json:"requester_allow_remote_vpc_dns_resolution"`
+	AccepterDNS  *bool             `json:"accepter_allow_remote_vpc_dns_resolution"`
+	Tags         map[string]string `json:"tags"`
 }
 
 type VpcPeeringConnectionState struct {
@@ -448,7 +452,10 @@ func (p *Provider) applyVpcPeeringConnection(ctx context.Context, req *pb.ApplyR
 			VpcPeeringConnectionId: peeringID,
 		})
 		if err != nil {
-			// Ignore if needed
+			return nil, fmt.Errorf("failed to accept peering connection: %w", err)
+		}
+		if err := p.setPeeringOptions(ctx, *peeringID, nil, &desired); err != nil {
+			return nil, err
 		}
 	}
 

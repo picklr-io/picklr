@@ -303,6 +303,8 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:EC2.TransitGateway` | `description`, the configured options and `tags` |
 | `aws:APIGatewayV2.Route` | `route_key`, `authorization_type`, the target or `integration_id` (compared with the applied target when it is a reference), and `authorizer_id` and `operation_name` when configured |
 | `aws:APIGatewayV2.Integration` | the configured URI, method, passthrough behavior, connection, payload format version and timeout, unless set by reference |
+| `aws:AppConfig.Application` | `description` and `tags` |
+| `aws:AppConfig.ConfigurationProfile` | `description`, `retrieval_role_arn` (unless referenced) and `tags` |
 | `aws:CodePipeline.Pipeline` | `role_arn`, `artifact_store` and `stages` |
 | `aws:EC2.VpcPeeringConnection` | the DNS resolution options it sets and `tags` |
 | `aws:ECS.Cluster` | `container_insights` when configured, `capacity_providers` and `default_capacity_provider_strategy` |

@@ -311,6 +311,7 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:EC2.TransitGatewayAttachment` | `subnet_ids` (against the applied subnets when referenced), the options it sets and `tags` |
 | `aws:EKS.Cluster` | endpoint access (`vpc_config`), `enabled_log_types` and `tags` |
 | `aws:EKS.NodeGroup` | `scaling_config`, `labels` and `tags` |
+| `aws:IAM.InstanceProfile` | `role` (against the applied role when referenced) |
 | `aws:IAM.User` | `path` and `tags` |
 | `aws:Redshift.Cluster` | `node_type`, `cluster_type`; `number_of_nodes` and `tags` when configured (not the password) |
 | `aws:APIGatewayV2.Api` | `api_name`, `cors_configuration`, `disable_execute_api_endpoint`; `description` and `tags` when configured |

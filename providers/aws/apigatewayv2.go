@@ -182,6 +182,7 @@ type RouteV2Config struct {
 	ApiId             string `json:"api_id"`
 	RouteKey          string `json:"route_key"`
 	Target            string `json:"target"`
+	IntegrationId     string `json:"integration_id"`
 	AuthorizationType string `json:"authorization_type"`
 	AuthorizerId      string `json:"authorizer_id"`
 	OperationName     string `json:"operation_name"`
@@ -191,6 +192,18 @@ type RouteV2State struct {
 	RouteId  string `json:"routeId"`
 	RouteKey string `json:"routeKey"`
 	ApiId    string `json:"apiId"`
+	// Target is the target last applied, with references resolved, so
+	// refresh can check an integrationId that is a reference.
+	Target string `json:"target,omitempty"`
+}
+
+// target returns the route's target: integrations/<id> when an integration
+// is set, otherwise the configured target.
+func (c RouteV2Config) target() string {
+	if c.IntegrationId != "" {
+		return "integrations/" + c.IntegrationId
+	}
+	return c.Target
 }
 
 func (p *Provider) applyRouteV2(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
@@ -222,8 +235,8 @@ func (p *Provider) applyRouteV2(ctx context.Context, req *pb.ApplyRequest) (*pb.
 		AuthorizationType: types.AuthorizationType(desired.AuthorizationType),
 	}
 
-	if desired.Target != "" {
-		input.Target = &desired.Target
+	if target := desired.target(); target != "" {
+		input.Target = &target
 	}
 	if desired.AuthorizerId != "" {
 		input.AuthorizerId = &desired.AuthorizerId
@@ -241,6 +254,7 @@ func (p *Provider) applyRouteV2(ctx context.Context, req *pb.ApplyRequest) (*pb.
 		RouteId:  *resp.RouteId,
 		RouteKey: *resp.RouteKey,
 		ApiId:    desired.ApiId,
+		Target:   desired.target(),
 	}
 	stateJSON, _ := json.Marshal(newState)
 

@@ -151,6 +151,7 @@ aws {
       name = "get-items"
       apiId = "ptr://aws:APIGatewayV2.Api/http-api/apiId"
       routeKey = "GET /items"
+      integrationId = "ptr://aws:APIGatewayV2.Integration/handler/integrationId"
     }
   }
   stagesV2 {

@@ -390,6 +390,12 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("description"),
 		update: (*Provider).updateServiceLinkedRole,
 	},
+	// Tags are added by the replication group's tagger (registerTaggers).
+	"aws:ElastiCache.ReplicationGroup": {
+		attrs: attrSet("replication_group_description", "node_type", "engine_version", "automatic_failover_enabled",
+			"multi_az_enabled", "snapshot_retention_limit", "snapshot_window", "parameter_group_name", "security_group_ids"),
+		update: (*Provider).updateReplicationGroup,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

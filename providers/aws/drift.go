@@ -83,6 +83,7 @@ var inputReaders = map[string]inputReader{
 	"aws:CodePipeline.Pipeline":          readPipelineInputs,
 	"aws:ECS.Cluster":                    readECSClusterInputs,
 	"aws:EFS.MountTarget":                readMountTargetInputs,
+	"aws:ElastiCache.ReplicationGroup":   readReplicationGroupInputs,
 	"aws:EKS.Cluster":                    readEKSClusterInputs,
 	"aws:EKS.NodeGroup":                  readEKSNodeGroupInputs,
 	"aws:EC2.VpcPeeringConnection":       readVpcPeeringConnectionInputs,

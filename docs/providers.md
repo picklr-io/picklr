@@ -304,6 +304,10 @@ Changing, adding or removing a VPN gateway's `vpcId` moves it in place, keeping 
 
 A service-linked role's `description` changes in place with `UpdateRoleDescription`, and removing it clears the description. Replacing the role would mean deleting it, which is slow and fails while the service still uses the role. The service name and custom suffix force a new role.
 
+### ElastiCache replication groups
+
+A replication group's description, `nodeType`, `engineVersion`, `automaticFailoverEnabled`, `multiAzEnabled`, `snapshotRetentionLimit`, `snapshotWindow`, `parameterGroupName` and `securityGroupIds` change in place with `ModifyReplicationGroup`, applied immediately, so the group keeps its endpoint and data. ElastiCache can't unset a parameter group, engine version, snapshot window or security groups, so removing one leaves it as it is. The number of cache clusters, port, subnet group and encryption settings force a new group.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

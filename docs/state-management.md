@@ -311,6 +311,7 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:EC2.InternetGateway` | `vpc_id` (against the applied VPC when referenced) and `tags` |
 | `aws:EC2.TransitGatewayAttachment` | `subnet_ids` (against the applied subnets when referenced), the options it sets and `tags` |
 | `aws:EFS.MountTarget` | `security_groups` when configured (against the applied groups when referenced) |
+| `aws:ElastiCache.ReplicationGroup` | description, `node_type`, failover, Multi-AZ, snapshot settings when configured, and `tags` |
 | `aws:EKS.Cluster` | endpoint access (`vpc_config`), `enabled_log_types` and `tags` |
 | `aws:EKS.NodeGroup` | `scaling_config`, `labels` and `tags` |
 | `aws:IAM.InstanceProfile` | `role` (against the applied role when referenced) |

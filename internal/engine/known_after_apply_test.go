@@ -92,3 +92,39 @@ func TestMarkKnownAfterApply(t *testing.T) {
 	assert.Equal(t, []any{"ptr://aws:EC2.Subnet/a/id", map[string]any{"vpc": KnownAfterApply}}, planned["subnets"])
 	assert.Equal(t, "ptr://aws:EC2.Vpc/main/id", props["vpc_id"], "the input is left alone")
 }
+
+func TestPlan_Replace(t *testing.T) {
+	reg := provider.NewRegistry()
+	require.NoError(t, reg.LoadProvider("null"))
+	eng := NewEngine(reg)
+
+	addrs := func(p *ir.Plan) []string {
+		var out []string
+		for _, c := range p.Changes {
+			assert.Equal(t, "REPLACE", c.Action, c.Address)
+			out = append(out, c.Address)
+		}
+		return out
+	}
+
+	cfg, state := chain()
+	eng.Replace = []string{"null_resource.other"}
+	plan, err := eng.CreatePlan(context.Background(), cfg, state)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"null_resource.other"}, addrs(plan))
+
+	// Dependents of a forced replacement are re-planned too.
+	cfg, state = chain()
+	eng.Replace = []string{"null_resource.a"}
+	plan, err = eng.CreatePlan(context.Background(), cfg, state)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"null_resource.a", "null_resource.b", "null_resource.c"}, addrs(plan))
+	for _, r := range state.Resources {
+		assert.Nil(t, r.Outputs["_tainted"], "state is left alone")
+	}
+
+	cfg, state = chain()
+	eng.Replace = []string{"null_resource.missing"}
+	_, err = eng.CreatePlan(context.Background(), cfg, state)
+	assert.ErrorContains(t, err, "--replace null_resource.missing: no such resource")
+}

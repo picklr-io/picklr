@@ -8,6 +8,7 @@ import (
 var (
 	noColor  bool
 	targets  []string
+	replace  []string
 	logLevel string
 )
 

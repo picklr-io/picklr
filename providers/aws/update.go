@@ -369,6 +369,12 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("role"),
 		update: (*Provider).updateInstanceProfile,
 	},
+	// Mount targets have no tags.
+	"aws:EFS.MountTarget": {
+		attrs:  attrSet("security_groups"),
+		update: (*Provider).updateMountTarget,
+		forces: mountTargetGroupsRemoved,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

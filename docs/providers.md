@@ -288,6 +288,10 @@ Applications gain `description`, which changes in place with `UpdateApplication`
 
 A new `role` for an instance profile is swapped in place: Picklr removes the other roles and adds the new one, so instances using the profile keep it. State records the applied role, so refresh reports a role swapped outside Picklr as drift even when `role` is a `ptr://` reference.
 
+### EFS mount targets
+
+A mount target's `securityGroups` change in place with `ModifyMountTargetSecurityGroups`, so it keeps its IP address and the clients mounted through it. EFS needs at least one group, so removing them all forces a new mount target. State records the applied groups, so refresh reports drift on them even when they are `ptr://` references. The file system, subnet and IP address force a new mount target.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

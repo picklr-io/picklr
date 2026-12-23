@@ -89,6 +89,10 @@ type MountTargetConfig struct {
 
 type MountTargetState struct {
 	ID string `json:"id"`
+	// SecurityGroups records the applied (resolved) security groups, so
+	// refresh can check them for drift when the configuration references
+	// them.
+	SecurityGroups []string `json:"security_groups,omitempty"`
 }
 
 func (p *Provider) applyMountTarget(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
@@ -124,7 +128,7 @@ func (p *Provider) applyMountTarget(ctx context.Context, req *pb.ApplyRequest) (
 		return nil, fmt.Errorf("failed to create mount target: %w", err)
 	}
 
-	newState := MountTargetState{ID: *resp.MountTargetId}
+	newState := MountTargetState{ID: *resp.MountTargetId, SecurityGroups: desired.SecurityGroups}
 	stateJSON, _ := json.Marshal(newState)
 	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
 }

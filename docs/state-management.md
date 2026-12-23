@@ -254,7 +254,7 @@ Picklr calls each provider's `Read()` method for every resource in state:
 
 `picklr refresh` does the same and saves the result to state without planning.
 
-The AWS provider checks that every resource type still exists, except `aws:ACM.CertificateValidation` (not a real resource), `aws:IAM.PolicyAttachment` and `aws:SecretsManager.SecretVersion`, which keep their recorded state on refresh. Resources in a deleting or deleted state count as gone. It also reads back these attributes:
+The AWS provider checks that every resource type still exists, except `aws:ACM.CertificateValidation` (not a real resource) and `aws:SecretsManager.SecretVersion`, which keep their recorded state on refresh. Resources in a deleting or deleted state count as gone. It also reads back these attributes:
 
 | Resource | Attributes |
 |----------|------------|

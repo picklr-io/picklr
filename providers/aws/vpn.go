@@ -22,6 +22,9 @@ type VpnGatewayConfig struct {
 
 type VpnGatewayState struct {
 	VpnGatewayId string `json:"vpnGatewayId"`
+	// VpcId records the applied (resolved) VPC, so refresh can check it for
+	// drift when the configuration references it.
+	VpcId string `json:"vpcId,omitempty"`
 }
 
 func (p *Provider) applyVpnGateway(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
@@ -31,6 +34,10 @@ func (p *Provider) applyVpnGateway(ctx context.Context, req *pb.ApplyRequest) (*
 			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
 		}
 		if prior.VpnGatewayId != "" {
+			// A gateway can't be deleted while it is attached to a VPC.
+			if err := p.moveVpnGateway(ctx, prior.VpnGatewayId, ""); err != nil {
+				return nil, err
+			}
 			_, err := p.ec2Client.DeleteVpnGateway(ctx, &ec2.DeleteVpnGatewayInput{
 				VpnGatewayId: &prior.VpnGatewayId,
 			})
@@ -90,6 +97,7 @@ func (p *Provider) applyVpnGateway(ctx context.Context, req *pb.ApplyRequest) (*
 
 	newState := VpnGatewayState{
 		VpnGatewayId: vpnGwId,
+		VpcId:        desired.VpcId,
 	}
 	stateJSON, _ := json.Marshal(newState)
 

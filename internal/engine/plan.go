@@ -107,7 +107,10 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 		}
 	}
 
-	// 6. Iterate desired resources in dependency order
+	// 6. Iterate desired resources in dependency order. Resources being
+	// created or replaced get new values, so references to them are known
+	// only after apply and their dependents are planned again.
+	pending := make(map[string]bool)
 	for _, addr := range dag.CreationOrder() {
 		res, ok := configByAddr[addr]
 		if !ok {
@@ -134,6 +137,7 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 
 		// A tainted resource is always replaced, whatever the provider says.
 		if hasPrior && isTainted(prior) {
+			pending[addr] = true
 			if err := enforceLifecycle(res, pb.PlanResponse_REPLACE, addr); err != nil {
 				return nil, err
 			}
@@ -153,15 +157,23 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 			continue
 		}
 
+		// References to resources being created or replaced resolve to new
+		// values: the provider plans them as changed.
+		plannedProps := res.Properties
+		var knownAfter []string
+		if hasPrior {
+			plannedProps, knownAfter = pendingAttributes(res.Properties, pending)
+		}
+
 		// Inputs identical to what was last applied: nothing to do. Drift in the
 		// real infrastructure is picked up by `picklr refresh` / `plan --refresh`.
-		if hasPrior && valuesEqual(prior.Inputs, res.Properties) {
+		if hasPrior && len(knownAfter) == 0 && valuesEqual(prior.Inputs, res.Properties) {
 			plan.Summary.NoOp++
 			continue
 		}
 
 		// Prepare request
-		props := normalizeValue(res.Properties)
+		props := normalizeValue(plannedProps)
 		desiredJSON, err := json.Marshal(props)
 		if err != nil {
 			return nil, fmt.Errorf("failed to marshal properties for %s: %w", res.Name, err)
@@ -215,6 +227,9 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 					Properties: prior.Inputs,
 				}
 				change.Diff = buildPropertyDiff(prior.Inputs, res.Properties)
+				if len(knownAfter) > 0 {
+					change.Diff = markDiffKnownAfterApply(change.Diff, prior.Inputs, plannedProps, knownAfter)
+				}
 				if action == pb.PlanResponse_REPLACE {
 					for _, attr := range resp.RequiresReplace {
 						if d, ok := change.Diff[attr]; ok {
@@ -227,6 +242,9 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 			}
 
 			plan.Changes = append(plan.Changes, change)
+			if action == pb.PlanResponse_CREATE || action == pb.PlanResponse_REPLACE {
+				pending[addr] = true
+			}
 
 			switch action {
 			case pb.PlanResponse_CREATE:

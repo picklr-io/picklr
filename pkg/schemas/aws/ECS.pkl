@@ -9,9 +9,42 @@ class Cluster extends Resource.Resource {
   /// The name of the cluster.
   clusterName: String
 
+  /// CloudWatch Container Insights: "enabled", "enhanced" or "disabled".
+  /// Left alone when null.
+  containerInsights: ("enabled" | "enhanced" | "disabled")?
+
+  /// Capacity providers the cluster can use, e.g. "FARGATE", "FARGATE_SPOT".
+  capacityProviders: Listing<String>?
+
+  /// The default strategy for services and tasks that don't set one.
+  defaultCapacityProviderStrategy: Listing<CapacityProviderStrategyItem>?
+
   properties = new Mapping {
     ["cluster_name"] = clusterName
+    ["container_insights"] = containerInsights
+    ["capacity_providers"] = capacityProviders
+    ["default_capacity_provider_strategy"] =
+      if (defaultCapacityProviderStrategy != null)
+        defaultCapacityProviderStrategy.toList().map((i) -> new Mapping {
+          ["capacity_provider"] = i.capacityProvider
+          ["weight"] = i.weight
+          ["base"] = i.base
+        })
+      else
+        null
   }
+}
+
+/// One capacity provider in a strategy.
+class CapacityProviderStrategyItem {
+  /// The capacity provider's name.
+  capacityProvider: String
+
+  /// The relative share of tasks placed with this provider.
+  weight: Int = 1
+
+  /// The minimum number of tasks placed with this provider.
+  base: Int = 0
 }
 
 /// An ECS Task Definition.

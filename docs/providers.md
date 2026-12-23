@@ -272,6 +272,10 @@ A pipeline's `roleArn`, `artifactStore` and `stages` change in place with `Updat
 
 Peering connections gain `requesterAllowRemoteVpcDnsResolution` and `accepterAllowRemoteVpcDnsResolution`, which let each VPC resolve the other's private DNS names. They are set with `ModifyVpcPeeringConnectionOptions` once the connection is accepted, change in place, and are left alone when unset. An IAM user's `path` changes in place with `UpdateUser`, keeping its access keys, groups and policies.
 
+### ECS clusters
+
+Clusters gain `containerInsights` (`enabled`, `enhanced` or `disabled`), `capacityProviders` and `defaultCapacityProviderStrategy` (each item a `capacityProvider` with a `weight` and `base`). Container Insights changes in place with `UpdateCluster`, and the providers and strategy with `PutClusterCapacityProviders`, so the cluster keeps its services and tasks. Removing `containerInsights` leaves the setting as it is; removing the providers clears them.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

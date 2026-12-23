@@ -74,6 +74,7 @@ var inputReaders = map[string]inputReader{
 	"aws:EC2.RouteTable":              readRouteTableInputs,
 	"aws:EC2.TransitGateway":          readTransitGatewayInputs,
 	"aws:CodePipeline.Pipeline":       readPipelineInputs,
+	"aws:ECS.Cluster":                 readECSClusterInputs,
 	"aws:EKS.Cluster":                 readEKSClusterInputs,
 	"aws:EKS.NodeGroup":               readEKSNodeGroupInputs,
 	"aws:EC2.VpcPeeringConnection":    readVpcPeeringConnectionInputs,

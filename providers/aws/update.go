@@ -344,6 +344,11 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("path"),
 		update: (*Provider).updateUser,
 	},
+	// ECS clusters have no tags in Picklr yet.
+	"aws:ECS.Cluster": {
+		attrs:  attrSet("container_insights", "capacity_providers", "default_capacity_provider_strategy"),
+		update: (*Provider).updateECSCluster,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

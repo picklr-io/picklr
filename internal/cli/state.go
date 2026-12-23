@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"strings"
 
+	"github.com/picklr-io/picklr/internal/engine"
 	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/picklr-io/picklr/internal/state"
@@ -150,23 +150,10 @@ func runStateMv(cmd *cobra.Command, args []string) error {
 	}
 
 	src, dst := args[0], args[1]
-	found := false
-
-	for _, res := range s.Resources {
-		addr := fmt.Sprintf("%s.%s", res.Type, res.Name)
-		if addr == src {
-			// Parse new address
-			parts := strings.SplitN(dst, ".", 2)
-			if len(parts) != 2 {
-				return fmt.Errorf("invalid destination address %q, expected format type.name", dst)
-			}
-			res.Type = parts[0]
-			res.Name = parts[1]
-			found = true
-			break
-		}
+	found, err := engine.MoveResource(s, src, dst)
+	if err != nil {
+		return err
 	}
-
 	if !found {
 		return fmt.Errorf("resource %s not found in state", src)
 	}

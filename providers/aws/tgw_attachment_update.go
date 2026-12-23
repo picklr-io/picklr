@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"slices"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
@@ -49,22 +48,6 @@ func (c TransitGatewayAttachmentConfig) createOptions() *types.CreateTransitGate
 	return o
 }
 
-// subnetChanges returns the subnets to add to and remove from live to
-// reach desired.
-func subnetChanges(live, desired []string) (add, remove []string) {
-	for _, s := range desired {
-		if !slices.Contains(live, s) {
-			add = append(add, s)
-		}
-	}
-	for _, s := range live {
-		if !slices.Contains(desired, s) {
-			remove = append(remove, s)
-		}
-	}
-	return add, remove
-}
-
 // liveAttachment reads a transit gateway VPC attachment; nil when it is gone.
 func (p *Provider) liveAttachment(ctx context.Context, id string) (*types.TransitGatewayVpcAttachment, error) {
 	out, err := p.ec2Client.DescribeTransitGatewayVpcAttachments(ctx, &ec2.DescribeTransitGatewayVpcAttachmentsInput{TransitGatewayAttachmentIds: []string{id}})
@@ -96,7 +79,7 @@ func (p *Provider) updateTransitGatewayAttachment(ctx context.Context, req *pb.A
 		return nil, fmt.Errorf("tgw attachment %s not found", state.ID)
 	}
 	input := &ec2.ModifyTransitGatewayVpcAttachmentInput{TransitGatewayAttachmentId: aws.String(state.ID)}
-	input.AddSubnetIds, input.RemoveSubnetIds = subnetChanges(live.SubnetIds, desired.SubnetIDs)
+	input.AddSubnetIds, input.RemoveSubnetIds = setChanges(live.SubnetIds, desired.SubnetIDs)
 	opts := &types.ModifyTransitGatewayVpcAttachmentRequestOptions{}
 	changed := false
 	for _, o := range attachmentOptions {

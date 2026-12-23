@@ -396,6 +396,11 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 			"multi_az_enabled", "snapshot_retention_limit", "snapshot_window", "parameter_group_name", "security_group_ids"),
 		update: (*Provider).updateReplicationGroup,
 	},
+	// Policy attachments have no tags.
+	"aws:IAM.PolicyAttachment": {
+		attrs:  attrSet("users", "roles", "groups"),
+		update: (*Provider).updatePolicyAttachment,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

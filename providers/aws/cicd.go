@@ -11,7 +11,6 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/codedeploy"
 	cdTypes "github.com/aws/aws-sdk-go-v2/service/codedeploy/types"
 	"github.com/aws/aws-sdk-go-v2/service/codepipeline"
-	cpTypes "github.com/aws/aws-sdk-go-v2/service/codepipeline/types"
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
 )
 
@@ -162,50 +161,7 @@ func (p *Provider) applyPipeline(ctx context.Context, req *pb.ApplyRequest) (*pb
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
-	var stages []cpTypes.StageDeclaration
-	for _, s := range desired.Stages {
-		var actions []cpTypes.ActionDeclaration
-		for _, a := range s.Actions {
-			var outputs []cpTypes.OutputArtifact
-			for _, o := range a.OutputArtifacts {
-				outputs = append(outputs, cpTypes.OutputArtifact{Name: &o.Name})
-			}
-			var inputs []cpTypes.InputArtifact
-			for _, i := range a.InputArtifacts {
-				inputs = append(inputs, cpTypes.InputArtifact{Name: &i.Name})
-			}
-
-			actions = append(actions, cpTypes.ActionDeclaration{
-				Name: &a.Name,
-				ActionTypeId: &cpTypes.ActionTypeId{
-					Category: cpTypes.ActionCategory(a.ActionTypeId.Category),
-					Owner:    cpTypes.ActionOwner(a.ActionTypeId.Owner),
-					Provider: &a.ActionTypeId.Provider,
-					Version:  &a.ActionTypeId.Version,
-				},
-				RunOrder:        func(i int32) *int32 { return &i }(int32(a.RunOrder)),
-				Configuration:   a.Configuration,
-				OutputArtifacts: outputs,
-				InputArtifacts:  inputs,
-			})
-		}
-		stages = append(stages, cpTypes.StageDeclaration{
-			Name:    &s.Name,
-			Actions: actions,
-		})
-	}
-
-	input := &codepipeline.CreatePipelineInput{
-		Pipeline: &cpTypes.PipelineDeclaration{
-			Name:    &desired.Name,
-			RoleArn: &desired.RoleArn,
-			ArtifactStore: &cpTypes.ArtifactStore{
-				Type:     cpTypes.ArtifactStoreType(desired.ArtifactStore.Type),
-				Location: &desired.ArtifactStore.Location,
-			},
-			Stages: stages,
-		},
-	}
+	input := &codepipeline.CreatePipelineInput{Pipeline: desired.declaration()}
 
 	resp, err := p.codepipelineClient.CreatePipeline(ctx, input)
 	if err != nil {

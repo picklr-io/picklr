@@ -329,6 +329,11 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		update: (*Provider).updateEKSCluster,
 		forces: eksClusterNetworkChanges,
 	},
+	// Pipelines have no tags.
+	"aws:CodePipeline.Pipeline": {
+		attrs:  attrSet("role_arn", "artifact_store", "stages"),
+		update: (*Provider).updatePipeline,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

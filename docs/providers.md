@@ -264,6 +264,10 @@ A node group's `scalingConfig` and `labels` change in place with `UpdateNodegrou
 
 A cluster's `endpointPublicAccess` and `endpointPrivateAccess` and its control plane logging change in place with `UpdateClusterConfig`, one update at a time after waiting for the cluster to be `ACTIVE`. Clusters gain `enabledLogTypes` (`api`, `audit`, `authenticator`, `controllerManager`, `scheduler`): the listed types are sent to CloudWatch Logs and the rest are turned off. Subnets, security groups, the role, encryption and network settings force a new cluster.
 
+### CodePipeline pipelines
+
+A pipeline's `roleArn`, `artifactStore` and `stages` change in place with `UpdatePipeline`, so its execution history is kept. Only the name forces a new pipeline. Refresh compares the live role, artifact store and stages with the recorded configuration, skipping any that hold a `ptr://` reference.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

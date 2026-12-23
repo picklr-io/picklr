@@ -459,8 +459,13 @@ func (p *Provider) applyVpcPeeringConnection(ctx context.Context, req *pb.ApplyR
 
 // TransitGateway
 type TransitGatewayConfig struct {
-	Description string            `json:"description"`
-	Tags        map[string]string `json:"tags"`
+	Description                  string            `json:"description"`
+	DnsSupport                   *bool             `json:"dns_support"`
+	VpnEcmpSupport               *bool             `json:"vpn_ecmp_support"`
+	AutoAcceptSharedAttachments  *bool             `json:"auto_accept_shared_attachments"`
+	DefaultRouteTableAssociation *bool             `json:"default_route_table_association"`
+	DefaultRouteTablePropagation *bool             `json:"default_route_table_propagation"`
+	Tags                         map[string]string `json:"tags"`
 }
 
 type TransitGatewayState struct {
@@ -484,7 +489,7 @@ func (p *Provider) applyTransitGateway(ctx context.Context, req *pb.ApplyRequest
 		return nil, fmt.Errorf("failed to unmarshal desired: %w", err)
 	}
 
-	input := &ec2.CreateTransitGatewayInput{}
+	input := &ec2.CreateTransitGatewayInput{Options: desired.requestOptions(TransitGatewayConfig{})}
 	if desired.Description != "" {
 		input.Description = &desired.Description
 	}

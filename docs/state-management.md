@@ -300,6 +300,7 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:Glue.CatalogDatabase` | `description` and `location_uri` when configured |
 | `aws:WAFv2.RuleGroup` | `description`, `cloud_watch_metrics_enabled`, `metric_name`, `sampled_requests_enabled` and `tags` |
 | `aws:EC2.RouteTable` | `routes` (compared with the resolved routes recorded at the last apply when they hold references) and `tags` |
+| `aws:EC2.TransitGateway` | `description`, the configured options and `tags` |
 | `aws:Redshift.Cluster` | `node_type`, `cluster_type`; `number_of_nodes` and `tags` when configured (not the password) |
 | `aws:APIGatewayV2.Api` | `api_name`, `cors_configuration`, `disable_execute_api_endpoint`; `description` and `tags` when configured |
 | `aws:Cognito.UserPool` | `allow_user_self_sign_up`, `mfa_configuration`; `password_policy`, `auto_verified_attributes`, `email_configuration` and `tags` when configured |

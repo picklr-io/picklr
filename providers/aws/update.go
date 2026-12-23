@@ -302,6 +302,12 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("routes"),
 		update: (*Provider).updateRouteTable,
 	},
+	// Tags are added by the EC2 tag updater (ec2Tagged).
+	"aws:EC2.TransitGateway": {
+		attrs: attrSet("description", "dns_support", "vpn_ecmp_support", "auto_accept_shared_attachments",
+			"default_route_table_association", "default_route_table_propagation"),
+		update: (*Provider).updateTransitGateway,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

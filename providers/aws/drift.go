@@ -69,6 +69,7 @@ var inputReaders = map[string]inputReader{
 	"aws:Route53.HostedZone":          readHostedZoneInputs,
 	"aws:Glue.CatalogDatabase":        readCatalogDatabaseInputs,
 	"aws:EC2.RouteTable":              readRouteTableInputs,
+	"aws:EC2.TransitGateway":          readTransitGatewayInputs,
 	"aws:EC2.Vpc":                     readVpcInputs,
 	"aws:EC2.NetworkAcl":              readNetworkAclInputs,
 	"aws:EventBridge.Rule":            readRuleInputs,

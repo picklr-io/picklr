@@ -86,7 +86,7 @@ When a resource is created or replaced, its attributes get new values, so a refe
       ~ task_definition = "ptr://aws:ECS.TaskDefinition/web/arn" -> "(known after apply)"
 ```
 
-A dependent that is replaced in turn re-plans its own dependents. A reference to a resource that is only updated in place keeps its value and doesn't re-plan anything. Explicit `dependsOn` only orders resources.
+A dependent that is replaced in turn re-plans its own dependents. When a resource and resources depending on it are all replaced, apply destroys them first, dependents before the resources they depend on (as `destroy` does), and then creates them in dependency order, so AWS never sees a VPC deleted while its subnets still exist. Replacements with `createBeforeDestroy` keep their order. A reference to a resource that is only updated in place keeps its value and doesn't re-plan anything. Explicit `dependsOn` only orders resources.
 
 ### Explicit Dependencies
 

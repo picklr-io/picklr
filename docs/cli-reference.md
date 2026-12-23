@@ -50,6 +50,7 @@ picklr plan --replace aws:EC2.Instance.web  # Plan replacing a resource that has
 |------|-------------|
 | `--refresh` | Refresh resource state from providers before planning (drift detection) |
 | `--json` | Output the plan in JSON format |
+| `-o, --out <file>` | Save the plan to apply later with `picklr apply <file>` (also with `--json`) |
 | `--replace <address>` | Plan a replacement of the resource even though its configuration is unchanged (repeatable). Resources referencing it are planned again, as for any replacement. Unlike `picklr taint`, nothing is written to state |
 | `--detailed-exitcode` | Exit 0 when there are no changes, 1 on an error and 2 when the plan has changes |
 | `-D key=value` | Set external properties passed to the PKL configuration |

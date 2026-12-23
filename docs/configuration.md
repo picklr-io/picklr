@@ -142,8 +142,11 @@ Outputs are saved in the state file and displayed after `picklr apply`.
 Pass values into your configuration at runtime using the `-D` flag:
 
 ```bash
+picklr plan -D environment=prod -D instance_count=3
 picklr apply -D environment=prod -D instance_count=3
 ```
+
+A plan saved with `-o` records the configuration evaluated with those values, so `picklr apply plan.json` needs no `-D`.
 
 Access these in PKL using external properties:
 

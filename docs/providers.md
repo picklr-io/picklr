@@ -244,6 +244,10 @@ A REST API's `description` changes in place with `UpdateRestApi`, a hosted zone'
 
 A rule group's `description`, `metricName`, `cloudWatchMetricsEnabled` and `sampledRequestsEnabled` change in place with `UpdateRuleGroup`, after reading a fresh lock token. Picklr doesn't manage a rule group's rules, so the update sends the live rules back unchanged. The name, scope and capacity force a new rule group.
 
+### Route table routes
+
+A route table's `routes` change in place against the live table: routes are matched by destination, then created, replaced (a new gateway or NAT gateway) or deleted, so the table keeps its ID and subnet associations. The VPC's local route and propagated routes are left alone. Creating a table now fails when a route can't be added, instead of skipping it. State records the routes applied with references resolved, so refresh reports drift on routes even when the configured gateways are `ptr://` references. The VPC forces a new table.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

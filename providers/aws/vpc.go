@@ -389,6 +389,9 @@ type RouteTableConfig struct {
 
 type RouteTableState struct {
 	ID string `json:"id"`
+	// Routes are the routes last applied, with references resolved, so
+	// refresh can check routes whose configuration holds references.
+	Routes []RouteConfig `json:"routes,omitempty"`
 }
 
 func (p *Provider) applyRouteTable(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
@@ -415,30 +418,13 @@ func (p *Provider) applyRouteTable(ctx context.Context, req *pb.ApplyRequest) (*
 	}
 	rtID := *resp.RouteTable.RouteTableId
 
-	// Routes
 	for _, route := range desired.Routes {
-		input := &ec2.CreateRouteInput{
-			RouteTableId:         &rtID,
-			DestinationCidrBlock: &route.DestinationCidrBlock,
-		}
-		if route.GatewayID != nil {
-			input.GatewayId = route.GatewayID
-		}
-		if route.NatGatewayID != nil {
-			input.NatGatewayId = route.NatGatewayID
-		}
-		_, err := p.ec2Client.CreateRoute(ctx, input)
-		if err != nil {
-			// Log error or fail?
-			// Often fails if route already exists (local).
-			// Ideally we check if destination is local.
-			if route.DestinationCidrBlock != "10.0.0.0/16" { // naive check
-				// Just try
-			}
+		if _, err := p.ec2Client.CreateRoute(ctx, route.createInput(rtID)); err != nil {
+			return nil, fmt.Errorf("failed to create route to %s: %w", route.DestinationCidrBlock, err)
 		}
 	}
 
-	newState := RouteTableState{ID: rtID}
+	newState := RouteTableState{ID: rtID, Routes: desired.Routes}
 	stateJSON, _ := json.Marshal(newState)
 	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
 }

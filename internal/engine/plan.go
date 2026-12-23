@@ -228,7 +228,7 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 				}
 				change.Diff = buildPropertyDiff(prior.Inputs, res.Properties)
 				if len(knownAfter) > 0 {
-					change.Diff = markDiffKnownAfterApply(change.Diff, prior.Inputs, knownAfter)
+					change.Diff = markDiffKnownAfterApply(change.Diff, prior.Inputs, plannedProps, knownAfter)
 				}
 				if action == pb.PlanResponse_REPLACE {
 					for _, attr := range resp.RequiresReplace {

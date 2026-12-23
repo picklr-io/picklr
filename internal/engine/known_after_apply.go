@@ -73,8 +73,8 @@ func pendingAttributes(props map[string]any, pending map[string]bool) (map[strin
 }
 
 // markDiffKnownAfterApply records attrs, whose recorded inputs look
-// unchanged, as updates to values known after apply.
-func markDiffKnownAfterApply(diff map[string]*ir.PropertyDiff, prior map[string]any, attrs []string) map[string]*ir.PropertyDiff {
+// unchanged, as updates to their planned values, holding KnownAfterApply.
+func markDiffKnownAfterApply(diff map[string]*ir.PropertyDiff, prior, planned map[string]any, attrs []string) map[string]*ir.PropertyDiff {
 	if diff == nil {
 		diff = make(map[string]*ir.PropertyDiff)
 	}
@@ -82,7 +82,7 @@ func markDiffKnownAfterApply(diff map[string]*ir.PropertyDiff, prior map[string]
 		if _, ok := diff[a]; ok {
 			continue
 		}
-		diff[a] = &ir.PropertyDiff{Before: prior[a], After: KnownAfterApply, Action: "update"}
+		diff[a] = &ir.PropertyDiff{Before: prior[a], After: planned[a], Action: "update"}
 	}
 	return diff
 }

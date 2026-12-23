@@ -61,7 +61,9 @@ func TestPlan_ReplacedDependencyReplansDependents(t *testing.T) {
 	for _, c := range plan.Changes[1:] {
 		d := c.Diff["triggers"]
 		require.NotNil(t, d, c.Address)
-		assert.Equal(t, KnownAfterApply, d.After)
+		for _, v := range d.After.(map[string]any) {
+			assert.Equal(t, KnownAfterApply, v)
+		}
 		assert.Equal(t, "update", d.Action)
 	}
 	// The planned config keeps the reference, resolved at apply.

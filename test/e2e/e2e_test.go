@@ -120,11 +120,13 @@ func TestLifecycle_NullProvider(t *testing.T) {
 	out = mustRun(t, dir, "show")
 	assert.Contains(t, out, "null_resource.app")
 
-	// Changing a trigger replaces only that resource.
+	// Changing a trigger replaces that resource, and app, whose trigger
+	// references its new ID.
 	writeConfig(t, dir, strings.Replace(nullConfig, "%s", "2", 1))
 	out = mustRun(t, dir, "plan")
-	assert.Contains(t, out, "Replace: 1")
+	assert.Contains(t, out, "Replace: 2")
 	assert.Contains(t, out, `~ triggers = {"version":"1"} -> {"version":"2"}`)
+	assert.Contains(t, out, `~ triggers = {"db_id":"ptr://null_resource/db/id"} -> {"db_id":"(known after apply)"}`)
 	mustRun(t, dir, "apply", "--auto-approve")
 
 	// Tainting forces a replacement even without config changes.

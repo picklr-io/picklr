@@ -349,6 +349,11 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("container_insights", "capacity_providers", "default_capacity_provider_strategy"),
 		update: (*Provider).updateECSCluster,
 	},
+	// Tags are added by the EC2 tag updater (ec2Tagged).
+	"aws:EC2.TransitGatewayAttachment": {
+		attrs:  attrSet("subnet_ids", "dns_support", "ipv6_support", "appliance_mode_support"),
+		update: (*Provider).updateTransitGatewayAttachment,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

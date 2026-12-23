@@ -525,11 +525,17 @@ type TransitGatewayAttachmentConfig struct {
 	TransitGatewayID string            `json:"transit_gateway_id"`
 	VpcID            string            `json:"vpc_id"`
 	SubnetIDs        []string          `json:"subnet_ids"`
+	DNSSupport       *bool             `json:"dns_support"`
+	IPv6Support      *bool             `json:"ipv6_support"`
+	ApplianceMode    *bool             `json:"appliance_mode_support"`
 	Tags             map[string]string `json:"tags"`
 }
 
 type TransitGatewayAttachmentState struct {
 	ID string `json:"id"`
+	// SubnetIDs records the applied (resolved) subnets, so refresh can
+	// check them for drift when the configuration references them.
+	SubnetIDs []string `json:"subnet_ids,omitempty"`
 }
 
 func (p *Provider) applyTransitGatewayAttachment(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
@@ -553,6 +559,7 @@ func (p *Provider) applyTransitGatewayAttachment(ctx context.Context, req *pb.Ap
 		TransitGatewayId: &desired.TransitGatewayID,
 		VpcId:            &desired.VpcID,
 		SubnetIds:        desired.SubnetIDs,
+		Options:          desired.createOptions(),
 	}
 	if len(desired.Tags) > 0 {
 		var tags []types.Tag
@@ -569,7 +576,7 @@ func (p *Provider) applyTransitGatewayAttachment(ctx context.Context, req *pb.Ap
 		return nil, fmt.Errorf("failed to create tgw attachment: %w", err)
 	}
 
-	newState := TransitGatewayAttachmentState{ID: *resp.TransitGatewayVpcAttachment.TransitGatewayAttachmentId}
+	newState := TransitGatewayAttachmentState{ID: *resp.TransitGatewayVpcAttachment.TransitGatewayAttachmentId, SubnetIDs: desired.SubnetIDs}
 	stateJSON, _ := json.Marshal(newState)
 	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
 }

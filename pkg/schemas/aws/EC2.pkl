@@ -369,12 +369,26 @@ class TransitGatewayAttachment extends Resource.Resource {
   transitGatewayId: String
   vpcId: String
   subnetIds: Listing<String>
+
+  /// DNS support for the attachment (AWS default: enabled). Left alone when null.
+  dnsSupport: Boolean?
+
+  /// IPv6 support for the attachment (AWS default: disabled). Left alone when null.
+  ipv6Support: Boolean?
+
+  /// Appliance mode, which keeps a flow's traffic in one Availability Zone
+  /// (AWS default: disabled). Left alone when null.
+  applianceModeSupport: Boolean?
+
   tags: Mapping<String, String>?
 
   properties = new {
     ["transit_gateway_id"] = transitGatewayId
     ["vpc_id"] = vpcId
     ["subnet_ids"] = subnetIds.toList()
+    ["dns_support"] = dnsSupport
+    ["ipv6_support"] = ipv6Support
+    ["appliance_mode_support"] = applianceModeSupport
     ["tags"] = tags
   }
 }

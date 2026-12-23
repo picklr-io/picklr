@@ -306,6 +306,7 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:CodePipeline.Pipeline` | `role_arn`, `artifact_store` and `stages` |
 | `aws:EC2.VpcPeeringConnection` | the DNS resolution options it sets and `tags` |
 | `aws:ECS.Cluster` | `container_insights` when configured, `capacity_providers` and `default_capacity_provider_strategy` |
+| `aws:EC2.TransitGatewayAttachment` | `subnet_ids` (against the applied subnets when referenced), the options it sets and `tags` |
 | `aws:EKS.Cluster` | endpoint access (`vpc_config`), `enabled_log_types` and `tags` |
 | `aws:EKS.NodeGroup` | `scaling_config`, `labels` and `tags` |
 | `aws:IAM.User` | `path` and `tags` |

@@ -12,7 +12,17 @@ import (
 )
 
 type ClusterConfig struct {
-	ClusterName string `json:"cluster_name"`
+	ClusterName       string                 `json:"cluster_name"`
+	ContainerInsights string                 `json:"container_insights"`
+	CapacityProviders []string               `json:"capacity_providers"`
+	DefaultStrategy   []CapacityProviderItem `json:"default_capacity_provider_strategy"`
+}
+
+// CapacityProviderItem is one entry of a capacity provider strategy.
+type CapacityProviderItem struct {
+	CapacityProvider string `json:"capacity_provider"`
+	Weight           int32  `json:"weight"`
+	Base             int32  `json:"base"`
 }
 
 type ClusterState struct {
@@ -112,7 +122,10 @@ func (p *Provider) applyCluster(ctx context.Context, req *pb.ApplyRequest) (*pb.
 	}
 
 	resp, err := p.ecsClient.CreateCluster(ctx, &ecs.CreateClusterInput{
-		ClusterName: &desired.ClusterName,
+		ClusterName:                     &desired.ClusterName,
+		Settings:                        desired.settings(),
+		CapacityProviders:               desired.CapacityProviders,
+		DefaultCapacityProviderStrategy: desired.strategy(),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create cluster: %w", err)

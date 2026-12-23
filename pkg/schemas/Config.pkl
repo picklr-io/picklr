@@ -52,3 +52,17 @@ stateBackend: Mapping<String, String>? = backend?.settings
 
 /// Output values to expose.
 outputs: Mapping<String, Any>?
+
+/// Resources the configuration now names differently. Picklr moves each
+/// one in state instead of destroying it and creating it again. A move
+/// whose `from` isn't in state is skipped, so an entry can stay until every
+/// workspace has applied it.
+moved: Listing<Moved>?
+
+class Moved {
+  /// The address the resource had, e.g. `"aws:S3.Bucket.old"`.
+  from: String
+
+  /// The address it has now, which must be in the configuration.
+  to: String
+}

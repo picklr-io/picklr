@@ -35,6 +35,9 @@ func TestMoveResource(t *testing.T) {
 
 	_, err = MoveResource(moveState(), "aws:EC2.Subnet.a", "aws:EC2.Subnet.b")
 	assert.ErrorContains(t, err, "already in state")
+	found, err = MoveResource(moveState(), "aws:EC2.Subnet.gone", "aws:EC2.Subnet.b")
+	require.NoError(t, err, "a move already made is skipped though its destination is taken")
+	assert.False(t, found)
 	_, err = MoveResource(moveState(), "aws:EC2.Vpc.main", "aws:EC2.Vpc")
 	assert.ErrorContains(t, err, "invalid resource address")
 }

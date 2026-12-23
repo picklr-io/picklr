@@ -63,6 +63,13 @@ func (e *Engine) ApplyPlanWithCallback(ctx context.Context, plan *ir.Plan, state
 		state.Providers = plan.Providers
 	}
 
+	// Make the plan's moves in state first (a move already made is skipped).
+	for _, m := range plan.Moves {
+		if _, err := MoveResource(state, m.From, m.To); err != nil {
+			return state, fmt.Errorf("moved: %w", err)
+		}
+	}
+
 	// Build a lookup map for existing resources in state by address
 	stateIndex := make(map[string]int)
 	for i, res := range state.Resources {

@@ -190,7 +190,7 @@ func runApply(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	if len(plan.Changes) == 0 {
+	if !plan.HasChanges() {
 		if applyJSON {
 			return renderApplyResultJSON(plan, currentState, cliOutput())
 		}

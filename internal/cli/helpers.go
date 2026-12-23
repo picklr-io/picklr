@@ -46,6 +46,9 @@ func loadStateProviders(registry *provider.Registry, state *ir.State) error {
 // renderPlanChanges prints the detailed change list for a plan.
 func renderPlanChanges(plan *ir.Plan) {
 	reset := colorize("\033[0m")
+	for _, m := range plan.Moves {
+		fmt.Printf("\n  # %s has moved to %s\n", m.From, m.To)
+	}
 	for _, change := range plan.Changes {
 		symbol := "~"
 		color := colorize("\033[33m")
@@ -243,6 +246,9 @@ func renderPlanSummary(plan *ir.Plan) {
 	fmt.Printf("  Delete:  %d\n", plan.Summary.Delete)
 	fmt.Printf("  Replace: %d\n", plan.Summary.Replace)
 	fmt.Printf("  NoOp:    %d\n", plan.Summary.NoOp)
+	if len(plan.Moves) > 0 {
+		fmt.Printf("  Move:    %d\n", len(plan.Moves))
+	}
 }
 
 // renderPlanJSON outputs the plan as structured JSON.

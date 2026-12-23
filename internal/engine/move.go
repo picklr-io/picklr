@@ -21,17 +21,20 @@ func MoveResource(state *ir.State, from, to string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var moving *ir.ResourceState
+	var moving, taken *ir.ResourceState
 	for _, r := range state.Resources {
 		switch r.Address() {
 		case to:
-			return false, fmt.Errorf("can't move %s to %s: %s is already in state", from, to, to)
+			taken = r
 		case from:
 			moving = r
 		}
 	}
 	if moving == nil {
 		return false, nil
+	}
+	if taken != nil {
+		return false, fmt.Errorf("can't move %s to %s: %s is already in state", from, to, to)
 	}
 	moving.Type, moving.Name = toType, toName
 

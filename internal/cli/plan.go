@@ -45,8 +45,8 @@ func init() {
 
 // planExit is the outcome of a plan with --detailed-exitcode: an exit
 // status 2 when the plan has changes.
-func planExit(changes int) error {
-	if planDetailed && changes > 0 {
+func planExit(plan *ir.Plan) error {
+	if planDetailed && plan.HasChanges() {
 		return &ExitCodeError{Code: 2}
 	}
 	return nil
@@ -159,10 +159,10 @@ func runPlan(cmd *cobra.Command, args []string) error {
 		if err := savePlan(plan, false); err != nil {
 			return err
 		}
-		return planExit(len(plan.Changes))
+		return planExit(plan)
 	}
 
-	if len(plan.Changes) > 0 {
+	if plan.HasChanges() {
 		fmt.Println("\nPicklr will perform the following actions:")
 		renderPlanChanges(plan)
 	} else {
@@ -175,7 +175,7 @@ func runPlan(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	return planExit(len(plan.Changes))
+	return planExit(plan)
 }
 
 // savePlan writes the plan to the --out file, if one was given.

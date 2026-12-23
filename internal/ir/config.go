@@ -8,4 +8,12 @@ type Config struct {
 	// StateBackend selects where state is kept ("type" plus backend
 	// settings); nil means the local file.
 	StateBackend map[string]string `pkl:"stateBackend"`
+	// Moved lists resources the configuration now names differently.
+	Moved []*Move `pkl:"moved"`
+}
+
+// Move records that the resource at From is now configured at To.
+type Move struct {
+	From string `pkl:"from" json:"from"`
+	To   string `pkl:"to" json:"to"`
 }

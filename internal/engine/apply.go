@@ -70,9 +70,18 @@ func (e *Engine) ApplyPlanWithCallback(ctx context.Context, plan *ir.Plan, state
 		stateIndex[addr] = i
 	}
 
+	// Replacements that depend on each other are destroyed up front, in
+	// reverse dependency order, and then created like any other resource.
+	predestroy, changes := splitReplacements(plan.Changes, state)
+	if len(predestroy) > 0 {
+		if err := e.applyParallel(ctx, predestroy, state, &stateIndex, &mu, emit); err != nil {
+			return state, err
+		}
+	}
+
 	// Group changes: separate creates/updates from deletes
 	var createUpdates, deletes []*ir.ResourceChange
-	for _, change := range plan.Changes {
+	for _, change := range changes {
 		if change.Action == "DELETE" {
 			deletes = append(deletes, change)
 		} else {

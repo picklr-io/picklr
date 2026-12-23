@@ -13,9 +13,10 @@ import (
 )
 
 var (
-	planOutFile string
-	planJSON    bool
-	planRefresh bool
+	planOutFile  string
+	planJSON     bool
+	planRefresh  bool
+	planDetailed bool
 )
 
 var planCmd = &cobra.Command{
@@ -35,6 +36,16 @@ func init() {
 	planCmd.Flags().StringVarP(&planOutFile, "out", "o", "", "Write plan to file")
 	planCmd.Flags().BoolVar(&planJSON, "json", false, "Output in JSON format")
 	planCmd.Flags().BoolVar(&planRefresh, "refresh", false, "Refresh state before planning")
+	planCmd.Flags().BoolVar(&planDetailed, "detailed-exitcode", false, "Exit 0 when there are no changes, 1 on an error, 2 when there are changes")
+}
+
+// planExit is the outcome of a plan with --detailed-exitcode: an exit
+// status 2 when the plan has changes.
+func planExit(changes int) error {
+	if planDetailed && changes > 0 {
+		return &ExitCodeError{Code: 2}
+	}
+	return nil
 }
 
 func runPlan(cmd *cobra.Command, args []string) error {
@@ -137,7 +148,10 @@ func runPlan(cmd *cobra.Command, args []string) error {
 
 	// 5. Output
 	if planJSON {
-		return renderPlanJSON(plan, cliOutput())
+		if err := renderPlanJSON(plan, cliOutput()); err != nil {
+			return err
+		}
+		return planExit(len(plan.Changes))
 	}
 
 	if len(plan.Changes) > 0 {
@@ -161,5 +175,5 @@ func runPlan(cmd *cobra.Command, args []string) error {
 		fmt.Printf("\nPlan saved to %s\n", planOutFile)
 	}
 
-	return nil
+	return planExit(len(plan.Changes))
 }

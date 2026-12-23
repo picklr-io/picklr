@@ -83,6 +83,19 @@ picklr plan --json | jq '.summary.create'
 picklr plan --json | jq '.changes[].address'
 ```
 
+## Detecting drift on a schedule
+
+`picklr plan --detailed-exitcode` exits 0 when the infrastructure matches the configuration, 1 on an error and 2 when there are changes, so a scheduled job can fail or alert on drift without parsing output:
+
+```bash
+picklr plan --refresh --detailed-exitcode
+case $? in
+  0) echo "up to date" ;;
+  2) echo "drift or pending changes"; exit 1 ;;
+  *) exit 1 ;;
+esac
+```
+
 ## Policy Checks
 
 Run policy checks against a plan before applying:

@@ -252,6 +252,10 @@ A route table's `routes` change in place against the live table: routes are matc
 
 A transit gateway's `description` and the new options `dnsSupport`, `vpnEcmpSupport`, `autoAcceptSharedAttachments`, `defaultRouteTableAssociation` and `defaultRouteTablePropagation` change in place with `ModifyTransitGateway`. An option that isn't set keeps AWS's default, and removing one returns it to that default.
 
+### HTTP API routes and integrations
+
+A route's `routeKey`, target, `authorizationType`, `authorizerId` and `operationName` change in place with `UpdateRoute`. Routes gain `integrationId`, which sets the target to `integrations/<id>` and can be a reference such as `ptr://aws:APIGatewayV2.Integration/<name>/integrationId`, so a route can point at an integration Picklr creates. State records the applied target, so refresh reports drift on it even when it is a reference. An integration's `integrationUri`, `integrationMethod`, `passthroughBehavior`, connection, `payloadFormatVersion` and `timeoutInMillis` change in place with `UpdateIntegration`. The API forces new routes and integrations, and the type forces a new integration.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

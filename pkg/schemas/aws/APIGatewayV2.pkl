@@ -137,6 +137,11 @@ class Route extends Resource.Resource {
   /// The target for the route (e.g., "integrations/{integrationId}").
   target: String?
 
+  /// The integration the route sends requests to; sets the target to
+  /// "integrations/<id>". Use it with a reference such as
+  /// "ptr://aws:APIGatewayV2.Integration/<name>/integrationId".
+  integrationId: String?
+
   /// The authorization type (NONE, AWS_IAM, CUSTOM, JWT).
   authorizationType: String = "NONE"
 
@@ -150,6 +155,7 @@ class Route extends Resource.Resource {
     ["api_id"] = apiId
     ["route_key"] = routeKey
     ["target"] = target
+    ["integration_id"] = integrationId
     ["authorization_type"] = authorizationType
     ["authorizer_id"] = authorizerId
     ["operation_name"] = operationName

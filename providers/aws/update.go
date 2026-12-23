@@ -308,6 +308,16 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 			"default_route_table_association", "default_route_table_propagation"),
 		update: (*Provider).updateTransitGateway,
 	},
+	"aws:APIGatewayV2.Route": {
+		attrs: attrSet("route_key", "target", "integration_id", "authorization_type", "authorizer_id",
+			"operation_name"),
+		update: (*Provider).updateRouteV2,
+	},
+	"aws:APIGatewayV2.Integration": {
+		attrs: attrSet("integration_uri", "integration_method", "passthrough_behavior", "connection_type",
+			"connection_id", "payload_format_version", "timeout_in_millis"),
+		update: (*Provider).updateIntegrationV2,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

@@ -17,6 +17,9 @@ import (
 type Engine struct {
 	registry        *provider.Registry
 	ContinueOnError bool // If true, apply continues past failures instead of stopping
+	// Replace lists addresses to replace even though their configuration
+	// hasn't changed (--replace), like tainting them without writing state.
+	Replace []string
 }
 
 func NewEngine(registry *provider.Registry) *Engine {
@@ -78,6 +81,15 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 		res.DependsOn = deps
 	}
 
+	// Resources to replace must be in the configuration.
+	forceReplace := make(map[string]bool)
+	for _, addr := range e.Replace {
+		if _, ok := dag.nodes[addr]; !ok {
+			return nil, fmt.Errorf("--replace %s: no such resource in the configuration", addr)
+		}
+		forceReplace[addr] = true
+	}
+
 	// 3. Build state map for quick lookup
 	stateMap := make(map[string]*ir.ResourceState)
 	for _, res := range state.Resources {
@@ -135,8 +147,9 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 
 		prior, hasPrior := stateMap[addr]
 
-		// A tainted resource is always replaced, whatever the provider says.
-		if hasPrior && isTainted(prior) {
+		// A tainted resource, or one named by --replace, is always replaced,
+		// whatever the provider says.
+		if hasPrior && (isTainted(prior) || forceReplace[addr]) {
 			pending[addr] = true
 			if err := enforceLifecycle(res, pb.PlanResponse_REPLACE, addr); err != nil {
 				return nil, err

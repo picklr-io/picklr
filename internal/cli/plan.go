@@ -36,6 +36,7 @@ func init() {
 	planCmd.Flags().StringVarP(&planOutFile, "out", "o", "", "Write plan to file")
 	planCmd.Flags().BoolVar(&planJSON, "json", false, "Output in JSON format")
 	planCmd.Flags().BoolVar(&planRefresh, "refresh", false, "Refresh state before planning")
+	planCmd.Flags().StringSliceVar(&replace, "replace", nil, "Plan a replacement of this resource even if its configuration is unchanged (can be specified multiple times)")
 	planCmd.Flags().BoolVar(&planDetailed, "detailed-exitcode", false, "Exit 0 when there are no changes, 1 on an error, 2 when there are changes")
 }
 
@@ -79,6 +80,7 @@ func runPlan(cmd *cobra.Command, args []string) error {
 	evaluator := eval.NewEvaluator(wd)
 	registry := provider.NewRegistry()
 	eng := engine.NewEngine(registry)
+	eng.Replace = replace
 
 	// 2. Load Config
 	if !planJSON {

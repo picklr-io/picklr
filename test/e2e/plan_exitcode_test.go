@@ -50,3 +50,28 @@ func TestPlanDetailedExitCode(t *testing.T) {
 	assert.Equal(t, 1, code, out)
 	assert.Contains(t, out, "Error")
 }
+
+// TestReplace plans and applies a replacement with --replace, which
+// replaces dependents too and leaves state alone until apply.
+func TestReplace(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	writeConfig(t, dir, strings.Replace(nullConfig, "%s", "1", 1))
+	mustRun(t, dir, "apply", "--auto-approve")
+
+	out := mustRun(t, dir, "plan", "--replace", "null_resource.db")
+	assert.Contains(t, out, "null_resource.db will be replaced")
+	assert.Contains(t, out, "null_resource.app will be replaced", "app references db's ID")
+	assert.Contains(t, out, "Replace: 2")
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "No changes", "plan --replace doesn't write state")
+
+	out, err := run(t, dir, "plan", "--replace", "null_resource.nope")
+	require.Error(t, err)
+	assert.Contains(t, out, "no such resource")
+
+	out = mustRun(t, dir, "apply", "--auto-approve", "--replace", "null_resource.app")
+	assert.Contains(t, out, "1 added, 0 changed, 1 destroyed")
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "No changes")
+}

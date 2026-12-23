@@ -43,12 +43,14 @@ picklr plan --refresh          # Refresh state from providers before planning
 picklr plan --json             # Output plan as JSON
 picklr plan --target aws:S3.Bucket.logs
 picklr plan --refresh --detailed-exitcode   # In CI: exit 2 on changes or drift
+picklr plan --replace aws:EC2.Instance.web  # Plan replacing a resource that hasn't changed
 ```
 
 | Flag | Description |
 |------|-------------|
 | `--refresh` | Refresh resource state from providers before planning (drift detection) |
 | `--json` | Output the plan in JSON format |
+| `--replace <address>` | Plan a replacement of the resource even though its configuration is unchanged (repeatable). Resources referencing it are planned again, as for any replacement. Unlike `picklr taint`, nothing is written to state |
 | `--detailed-exitcode` | Exit 0 when there are no changes, 1 on an error and 2 when the plan has changes |
 | `-D key=value` | Set external properties passed to the PKL configuration |
 
@@ -69,6 +71,7 @@ picklr apply saved-plan.json    # Apply a previously saved plan
 | `--refresh` | Refresh state before applying |
 | `--json` | Output results in JSON format |
 | `--on-error <mode>` | Error handling: `fail` (default, stop on first error) or `continue` (apply remaining resources) |
+| `--replace <address>` | Replace the resource even though its configuration is unchanged (repeatable; not with a saved plan, where `plan --replace` does it) |
 | `-D key=value` | Set external properties |
 
 When `--on-error continue` is set, Picklr will attempt to apply all independent resources even if some fail. Resources that depend on a failed resource are automatically skipped. The partial state is always saved.

@@ -37,6 +37,7 @@ func init() {
 	applyCmd.Flags().StringToStringVarP(&applyProperties, "prop", "D", nil, "Set external properties (format: key=value)")
 	applyCmd.Flags().BoolVar(&applyJSON, "json", false, "Output in JSON format")
 	applyCmd.Flags().BoolVar(&applyRefresh, "refresh", false, "Refresh state before applying")
+	applyCmd.Flags().StringSliceVar(&replace, "replace", nil, "Replace this resource even if its configuration is unchanged (can be specified multiple times)")
 	applyCmd.Flags().StringVar(&applyOnError, "on-error", "fail", "Error handling mode: 'fail' (stop on first error) or 'continue' (apply remaining resources)")
 }
 
@@ -83,6 +84,10 @@ func runApply(cmd *cobra.Command, args []string) error {
 	registry := provider.NewRegistry()
 	eng := engine.NewEngine(registry)
 	eng.ContinueOnError = applyOnError == "continue"
+	eng.Replace = replace
+	if savedPlan != nil && len(replace) > 0 {
+		return fmt.Errorf("--replace can't be used with a saved plan: pass it to plan instead")
+	}
 
 	// 2. Load the configuration (it names the state backend)
 	var cfg *ir.Config

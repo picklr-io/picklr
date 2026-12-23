@@ -42,6 +42,7 @@ var inputReaders = map[string]inputReader{
 	"aws:SNS.Subscription":               readSubscriptionInputs,
 	"aws:IAM.InstanceProfile":            readInstanceProfileInputs,
 	"aws:IAM.Role":                       readRoleInputs,
+	"aws:IAM.ServiceLinkedRole":          readServiceLinkedRoleInputs,
 	"aws:IAM.User":                       readUserInputs,
 	"aws:Lambda.Function":                readFunctionInputs,
 	"aws:RDS.Instance":                   readDBInstanceInputs,

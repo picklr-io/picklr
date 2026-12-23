@@ -314,6 +314,7 @@ The AWS provider checks that every resource type still exists, except `aws:ACM.C
 | `aws:EKS.Cluster` | endpoint access (`vpc_config`), `enabled_log_types` and `tags` |
 | `aws:EKS.NodeGroup` | `scaling_config`, `labels` and `tags` |
 | `aws:IAM.InstanceProfile` | `role` (against the applied role when referenced) |
+| `aws:IAM.ServiceLinkedRole` | `description` |
 | `aws:IAM.User` | `path` and `tags` |
 | `aws:VPN.VpnGateway` | `vpc_id` (against the applied VPC when referenced) and `tags` |
 | `aws:Redshift.Cluster` | `node_type`, `cluster_type`; `number_of_nodes` and `tags` when configured (not the password) |

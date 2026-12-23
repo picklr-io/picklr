@@ -323,10 +323,31 @@ class TransitGateway extends Resource.Resource {
   provider = "aws"
 
   description: String?
+
+  /// Whether DNS resolution works across attached VPCs (AWS default: true).
+  dnsSupport: Boolean?
+
+  /// Whether VPN connections use equal-cost multi-path routing (AWS default: true).
+  vpnEcmpSupport: Boolean?
+
+  /// Whether attachment requests from other accounts are accepted automatically (AWS default: false).
+  autoAcceptSharedAttachments: Boolean?
+
+  /// Whether attachments are associated with the default route table (AWS default: true).
+  defaultRouteTableAssociation: Boolean?
+
+  /// Whether attachments propagate routes to the default route table (AWS default: true).
+  defaultRouteTablePropagation: Boolean?
+
   tags: Mapping<String, String>?
 
   properties = new {
     ["description"] = description
+    ["dns_support"] = dnsSupport
+    ["vpn_ecmp_support"] = vpnEcmpSupport
+    ["auto_accept_shared_attachments"] = autoAcceptSharedAttachments
+    ["default_route_table_association"] = defaultRouteTableAssociation
+    ["default_route_table_propagation"] = defaultRouteTablePropagation
     ["tags"] = tags
   }
 }

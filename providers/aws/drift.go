@@ -323,6 +323,14 @@ func readFunctionInputs(p *Provider, ctx context.Context, name string, _, inputs
 		}
 		live["environment"] = vars
 	}
+	// Layers are compared once resolved; references are skipped.
+	if recorded, ok := inputs["layers"].([]any); ok && !hasReference(recorded) {
+		layers := []any{}
+		for _, l := range out.Layers {
+			layers = append(layers, aws.ToString(l.Arn))
+		}
+		live["layers"] = layers
+	}
 	if inputs["tags"] != nil {
 		tags, err := p.lambdaClient.ListTags(ctx, &lambda.ListTagsInput{Resource: out.FunctionArn})
 		if err != nil {

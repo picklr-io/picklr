@@ -38,6 +38,11 @@ class Function extends Resource.Resource {
   /// Environment variables for the function.
   environment: Mapping<String, String>?
 
+  /// Layer version ARNs to add to the function's execution environment,
+  /// such as `"ptr://aws:Lambda.Layer/deps/arn"`. A replaced layer (a new
+  /// version) updates the function in place.
+  layers: Listing<String>?
+
   /// Tags for the function.
   tags: Mapping<String, String>?
 
@@ -52,6 +57,7 @@ class Function extends Resource.Resource {
     ["memory_size"] = memorySize
     ["timeout"] = timeoutSeconds
     ["environment"] = environment
+    ["layers"] = layers
     ["tags"] = tags
   }
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
 	"sort"
 	"time"
 
@@ -62,7 +63,7 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 	},
 	"aws:Lambda.Function": {
 		attrs: attrSet("runtime", "handler", "role", "code", "code_sha256",
-			"description", "memory_size", "timeout", "environment", "tags"),
+			"description", "memory_size", "timeout", "environment", "layers", "tags"),
 		update: (*Provider).updateFunction,
 	},
 	"aws:DynamoDB.Table": {
@@ -672,6 +673,8 @@ func (p *Provider) updateFunction(ctx context.Context, req *pb.ApplyRequest) (*p
 			MemorySize:   desired.MemorySize,
 			Timeout:      desired.Timeout,
 			Environment:  functionEnvironment(desired.Environment),
+			// An empty list removes every layer.
+			Layers: append([]string{}, desired.Layers...),
 		}
 		// Settings removed from the configuration go back to AWS's defaults.
 		if in.MemorySize == nil && prior.MemorySize != nil {
@@ -725,7 +728,8 @@ func functionConfigChanged(prior, desired FunctionConfig) bool {
 	return prior.Runtime != desired.Runtime || prior.Handler != desired.Handler || prior.Role != desired.Role ||
 		aws.ToString(prior.Description) != aws.ToString(desired.Description) ||
 		!equalInt32(prior.MemorySize, desired.MemorySize) || !equalInt32(prior.Timeout, desired.Timeout) ||
-		!maps.Equal(prior.Environment, desired.Environment) || (prior.Environment == nil) != (desired.Environment == nil)
+		!maps.Equal(prior.Environment, desired.Environment) || (prior.Environment == nil) != (desired.Environment == nil) ||
+		!slices.Equal(prior.Layers, desired.Layers)
 }
 
 func equalInt32(a, b *int32) bool {

@@ -312,6 +312,10 @@ A replication group's description, `nodeType`, `engineVersion`, `automaticFailov
 
 Changing a policy attachment's `users`, `roles` or `groups` updates it in place. Picklr attaches the policy to new members and detaches it from removed ones, diffed against the live attachments, so members that stay keep the policy throughout. An attachment is exclusive: the policy ends up attached to exactly the listed members, and refresh reports members attached or detached outside Picklr as drift. Refresh compares with the applied members in state, so references are checked too. The policy forces a new attachment, and an attachment is gone once its policy is.
 
+### Rolling out task definitions and layers
+
+Task definition revisions and Lambda layer versions can't change, so changing one registers a new revision or publishes a new version (a replacement). A service whose `taskDefinition` or a function whose `layers` reference it (`ptr://aws:ECS.TaskDefinition/web/arn`, `ptr://aws:Lambda.Layer/deps/arn`) is planned again with the reference known after apply, and updates in place to the new revision or version. Lambda functions gain `layers`, which change in place with UpdateFunctionConfiguration (an empty list removes them all); refresh reports layers changed outside Picklr when they are given as ARNs.
+
 ### Elastic IPs
 
 An Elastic IP can be associated with an instance (`instanceId`) or a network interface (`networkInterfaceId`). Changing either moves the address in place with AssociateAddress (allowing reassociation), so the public IP stays the same; removing both disassociates it. Destroy disassociates the address before releasing it. Refresh reports an address moved or disassociated outside Picklr as drift, comparing with the applied association in state when the configuration references the instance. Tags are now set when the address is allocated.

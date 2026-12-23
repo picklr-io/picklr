@@ -193,7 +193,7 @@ picklr validate examples/<example-name>/main.pkl
 - State files are PKL that amend the `State.pkl` schema
 - State serialization is basic (TODOs exist for proper PKL generation of complex types)
 - The `serial` field increments on each apply
-- Resource addresses follow the pattern `<type>.<name>` (e.g., `null_resource.my_test`)
+- Resource addresses follow the pattern `<type>.<name>` (e.g., `null_resource.my_test`); parse them with `ir.ParseAddress` (AWS types contain a dot: `aws:S3.Bucket.logs` is type `aws:S3.Bucket`, name `logs`). `engine.MoveResource` renames a resource in state and rewrites other resources' dependencies and `ptr://` inputs
 
 ## Provider settings
 

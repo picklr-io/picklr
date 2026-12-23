@@ -32,13 +32,10 @@ func runImport(cmd *cobra.Command, args []string) error {
 	addr := args[0]
 	cloudID := args[1]
 
-	// Parse address: type.name
-	parts := strings.SplitN(addr, ".", 2)
-	if len(parts) != 2 {
-		return fmt.Errorf("invalid resource address %q, expected format type.name", addr)
+	resourceType, resourceName, err := ir.ParseAddress(addr)
+	if err != nil {
+		return err
 	}
-	resourceType := parts[0]
-	resourceName := parts[1]
 
 	// Determine provider from type
 	providerName := "null"

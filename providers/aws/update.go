@@ -385,6 +385,11 @@ var inPlaceUpdaters = map[string]inPlaceUpdater{
 		attrs:  attrSet("vpc_id"),
 		update: (*Provider).updateVpnGateway,
 	},
+	// Service-linked roles have no tags in Picklr.
+	"aws:IAM.ServiceLinkedRole": {
+		attrs:  attrSet("description"),
+		update: (*Provider).updateServiceLinkedRole,
+	},
 	"aws:CloudFront.Distribution": {
 		attrs:  attrSet("enabled", "price_class", "origins", "default_cache_behavior", "ordered_cache_behaviors"),
 		update: (*Provider).updateDistribution,

@@ -300,6 +300,10 @@ Changing, adding or removing an internet gateway's `vpcId` moves it in place: Pi
 
 Changing, adding or removing a VPN gateway's `vpcId` moves it in place, keeping its ID and the VPN connections that use it. Picklr detaches it, waits for the detachment to finish, then attaches it to the new VPC. Destroy detaches a gateway before deleting it. State records the applied VPC, so refresh reports a gateway detached or moved outside Picklr as drift even when `vpcId` is a reference.
 
+### Service-linked roles
+
+A service-linked role's `description` changes in place with `UpdateRoleDescription`, and removing it clears the description. Replacing the role would mean deleting it, which is slow and fails while the service still uses the role. The service name and custom suffix force a new role.
+
 ### IAM policies and KMS keys
 
 Editing a managed policy's `policy` document publishes it as the policy's new default version, so it stays attached to its roles, users and groups. IAM keeps five versions, so Picklr deletes the oldest non-default one when it needs room, and removes old versions before destroying the policy. A KMS key's `description`, `policy`, `enabled` and `enableKeyRotation` change in place (replacing a key would strand everything encrypted with it). KMS only changes rotation on an enabled key, so Picklr enables a key before changing rotation and disables it last.

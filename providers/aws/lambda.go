@@ -26,6 +26,7 @@ type FunctionConfig struct {
 	MemorySize   *int32            `json:"memory_size"`
 	Timeout      *int32            `json:"timeout"`
 	Environment  map[string]string `json:"environment"`
+	Layers       []string          `json:"layers"`
 	Tags         map[string]string `json:"tags"`
 }
 
@@ -72,6 +73,7 @@ func (p *Provider) applyFunction(ctx context.Context, req *pb.ApplyRequest) (*pb
 		MemorySize:   desired.MemorySize,
 		Timeout:      desired.Timeout,
 		Environment:  functionEnvironment(desired.Environment),
+		Layers:       desired.Layers,
 		Tags:         desired.Tags,
 	})
 	if err != nil {

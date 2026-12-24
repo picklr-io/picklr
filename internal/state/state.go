@@ -173,6 +173,9 @@ func SerializeState(state *ir.State) string {
 			}
 			b.WriteString("    }\n")
 		}
+		if res.PreventDestroy {
+			b.WriteString("    preventDestroy = true\n")
+		}
 		b.WriteString("  }\n")
 	}
 	b.WriteString("}\n")

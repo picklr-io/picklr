@@ -11,6 +11,7 @@ Picklr provides a set of commands to manage infrastructure lifecycle. All comman
 | `--prop-file <path>` | Read external properties from a file: `key=value` lines (blank lines and `#` comments skipped) or a JSON object (non-string values are passed as JSON). Repeatable; later files win, and `-D` wins over files. `PICKLR_PROP_<key>` environment variables set properties below both. |
 | `--lock=false` | Don't take the state lock (and don't release one another process holds) on commands that change state: apply, destroy, import, refresh, taint/untaint, `state mv`/`rm`/`push`/`migrate` and `workspace delete`. A warning is printed. Use it only when nothing else can change the state, e.g. a backend whose lock can't be written. Not with `--lock-timeout`. |
 | `--lock-timeout <duration>` | Wait this long (e.g. `2m`) for a state lock held by another process instead of failing at once. Default `0`. |
+| `--no-color` | Print no ANSI colors. Color is also off when `NO_COLOR` is set to anything non-empty ([no-color.org](https://no-color.org)) and when standard output isn't a terminal (piped or redirected); `FORCE_COLOR` turns it back on for the latter, e.g. for CI logs that render colors. `--no-color` and `NO_COLOR` win over `FORCE_COLOR`. |
 
 ## Commands
 

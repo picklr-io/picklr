@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -122,4 +123,24 @@ func createLockfileBucket(t *testing.T, endpoint string) {
 	_, err = s3.NewFromConfig(cfg, func(o *s3.Options) { o.UsePathStyle = true }).
 		CreateBucket(ctx, &s3.CreateBucketInput{Bucket: aws.String("picklr-lockfile")})
 	require.NoError(t, err)
+}
+
+// TestLockTimeoutEnv checks PICKLR_LOCK_TIMEOUT.
+func TestLockTimeoutEnv(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	writeConfig(t, dir, fmt.Sprintf(nullConfig, "v1"))
+	host, err := os.Hostname()
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".picklr", "state.pkl.lock"),
+		[]byte(fmt.Sprintf("id=held\npid=%d\nhost=%s\n", os.Getpid(), host)), 0o600))
+
+	out, err := runEnv(t, dir, []string{"PICKLR_LOCK_TIMEOUT=300ms"}, "apply", "--auto-approve")
+	require.Error(t, err)
+	assert.Contains(t, out, "waiting up to 300ms")
+	assert.Contains(t, out, "state is locked")
+
+	out, err = runEnv(t, dir, []string{"PICKLR_LOCK_TIMEOUT=soon"}, "plan")
+	require.Error(t, err)
+	assert.Contains(t, out, "PICKLR_LOCK_TIMEOUT must be a duration")
 }

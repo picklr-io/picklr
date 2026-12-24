@@ -1,0 +1,50 @@
+/// Read another Picklr configuration's state, to use its outputs.
+///
+/// ```
+/// amends "picklr:/Config.pkl"
+/// import "picklr:/Backend.pkl"
+/// import "picklr:/picklr/RemoteState.pkl"
+///
+/// local network = new RemoteState.State {
+///   name = "network"
+///   backend = new Backend.S3 { bucket = "my-picklr-state"; key = "network/state.pkl" }
+/// }
+/// data { network }
+///
+/// resources {
+///   new EC2.Subnet { name = "app"; vpcId = network.outputValue("vpc_id") }
+/// }
+/// ```
+module picklr.picklr.RemoteState
+
+import "../Resource.pkl" as Core
+import "../Backend.pkl"
+
+/// The state of another configuration, read with its backend's settings.
+/// Its outputs are under `outputs`; `serial`, `lineage` and `workspace`
+/// describe the state read. It is read when planning, like any data source,
+/// and never locked or written.
+class State extends Core.Data {
+  provider = "picklr"
+  resourceType = "picklr_remote_state"
+
+  /// Where the other configuration keeps its state. A local path is relative
+  /// to this configuration.
+  backend: Backend.Backend
+
+  /// The other configuration's workspace.
+  workspace: String(!isEmpty) = "default"
+
+  /// Values for outputs the state doesn't have (yet), so this configuration
+  /// can plan before the other one is applied.
+  defaults: Mapping<String, Any>?
+
+  properties = new {
+    ["backend"] = backend.settings
+    ["workspace"] = workspace
+    ["defaults"] = defaults
+  }
+
+  /// A reference to one of the other state's outputs.
+  function outputValue(outputName: String): String = output("outputs[\"\(outputName)\"]")
+}

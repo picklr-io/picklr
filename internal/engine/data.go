@@ -100,6 +100,9 @@ func DataState(d *ir.DataRead) *ir.ResourceState {
 		Provider: d.Resource.Provider,
 		Inputs:   d.Resource.Properties,
 		Outputs:  d.Outputs,
+		// Data sources mark attributes sensitive themselves, e.g. a remote
+		// state's sensitive outputs.
+		Sensitive: d.Resource.SensitiveProperties,
 	}
 }
 
@@ -160,7 +163,29 @@ func withDataValues(res *ir.Resource, data map[string]*ir.ResourceState) (*ir.Re
 	m, _ := props.(map[string]any)
 	out := *res
 	out.Properties = m
+	if keys := sensitiveDataKeys(normalizeValue(res.Properties), data); len(keys) > 0 {
+		out.SensitiveProperties = append(append([]string{}, res.SensitiveProperties...), keys...)
+	}
 	return &out, nil
+}
+
+// sensitiveDataKeys lists the keys of props whose values refer to a
+// sensitive attribute of a data source, so they are masked too.
+func sensitiveDataKeys(props any, data map[string]*ir.ResourceState) []string {
+	m, ok := props.(map[string]any)
+	if !ok {
+		return nil
+	}
+	var keys []string
+	for _, k := range sortedNames(m) {
+		for _, ref := range extractPtrRefs(m[k]) {
+			if d, ok := data[ptrRefToAddr(ref)]; ok && sensitiveAttribute(d.Sensitive, refAttribute(ref)) {
+				keys = append(keys, k)
+				break
+			}
+		}
+	}
+	return keys
 }
 
 // RereadData reads a data source again with the settings state recorded

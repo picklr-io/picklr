@@ -63,13 +63,29 @@ func sensitiveReference(v any, state *ir.State) bool {
 // sensitiveAttribute reports whether attr is, or is inside, one of the
 // sensitive attributes.
 func sensitiveAttribute(sensitive []string, attr string) bool {
+	attr = canonicalPath(attr)
 	for _, s := range sensitive {
+		s = canonicalPath(s)
 		if s == attr || strings.HasPrefix(attr, s+".") || strings.HasPrefix(attr, s+"[") {
 			return true
 		}
 	}
 	return false
 }
+
+// canonicalPath writes ["key"] steps of an attribute path as .key where
+// the key has no dots or brackets, so equivalent paths compare equal.
+func canonicalPath(attr string) string {
+	return quotedStep.ReplaceAllStringFunc(attr, func(m string) string {
+		key := m[2 : len(m)-2]
+		if strings.ContainsAny(key, ".[]\\") {
+			return m
+		}
+		return "." + key
+	})
+}
+
+var quotedStep = regexp.MustCompile(`\["[^"]*"\]`)
 
 // planPending lists the resources whose attributes a plan may change.
 func planPending(plan *ir.Plan) map[string]bool {

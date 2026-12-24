@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/picklr-io/picklr/internal/ir"
 )
@@ -51,6 +52,13 @@ func (e *Engine) readRemoteState(ctx context.Context, res *ir.Resource, resolved
 	}
 	read := *res
 	read.Properties = resolved
+	for _, name := range st.SensitiveOutputs {
+		path := "outputs." + name
+		if strings.ContainsAny(name, ".[]\"") {
+			path = fmt.Sprintf("outputs[%q]", name)
+		}
+		read.SensitiveProperties = append(read.SensitiveProperties, path)
+	}
 	return &ir.DataRead{Address: addr, Resource: &read, Outputs: map[string]any{
 		"outputs":   outputs,
 		"serial":    st.Serial,

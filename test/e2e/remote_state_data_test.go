@@ -3,6 +3,7 @@ package e2e
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -65,4 +66,33 @@ func TestRemoteStateData(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(network, ".picklr", "state.pkl.lock"))
 	assert.Contains(t, mustRun(t, app, "plan"), "No changes")
 	assert.Contains(t, mustRun(t, app, "state", "show", "picklr_remote_state.network"), "null-vpc")
+}
+
+func TestRemoteStateData_SensitiveOutputs(t *testing.T) {
+	root := t.TempDir()
+	network, app := filepath.Join(root, "network"), filepath.Join(root, "app")
+	require.NoError(t, os.MkdirAll(network, 0o755))
+	require.NoError(t, os.MkdirAll(app, 0o755))
+	mustRun(t, network, "init")
+	writeConfig(t, network, strings.Replace(networkConfig, `["cidr"] = "10.0.0.0/16"
+}`, `["cidr"] = "10.0.0.0/16"
+  ["db_password"] = "s3cret-pw"
+}
+sensitiveOutputs { "db_password" }`, 1))
+	mustRun(t, network, "apply", "--auto-approve")
+	mustRun(t, app, "init")
+	cfg := strings.Replace(appConfig, `resources {`, `resources {
+  new Null.Resource { name = "db-client"; triggers { ["password"] = network.outputValue("db_password") } }`, 1)
+	cfg = strings.Replace(cfg, `outputs { ["network_serial"] = network.output("serial") }`, `outputs {
+  ["network_serial"] = network.output("serial")
+  ["pw"] = network.outputValue("db_password")
+}`, 1)
+	writeConfig(t, app, cfg)
+
+	for _, args := range [][]string{{"plan"}, {"plan", "--json"}, {"apply", "--auto-approve"}, {"state", "show", "picklr_remote_state.network"}, {"state", "show", "null_resource.db-client"}, {"show", "--json"}, {"output"}} {
+		out := mustRun(t, app, args...)
+		assert.NotContains(t, out, "s3cret-pw", "picklr %v", args)
+	}
+	assert.Contains(t, mustRun(t, app, "state", "show", "picklr_remote_state.network"), "null-vpc", "other outputs show")
+	assert.Equal(t, "s3cret-pw", strings.TrimSpace(mustRun(t, app, "output", "pw")), "asking for an output by name prints it")
 }

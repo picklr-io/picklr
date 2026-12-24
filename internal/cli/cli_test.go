@@ -157,7 +157,7 @@ func TestEvaluatePolicies(t *testing.T) {
 				{
 					Name:         "no-public-acl",
 					Description:  "S3 buckets must not be public",
-					Condition:    "property_equals",
+					Condition:    "property_not_equals",
 					Property:     "acl",
 					Value:        "public-read",
 					ResourceType: "aws:S3.Bucket",

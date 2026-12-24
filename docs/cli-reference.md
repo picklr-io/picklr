@@ -315,10 +315,12 @@ Check a plan against policy rules.
 picklr policy-check plan.json
 ```
 
-Policies are defined in a JSON file with rules that can:
-- Deny specific actions (`deny_action`)
-- Require property values (`property_equals`, `property_not_equals`)
-- Require properties to be set (`require_property`)
+Policies are defined in a JSON file (`--policy`, default `.picklr/policies.json`) with rules that can:
+- Deny specific actions (`deny_action`, with the action in `action` or `value`)
+- Require a property to have a value (`property_equals`; an unset property fails) or not to have one (`property_not_equals`)
+- Require properties to be set on creates, updates and replacements (`require_property`)
+
+A rule's condition goes in `type` (or `condition`). `property` is a key or a dotted path into nested values (`tags.Name`). A rule with an unknown condition, or without the property or action it needs, is an error rather than being skipped. See [CI/CD](ci-cd.md#policy-file-format) for the file format.
 
 ### `picklr version`
 

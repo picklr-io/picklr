@@ -185,6 +185,8 @@ Inspect and change state in the configured backend.
 picklr state list                 # Resources in state, then data sources read
 picklr state show <address>       # One resource's (or data source's) inputs and outputs
 picklr state list --json          # Addresses, types, names and providers as JSON
+picklr state list 'null_resource.web-*' aws:S3.Bucket  # Only addresses an exact address, type or glob pattern selects
+picklr state list --id vpc-0abc   # The resource whose id output is vpc-0abc
 picklr state show <address> --json  # One resource as JSON (sensitive values masked); data sources have "mode": "data"
 picklr state mv <from> <to>       # Rename a resource's address, keeping the resource; dependents' references follow
 picklr state rm <address>         # Forget a resource (does not destroy it) or a data source's read

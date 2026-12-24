@@ -1,0 +1,30 @@
+// The app configuration: reads the network configuration's outputs from its
+// state. With an S3 backend this would be `new Backend.S3 { bucket = ...;
+// key = "network/state.pkl" }`.
+amends "../../../pkg/schemas/Config.pkl"
+import "../../../pkg/schemas/Backend.pkl"
+import "../../../pkg/schemas/null/Resource.pkl" as Null
+import "../../../pkg/schemas/picklr/RemoteState.pkl"
+
+local network = new RemoteState.State {
+  name = "network"
+  backend = new Backend.Local { path = "../network/.picklr/state.pkl" }
+  // Lets this configuration plan before the network is applied.
+  defaults {
+    ["vpc_id"] = "vpc-pending"
+    ["private_subnet_id"] = "subnet-pending"
+    ["db_password"] = "pending"
+  }
+}
+
+data { network }
+
+resources {
+  new Null.Resource { name = "app-server"; triggers { ["subnet"] = network.outputValue("private_subnet_id") } }
+  // Uses a sensitive output, so its triggers are masked in plans and state.
+  new Null.Resource { name = "db-client"; triggers { ["password"] = network.outputValue("db_password") } }
+}
+
+outputs {
+  ["network_vpc"] = network.outputValue("vpc_id")
+}

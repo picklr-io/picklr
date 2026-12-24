@@ -1,0 +1,24 @@
+// The network configuration: applied first, it exposes what other
+// configurations need as outputs.
+amends "../../../pkg/schemas/Config.pkl"
+import "../../../pkg/schemas/null/Resource.pkl" as Null
+
+resources {
+  new Null.Resource { name = "vpc"; triggers { ["cidr"] = "10.0.0.0/16" } }
+  new Null.Resource {
+    name = "private-subnet"
+    triggers {
+      ["vpc"] = "ptr://null_resource/vpc/id"
+      ["cidr"] = "10.0.1.0/24"
+    }
+  }
+}
+
+outputs {
+  ["vpc_id"] = "ptr://null_resource/vpc/id"
+  ["private_subnet_id"] = "ptr://null_resource/private-subnet/id"
+  ["db_password"] = "change-me"
+}
+
+// Stays masked in the app configuration too.
+sensitiveOutputs { "db_password" }

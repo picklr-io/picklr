@@ -9,7 +9,10 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/iam"
+	"github.com/aws/aws-sdk-go-v2/service/kms"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -129,5 +132,65 @@ imports { new { to = "aws:S3.Bucket.entry"; id = "picklr-import-entry" } }
 	tags, err := s3c.GetBucketTagging(context.Background(), &s3.GetBucketTaggingInput{Bucket: aws.String("picklr-import-entry")})
 	require.NoError(t, err)
 	require.Len(t, tags.TagSet, 1)
+	mustRun(t, dir, "destroy", "--auto-approve")
+}
+
+// TestImportOutputs_AWS imports a role, a queue and a key made outside
+// Picklr and checks that references to their ARNs resolve.
+func TestImportOutputs_AWS(t *testing.T) {
+	endpoint := os.Getenv(awsEndpointEnv)
+	if endpoint == "" {
+		t.Skipf("set %s to an AWS emulator endpoint to run", awsEndpointEnv)
+	}
+	t.Setenv("PICKLR_STRICT_DECODE", "1")
+	resetEmulator(t, endpoint)
+	ctx := context.Background()
+	cfg, err := config.LoadDefaultConfig(ctx, config.WithRegion("us-east-1"), config.WithBaseEndpoint(endpoint),
+		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider("test", "test", "")))
+	require.NoError(t, err)
+	trust := `{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}`
+	_, err = iam.NewFromConfig(cfg).CreateRole(ctx, &iam.CreateRoleInput{RoleName: aws.String("picklr-imported-role"), AssumeRolePolicyDocument: aws.String(trust)})
+	require.NoError(t, err)
+	q, err := sqs.NewFromConfig(cfg).CreateQueue(ctx, &sqs.CreateQueueInput{QueueName: aws.String("picklr-imported-queue")})
+	require.NoError(t, err)
+	k, err := kms.NewFromConfig(cfg).CreateKey(ctx, &kms.CreateKeyInput{Description: aws.String("imported")})
+	require.NoError(t, err)
+
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	writeConfig(t, dir, fmt.Sprintf(`amends "picklr:/Config.pkl"
+import "picklr:/aws/IAM.pkl"
+import "picklr:/aws/SQS.pkl"
+import "picklr:/aws/KMS.pkl"
+
+aws {
+  region = "us-east-1"
+  endpoint = "%[1]s"
+  accessKey = "test"
+  secretKey = "test"
+  roles { new IAM.Role { name = "picklr-imported-role"; assumeRolePolicy = #"%[2]s"# } }
+  queues { new SQS.Queue { name = "queue"; queueName = "picklr-imported-queue" } }
+  keys { new KMS.Key { name = "key"; description = "imported" } }
+}
+imports {
+  new { to = "aws:IAM.Role.picklr-imported-role"; id = "picklr-imported-role" }
+  new { to = "aws:SQS.Queue.queue"; id = "%[3]s" }
+  new { to = "aws:KMS.Key.key"; id = "%[4]s" }
+}
+outputs {
+  ["role"] = "ptr://aws:IAM.Role/picklr-imported-role/arn"
+  ["queue"] = "ptr://aws:SQS.Queue/queue/arn"
+  ["key"] = "ptr://aws:KMS.Key/key/arn"
+}
+`, endpoint, trust, aws.ToString(q.QueueUrl), aws.ToString(k.KeyMetadata.KeyId)))
+	mustRun(t, dir, "apply", "--auto-approve")
+	for name, want := range map[string]string{
+		"role":  "arn:aws:iam::",
+		"queue": "arn:aws:sqs:us-east-1:",
+		"key":   aws.ToString(k.KeyMetadata.Arn),
+	} {
+		out := mustRun(t, dir, "output", name)
+		assert.Contains(t, out, want, name)
+	}
 	mustRun(t, dir, "destroy", "--auto-approve")
 }

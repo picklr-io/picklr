@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -348,16 +349,7 @@ func TestProviderPluginCrash(t *testing.T) {
 	require.NoError(t, err, string(built))
 
 	dir := t.TempDir()
-	writeConfig(t, dir, `amends "picklr:/Config.pkl"
-import "picklr:/Resource.pkl" as Core
-
-local class Thing extends Core.Resource {
-  provider = "crash"
-  resourceType = "crash_thing"
-}
-
-resources { new Thing { name = "boom" } }
-`)
+	writeConfig(t, dir, crashConfig)
 	env := []string{"PICKLR_PLUGIN_PATH=" + plugins, "PICKLR_PLUGIN_LOCK=off"}
 	out, err := runEnv(t, dir, env, "init")
 	require.NoError(t, err, out)
@@ -366,3 +358,39 @@ resources { new Thing { name = "boom" } }
 	assert.Contains(t, out, "picklr-provider-crash exited unexpectedly during Apply")
 	assert.Contains(t, out, "panic: crashplugin: deliberate crash")
 }
+
+// A plugin that can't start is explained: not a plugin at all, exited
+// early (with its stderr), or speaking another plugin protocol version.
+func TestProviderPluginHandshakeErrors(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses shell scripts as plugins")
+	}
+	cases := []struct{ script, want string }{
+		{"echo hello", `is not a Picklr provider plugin: it printed "hello"`},
+		{"echo 'missing setting' >&2; exit 3", "exited before it started; the last lines it wrote to stderr:\n    missing setting"},
+		{"echo '1|7|unix|/tmp/none|grpc'; sleep 2", "speaks Picklr plugin protocol 7, but this Picklr speaks 1"},
+	}
+	for _, c := range cases {
+		plugins := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(plugins, "picklr-provider-crash"), []byte("#!/bin/sh\n"+c.script+"\n"), 0o755))
+		dir := t.TempDir()
+		writeConfig(t, dir, crashConfig)
+		env := []string{"PICKLR_PLUGIN_PATH=" + plugins, "PICKLR_PLUGIN_LOCK=off"}
+		out, err := runEnv(t, dir, env, "plan")
+		require.Error(t, err, c.script)
+		assert.Contains(t, out, c.want, c.script)
+		assert.NotContains(t, out, "compiled for this architecture", "go-plugin's general advice is replaced")
+	}
+}
+
+// crashConfig uses one resource of provider "crash".
+const crashConfig = `amends "picklr:/Config.pkl"
+import "picklr:/Resource.pkl" as Core
+
+local class Thing extends Core.Resource {
+  provider = "crash"
+  resourceType = "crash_thing"
+}
+
+resources { new Thing { name = "boom" } }
+`

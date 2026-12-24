@@ -635,6 +635,11 @@ with an error naming the plugin and the call it was in, followed by the last
 lines the plugin wrote to stderr, which for a Go panic is its message and
 stack.
 
+A plugin that can't start gets a specific error: an executable that isn't a
+Picklr plugin (it printed something other than the handshake), one that exited
+first (with what it wrote to stderr), or one built for another plugin protocol
+version, which needs rebuilding against a matching `pkg/plugin`.
+
 ### Debugging a plugin
 
 Picklr normally starts a plugin for each command, which leaves no time to

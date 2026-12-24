@@ -365,3 +365,20 @@ func resolveDependsOn(dep string, nodes map[string]*dagNode, byName map[string][
 		return "", fmt.Errorf("dependsOn %q is ambiguous; use one of: %s", dep, strings.Join(sorted, ", "))
 	}
 }
+
+// EdgeKind says why addr depends on dep: "dependsOn" for an explicit
+// dependsOn entry, "replaceTriggeredBy" for a lifecycle trigger, and
+// "reference" for a ptr:// reference.
+func (d *DAG) EdgeKind(addr, dep string) string {
+	for _, t := range d.dependsOn[addr] {
+		if t == dep {
+			return "dependsOn"
+		}
+	}
+	for _, t := range d.triggers[addr] {
+		if t == dep {
+			return "replaceTriggeredBy"
+		}
+	}
+	return "reference"
+}

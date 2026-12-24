@@ -122,6 +122,17 @@ picklr fmt ./environments/
 
 Directories whose names start with `.` (such as `.picklr`, where state lives, and `.git`) are skipped.
 
+### `picklr graph [path]`
+
+Print the dependency graph of the configuration's resources and data sources (references, `dependsOn` and `replaceTriggeredBy`).
+
+```bash
+picklr graph | dot -Tpng > graph.png   # Graphviz DOT (the default)
+picklr graph --json                    # {"nodes": [...], "edges": [...], "order": [...]}
+```
+
+With `--json`, each node has `address`, `type`, `name`, `provider` and `mode` (`resource` or `data`); each edge goes `from` a dependent `to` what it depends on, with `kind` `reference`, `dependsOn` or `replaceTriggeredBy`; `order` is the creation order (destroy runs it backwards). `count`/`forEach` resources appear expanded.
+
 ### `picklr console`
 
 Launch an interactive REPL for inspecting state and configuration.

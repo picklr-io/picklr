@@ -196,6 +196,18 @@ picklr state push state.pkl       # Replace the state with a file (--force for a
 picklr state migrate              # Copy state to the backend main.pkl now names (--force to overwrite)
 ```
 
+### `picklr taint <address>...` / `picklr untaint <address>...`
+
+Mark resources to be destroyed and recreated on the next apply, or remove the mark.
+
+```bash
+picklr taint aws:EC2.Instance.web                 # One resource
+picklr taint 'aws:EC2.Instance.web-*' aws:RDS.Instance  # Patterns and types; all must match something in state
+picklr untaint --dry-run null_resource            # Print what would change without writing state
+```
+
+Each argument is an address, a resource type or a glob pattern; if any matches no resource in state, nothing changes. Data sources can't be tainted: every plan reads them again.
+
 `state mv`, `state rm`, `taint` and `untaint` each move the state serial on, so a plan saved before them is refused as stale.
 
 ### `picklr show [plan-file]`

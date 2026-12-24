@@ -120,7 +120,13 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 	if !destroyJSON {
 		fmt.Print("Calculating destroy plan... ")
 	}
+	if len(targets) > 0 {
+		keepUntargeted(emptyCfg, currentState)
+	}
 	plan, err := eng.CreatePlanWithTargets(ctx, emptyCfg, currentState, targets)
+	if err == nil && len(targets) > 0 {
+		plan.Data = keptData(currentState)
+	}
 	if err != nil {
 		if !destroyJSON {
 			fmt.Println("FAILED")

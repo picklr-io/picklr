@@ -1,8 +1,10 @@
 package e2e
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -36,6 +38,24 @@ resources { new Null.Resource { name = "app"; triggers { ["tier"] = "web" } } }
 	out, err := run(t, dir, "policy-check", "-p", policy, planFile)
 	require.Error(t, err)
 	assert.Contains(t, out, "property triggers.tier is web")
+
+	// --json: one object; exit 1 still marks the error.
+	out, err = run(t, dir, "policy-check", "--json", "-p", policy, planFile)
+	require.Error(t, err)
+	var report struct {
+		Violations []struct{ Rule, Severity, Address, Message string } `json:"violations"`
+		Errors     int                                                 `json:"errors"`
+		Warnings   int                                                 `json:"warnings"`
+		Passed     bool                                                `json:"passed"`
+	}
+	jsonEnd := strings.LastIndex(out, "}")
+	require.NoError(t, json.Unmarshal([]byte(out[:jsonEnd+1]), &report), out)
+	require.Len(t, report.Violations, 1)
+	assert.Equal(t, "tier", report.Violations[0].Rule)
+	assert.Equal(t, "error", report.Violations[0].Severity)
+	assert.Equal(t, "null_resource.app", report.Violations[0].Address)
+	assert.Equal(t, 1, report.Errors)
+	assert.False(t, report.Passed)
 
 	write(`{"rules": [{"name": "typo", "condition": "property_equal", "property": "x"}]}`)
 	out, err = run(t, dir, "policy-check", "-p", policy, planFile)

@@ -240,7 +240,7 @@ JSON object documents go through `marshalVersioned` (`internal/cli/json_format.g
 
 ## Private files
 
-Files that can hold secrets (state via `state.Manager`, backups, `plan -o`, `init`'s empty state) are written with `state.WritePrivateFile` (`internal/state/private_file.go`: 0600, temp file + rename, so existing modes are tightened); the audit log is opened with `state.PrivateFileMode` and chmodded. Saved plans go through `encodePlanFile`/`decodePlanFile` (`internal/cli/saved_plan.go`), encrypted with the state key when it is set.
+Files that can hold secrets (state via `state.Manager`, backups, `plan -o`, `init`'s empty state) are written with `state.WritePrivateFile` (`internal/state/private_file.go`: 0600, temp file + rename, so existing modes are tightened); the audit log is opened with `state.PrivateFileMode` and chmodded. Encryption (`internal/state/encryption.go`) writes the v2 format (`# PICKLR_ENCRYPTED_STATE v2`: PBKDF2-SHA256 key from the passphrase and a per-process random salt, cached in `keyCache`; `EncryptWith`/`DecryptWith` take the passphrase) and still reads v1 (`legacyKey`). Saved plans go through `encodePlanFile`/`decodePlanFile` (`internal/cli/saved_plan.go`), encrypted with the state key when it is set.
 
 ## State locking
 

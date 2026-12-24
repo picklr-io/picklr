@@ -80,6 +80,7 @@ func init() {
 	rootCmd.AddCommand(stateCmd)
 	rootCmd.AddCommand(forceUnlockCmd)
 	rootCmd.AddCommand(importCmd)
+	rootCmd.AddCommand(auditCmd)
 	rootCmd.AddCommand(outputCmd)
 	rootCmd.AddCommand(showCmd)
 	rootCmd.AddCommand(refreshCmd)

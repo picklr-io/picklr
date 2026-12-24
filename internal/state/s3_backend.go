@@ -26,6 +26,7 @@ type s3Backend struct {
 	dynamoDBTable string
 	useLockfile   bool
 	encrypt       bool
+	kmsKeyID      string
 	profile       string
 	endpoint      string
 
@@ -65,6 +66,7 @@ func newS3Backend(config map[string]string, evaluator *eval.Evaluator) (Backend,
 		dynamoDBTable: config["dynamodb_table"],
 		useLockfile:   config["use_lockfile"] == "true",
 		encrypt:       config["encrypt"] == "true",
+		kmsKeyID:      config["kms_key_id"],
 		profile:       config["profile"],
 		endpoint:      config["endpoint"],
 		evaluator:     evaluator,
@@ -163,9 +165,7 @@ func (b *s3Backend) Write(ctx context.Context, state *ir.State) error {
 		Key:    aws.String(b.key),
 		Body:   bytes.NewReader(encrypted),
 	}
-	if b.encrypt {
-		input.ServerSideEncryption = s3types.ServerSideEncryptionAes256
-	}
+	b.setEncryption(input)
 	// Replace only the state this process read (or create it only if there
 	// was none), so a concurrent writer's state isn't silently overwritten.
 	if known, missing, etag := b.read.get(); known {
@@ -329,4 +329,16 @@ func (b *s3Backend) UnlockedReason() string {
 		return ""
 	}
 	return "the s3 backend has no locking configured, so two commands can change state at the same time: set useLockfile = true (or dynamodbTable) in Backend.S3"
+}
+
+// setEncryption asks S3 to encrypt an object at rest: with the KMS key when
+// kmsKeyId is set (SSE-KMS), else with S3's own keys when encrypt is set.
+func (b *s3Backend) setEncryption(input *s3.PutObjectInput) {
+	switch {
+	case b.kmsKeyID != "":
+		input.ServerSideEncryption = s3types.ServerSideEncryptionAwsKms
+		input.SSEKMSKeyId = aws.String(b.kmsKeyID)
+	case b.encrypt:
+		input.ServerSideEncryption = s3types.ServerSideEncryptionAes256
+	}
 }

@@ -40,13 +40,15 @@ func (b *s3Backend) lockFile(ctx context.Context) error {
 		Path:      fmt.Sprintf("s3://%s/%s", b.bucket, b.key),
 	}
 	body, _ := json.Marshal(info)
-	out, err := b.s3Client.PutObject(ctx, &s3.PutObjectInput{
+	input := &s3.PutObjectInput{
 		Bucket:      aws.String(b.bucket),
 		Key:         aws.String(b.lockObjectKey()),
 		Body:        bytes.NewReader(body),
 		IfNoneMatch: aws.String("*"),
 		ContentType: aws.String("application/json"),
-	})
+	}
+	b.setEncryption(input)
+	out, err := b.s3Client.PutObject(ctx, input)
 	if err != nil {
 		if isPreconditionFailed(err) {
 			existing, _, _ := b.readLockFile(ctx)

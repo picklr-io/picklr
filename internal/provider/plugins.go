@@ -47,6 +47,18 @@ func (r *Registry) loadPlugin(name string) error {
 // lock file and starts it. It returns an error naming where it looked when
 // there is none.
 func startPlugin(name string) (*plugin.Client, string, error) {
+	reattach, err := plugin.ReattachConfigs()
+	if err != nil {
+		return nil, "", err
+	}
+	if r, ok := reattach[name]; ok {
+		logging.Logger().Debug("attaching to provider plugin", "provider", name, "pid", r.Pid, "address", r.Address)
+		c, err := plugin.Attach(r, pluginOutput{name: name})
+		if err != nil {
+			return nil, "", fmt.Errorf("attaching to provider plugin %s (%s): %w", name, plugin.ReattachEnv, err)
+		}
+		return c, fmt.Sprintf("pid %d (%s)", r.Pid, plugin.ReattachEnv), nil
+	}
 	dirs := PluginDirs(".") // --chdir has made the project directory current
 	path := plugin.Discover(name, dirs)
 	if path == "" {

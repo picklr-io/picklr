@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 
@@ -27,6 +28,17 @@ import (
 )
 
 func main() {
+	// -debug runs the plugin standalone, for a debugger: it prints the
+	// PICKLR_REATTACH_PROVIDERS value that points Picklr at it.
+	if len(os.Args) > 1 && os.Args[1] == "-debug" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		if err := plugin.ServeDebug(ctx, "file", &fileProvider{}, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	plugin.Serve(&fileProvider{})
 }
 

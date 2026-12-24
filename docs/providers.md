@@ -630,6 +630,31 @@ go build -o .picklr/plugins/picklr-provider-file ./examples/plugin-file
 
 It embeds `File.pkl` and serves it from `GetSchema`.
 
+### Debugging a plugin
+
+Picklr normally starts a plugin for each command, which leaves no time to
+attach a debugger. Serve it yourself with `plugin.ServeDebug` instead (the
+example plugin does when run with `-debug`):
+
+```go
+ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+defer stop()
+plugin.ServeDebug(ctx, "file", &fileProvider{}, os.Stdout)
+```
+
+Run it under a debugger (`dlv debug ./examples/plugin-file -- -debug`). It
+prints a value for `PICKLR_REATTACH_PROVIDERS`:
+
+```bash
+export PICKLR_REATTACH_PROVIDERS='{"file":{"protocol":"grpc","protocol_version":1,"pid":4242,"network":"unix","address":"/tmp/plugin123"}}'
+picklr plan
+```
+
+Picklr then connects to that process instead of starting one, skips the
+checksum check, and leaves it running between commands; interrupt it to stop.
+The plugin keeps its own working directory, so relative paths resolve from
+where you started it.
+
 ## Adding a New Provider
 
 To add a provider as a plugin, see [Provider Plugins](#provider-plugins). To

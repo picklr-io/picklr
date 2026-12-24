@@ -1,8 +1,12 @@
 package e2e
 
 import (
+	"bufio"
+	"context"
 	"encoding/json"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -278,4 +282,59 @@ func TestProvidersSchema(t *testing.T) {
 	out, err = run(t, dir, "providers", "schema", "file")
 	require.Error(t, err)
 	assert.Contains(t, out, "picklr-provider-file")
+}
+
+// A plugin started with -debug (plugin.ServeDebug) prints a
+// PICKLR_REATTACH_PROVIDERS value; Picklr then uses that process instead
+// of starting one, and leaves it running between commands.
+func TestProviderPluginReattach(t *testing.T) {
+	dir := t.TempDir()
+	copyPluginExample(t, dir)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cmd := exec.CommandContext(ctx, filepath.Join(pluginDir, "picklr-provider-file"), "-debug")
+	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	cmd.Dir = dir // the example resolves its root setting from its own directory
+	stdout, err := cmd.StdoutPipe()
+	require.NoError(t, err)
+	require.NoError(t, cmd.Start())
+	t.Cleanup(func() {
+		cancel()
+		_ = cmd.Wait()
+	})
+
+	var reattach string
+	scanner := bufio.NewScanner(stdout)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if v, ok := strings.CutPrefix(line, "export PICKLR_REATTACH_PROVIDERS="); ok {
+			reattach = strings.Trim(v, "'")
+			break
+		}
+	}
+	require.NotEmpty(t, reattach, "the plugin printed its reattach value")
+	go func() { _, _ = io.Copy(io.Discard, stdout) }()
+
+	// No PICKLR_PLUGIN_PATH: the plugin is found only through the reattach value.
+	env := []string{"PICKLR_REATTACH_PROVIDERS=" + reattach}
+	out, err := runEnv(t, dir, env, "init")
+	require.NoError(t, err, out)
+	out, err = runEnv(t, dir, env, "apply", "--auto-approve")
+	require.NoError(t, err, out)
+	assert.Contains(t, out, "2 added")
+	_, err = os.Stat(filepath.Join(dir, "out", "greeting.txt"))
+	require.NoError(t, err, "the debug plugin created the file")
+
+	out, err = runEnv(t, dir, env, "plan")
+	require.NoError(t, err, out)
+	assert.Contains(t, out, "No changes", "the plugin outlived the previous command")
+	out, err = runEnv(t, dir, env, "providers")
+	require.NoError(t, err, out)
+	assert.Contains(t, out, "PICKLR_REATTACH_PROVIDERS")
+	out, err = runEnv(t, dir, env, "destroy", "--auto-approve")
+	require.NoError(t, err, out)
+
+	out, err = runEnv(t, dir, []string{"PICKLR_REATTACH_PROVIDERS={bad"}, "plan")
+	require.Error(t, err)
+	assert.Contains(t, out, "PICKLR_REATTACH_PROVIDERS")
 }

@@ -116,10 +116,15 @@ func runProviders(cmd *cobra.Command, args []string) error {
 // locatePlugins sets where each provider comes from: compiled in, a plugin
 // found from the project directory wd, or missing.
 func locatePlugins(uses []*providerUse, wd string) {
+	reattach, _ := plugin.ReattachConfigs()
 	for _, u := range uses {
+		r, attached := reattach[u.Name]
 		switch {
 		case u.Builtin:
 			u.Source = "builtin"
+		case attached:
+			u.Source = "plugin"
+			u.Plugin = fmt.Sprintf("pid %d (%s)", r.Pid, plugin.ReattachEnv)
 		default:
 			u.Plugin = plugin.Discover(u.Name, provider.PluginDirs(wd))
 			u.Source = "plugin"

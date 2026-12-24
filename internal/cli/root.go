@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"os"
+
 	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/logging"
 	"github.com/spf13/cobra"
@@ -29,6 +31,7 @@ It provides a clean, deterministic way to manage cloud infrastructure with:
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		cmd.SilenceUsage = true
 		logging.Init(logLevel)
+		noColor = resolveColor(os.Getenv, isTerminal(os.Stdout))
 		if err := checkLockFlags(); err != nil {
 			return err
 		}
@@ -46,7 +49,7 @@ func Execute() error {
 
 func init() {
 	eval.PicklrVersion = resolvedVersion()
-	rootCmd.PersistentFlags().BoolVar(&noColor, "no-color", false, "Disable color output")
+	rootCmd.PersistentFlags().BoolVar(&noColor, "no-color", false, "Disable color output (also NO_COLOR; color is on only when output is a terminal, or with FORCE_COLOR)")
 	rootCmd.PersistentFlags().StringSliceVar(&targets, "target", nil, "Restrict operations to specific resources (can be specified multiple times)")
 	rootCmd.PersistentFlags().StringToStringVarP(&propFlags, "prop", "D", nil, "Set an external property read with read(\"prop:<key>\") (format: key=value; repeatable)")
 	rootCmd.PersistentFlags().StringArrayVar(&propFiles, "prop-file", nil, "Read external properties from a file of key=value lines or a JSON object (repeatable; -D wins)")

@@ -33,6 +33,10 @@ type gcsBackend struct {
 	client    *http.Client
 	lockGen   string
 	lockInfo  *httpLockInfo
+
+	// read is the generation of the state object this process last read or
+	// wrote; writes are conditional on it.
+	read readVersion
 }
 
 func newGCSBackend(config map[string]string, evaluator *eval.Evaluator) (Backend, error) {
@@ -144,6 +148,7 @@ func (b *gcsBackend) ReadRaw(ctx context.Context) ([]byte, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
+		b.read.set("", true)
 		return nil, nil
 	}
 	if resp.StatusCode != http.StatusOK {
@@ -153,6 +158,7 @@ func (b *gcsBackend) ReadRaw(ctx context.Context) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to read state from %s: %w", b.location(), err)
 	}
+	b.read.set(resp.Header.Get("X-Goog-Generation"), false)
 	return content, nil
 }
 
@@ -161,13 +167,36 @@ func (b *gcsBackend) Write(ctx context.Context, state *ir.State) error {
 	if err != nil {
 		return err
 	}
-	resp, err := b.do(ctx, http.MethodPost, b.uploadURL(b.object, nil), data)
+	// Replace only the state this process read (generation 0: create it
+	// only if there was none), so a concurrent writer's state isn't
+	// silently overwritten.
+	var query url.Values
+	if known, missing, gen := b.read.get(); known {
+		if missing {
+			query = url.Values{"ifGenerationMatch": {"0"}}
+		} else if gen != "" {
+			query = url.Values{"ifGenerationMatch": {gen}}
+		}
+	}
+	resp, err := b.do(ctx, http.MethodPost, b.uploadURL(b.object, query), data)
 	if err != nil {
 		return fmt.Errorf("failed to write state to %s: %w", b.location(), err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusPreconditionFailed {
+		return stateChangedError(b.location())
+	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("failed to write state to %s: %s%s", b.location(), resp.Status, responseDetail(resp))
+	}
+	var meta struct {
+		Generation string `json:"generation"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&meta); err == nil && meta.Generation != "" {
+		b.read.set(meta.Generation, false)
+	} else {
+		// Without the new generation the next write can't be conditional.
+		b.read.clear()
 	}
 	return nil
 }

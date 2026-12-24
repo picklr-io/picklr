@@ -33,7 +33,7 @@ func loadRequiredProviders(registry *provider.Registry, cfg *ir.Config) error {
 // loadStateProviders auto-loads all providers referenced by state resources (needed for DELETE).
 func loadStateProviders(registry *provider.Registry, state *ir.State) error {
 	seen := make(map[string]bool)
-	for _, res := range state.Resources {
+	for _, res := range append(append([]*ir.ResourceState(nil), state.Resources...), state.Data...) {
 		if res.Provider != "" && !seen[res.Provider] {
 			seen[res.Provider] = true
 			if err := registry.LoadProvider(res.Provider); err != nil {

@@ -256,7 +256,7 @@ Picklr calls each provider's `Read()` method for every resource in state:
 - A resource that no longer exists is dropped from state, so the plan creates it again.
 - An attribute that was changed outside of Picklr is reported with its recorded and live values, and the live value replaces the recorded one. The plan then shows an in-place update that puts your configured value back.
 
-`picklr refresh` does the same and saves the result to state without planning.
+`picklr refresh` does the same and saves the result to state without planning. It also reads every data source in state again, with the settings recorded at the last apply, and records what changed (plans always read data sources afresh anyway, so this only updates what `state show` and the console see).
 
 The AWS provider checks that every resource type still exists, except `aws:ACM.CertificateValidation` (not a real resource) and `aws:SecretsManager.SecretVersion`, which keep their recorded state on refresh. Resources in a deleting or deleted state count as gone. It also reads back these attributes:
 

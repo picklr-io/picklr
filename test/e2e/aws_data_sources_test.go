@@ -135,6 +135,12 @@ func TestDataSources_AWS(t *testing.T) {
 
 	// A new parameter value is an in-place tag update.
 	putParam("v2")
+	out = mustRun(t, dir, "refresh")
+	assert.Contains(t, out, "aws:Data.SsmParameter.release: CHANGED")
+	assert.Contains(t, out, `value: "v1" -> "v2"`)
+	assert.Contains(t, out, "aws:Data.CallerIdentity.me: OK")
+	out = mustRun(t, dir, "state", "show", "aws:Data.SsmParameter.release")
+	assert.Contains(t, out, `value = "v2"`)
 	out = mustRun(t, dir, "plan")
 	assert.Contains(t, out, "aws:S3.Bucket.tagged will be updated in-place")
 	assert.Contains(t, out, `"release":"v2"`)

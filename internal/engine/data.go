@@ -159,3 +159,15 @@ func withDataValues(res *ir.Resource, data map[string]*ir.ResourceState) (*ir.Re
 	out.Properties = m
 	return &out, nil
 }
+
+// RereadData reads a data source again with the settings state recorded
+// for it, for refresh.
+func (e *Engine) RereadData(ctx context.Context, d *ir.ResourceState) (*ir.ResourceState, error) {
+	inputs, _ := normalizeValue(d.Inputs).(map[string]any)
+	res := &ir.Resource{Type: d.Type, Name: d.Name, Provider: d.Provider, Properties: inputs}
+	read, err := e.callReadData(ctx, res, inputs)
+	if err != nil {
+		return nil, err
+	}
+	return dataState(read), nil
+}

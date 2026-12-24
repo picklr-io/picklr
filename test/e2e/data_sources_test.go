@@ -54,6 +54,9 @@ outputs { ["version"] = settings.output("version") }
 	assert.Contains(t, out, `version = "1"`)
 	out = mustRun(t, dir, "state", "show", "null_data.settings", "--json")
 	assert.Contains(t, out, `"mode": "data"`)
+	out = mustRun(t, dir, "refresh")
+	assert.Contains(t, out, "null_data.settings: OK")
+	assert.Contains(t, out, "0 data source(s) changed")
 	out = mustRun(t, dir, "plan")
 	assert.Contains(t, out, "No changes")
 

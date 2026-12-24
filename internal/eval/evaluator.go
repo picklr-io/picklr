@@ -86,6 +86,12 @@ func (e *Evaluator) LoadConfig(ctx context.Context, entryPoint string, propertie
 		return nil, fmt.Errorf("failed to evaluate config: %w", err)
 	}
 
+	if cfg.RequiredVersion != nil {
+		if err := CheckRequiredVersion(*cfg.RequiredVersion, PicklrVersion); err != nil {
+			return nil, err
+		}
+	}
+
 	cfg.Outputs = normalizeMap(cfg.Outputs)
 	cfg.Providers = normalizeMap(cfg.Providers)
 	for _, res := range cfg.Resources {

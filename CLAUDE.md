@@ -203,6 +203,10 @@ picklr validate examples/<example-name>/main.pkl
 
 `Config.pkl` derives a `providers` mapping (e.g. `["aws"] { ["region"] = ... }`; AWS also has profile, endpoint, accessKey, secretKey, sharedCredentialsFile) from the provider blocks. The engine calls `Registry.Configure` with it (falling back to the copy persisted in state) before planning; `destroy`, `refresh` and `import` configure from state. The AWS provider resolves region from that setting, then `AWS_REGION`/shared config, then `us-east-1`.
 
+## Required version
+
+Config.pkl `requiredVersion` (e.g. `">= 0.39.0, < 1.0.0"`) is checked in `Evaluator.LoadConfig` against `eval.PicklrVersion` (set from `cli.resolvedVersion` in root's `init`; `internal/eval/required_version.go`). Failures wrap `eval.ErrUnsupportedVersion`, which `backendSettings` returns instead of falling back, so state commands refuse too. Development builds and Go pseudo-versions skip the check.
+
 ## Schemas at runtime
 
 `pkg/schemas/embed.go` embeds every schema; the evaluator serves them under the `picklr:` scheme (`amends "picklr:/Config.pkl"`, `import "picklr:/aws/S3.pkl"`). State files amend `picklr:/State.pkl`. In-repo examples still use relative paths or their `PklProject` dependency so the plain `pkl` CLI can evaluate them too. The `pkl` CLI must be on `PATH` (pkl-go shells out to it).

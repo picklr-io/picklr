@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/logging"
 	"github.com/spf13/cobra"
 )
@@ -37,6 +38,7 @@ func Execute() error {
 }
 
 func init() {
+	eval.PicklrVersion = resolvedVersion()
 	rootCmd.PersistentFlags().BoolVar(&noColor, "no-color", false, "Disable color output")
 	rootCmd.PersistentFlags().StringSliceVar(&targets, "target", nil, "Restrict operations to specific resources (can be specified multiple times)")
 	rootCmd.PersistentFlags().StringVar(&logLevel, "log-level", "info", "Set log level (debug, info, warn, error)")

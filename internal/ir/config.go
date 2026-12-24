@@ -6,6 +6,9 @@ type Config struct {
 	// Data lists data sources: read-only lookups resources can reference.
 	Data    []*Resource    `pkl:"data"`
 	Outputs map[string]any `pkl:"outputs"`
+	// RequiredVersion constrains the Picklr versions that may load the
+	// configuration.
+	RequiredVersion *string `pkl:"requiredVersion"`
 	// SensitiveOutputs names outputs whose values are masked in output.
 	SensitiveOutputs []string       `pkl:"sensitiveOutputs"`
 	Providers        map[string]any `pkl:"providers"`

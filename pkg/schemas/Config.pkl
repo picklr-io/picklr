@@ -12,6 +12,12 @@ hidden docker: Docker.Config?
 // AWS provider configuration
 hidden aws: Provider.Config?
 
+/// The Picklr versions this configuration works with, e.g. ">= 0.39.0, < 1.0.0":
+/// comma-separated conditions using =, !=, >, >=, <, <= or ~> ("~> 0.39" allows
+/// any 0.x from 0.39). Every command that loads the configuration refuses to run
+/// on a Picklr outside it.
+requiredVersion: String?
+
 /// Flattened list of all resources for the engine.
 resources: Listing<Resource.Resource> = new Listing {
   ...(if (docker != null) docker.allResources else new Listing {})

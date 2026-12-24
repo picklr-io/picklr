@@ -272,6 +272,16 @@ Access these in PKL using external properties:
 const environment: String = read("prop:environment")
 ```
 
+## Required Picklr version
+
+Pin the Picklr versions a configuration works with, so an older (or much newer) binary refuses it instead of failing in confusing ways or writing state it doesn't understand:
+
+```pkl
+requiredVersion = ">= 0.39.0, < 1.0.0"
+```
+
+Conditions are separated by commas and must all hold. The operators are `=`, `!=`, `>`, `>=`, `<`, `<=` and `~>`: `~> 0.39` allows any 0.x from 0.39, and `~> 0.39.2` allows any 0.39.x from 0.39.2. Every command that loads the configuration checks it, including `destroy`, `refresh` and the `state` commands, which load `main.pkl` for its backend. Development builds (`go build` or `go install` of an untagged commit) skip the check.
+
 ## Modules and Reuse
 
 ### for_each / count

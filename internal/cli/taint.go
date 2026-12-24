@@ -56,6 +56,7 @@ func runTaint(cmd *cobra.Command, args []string) error {
 				res.Outputs = make(map[string]any)
 			}
 			res.Outputs["_tainted"] = true
+			s.Serial++
 			if err := stateMgr.Write(ctx, s); err != nil {
 				return fmt.Errorf("failed to write state: %w", err)
 			}
@@ -64,6 +65,9 @@ func runTaint(cmd *cobra.Command, args []string) error {
 		}
 	}
 
+	if d, isData := findInState(s, target); d != nil && isData {
+		return fmt.Errorf("%s is a data source, which can't be tainted: every plan reads it again", target)
+	}
 	return fmt.Errorf("resource %s not found in state", target)
 }
 
@@ -97,6 +101,7 @@ func runUntaint(cmd *cobra.Command, args []string) error {
 			if res.Outputs != nil {
 				delete(res.Outputs, "_tainted")
 			}
+			s.Serial++
 			if err := stateMgr.Write(ctx, s); err != nil {
 				return fmt.Errorf("failed to write state: %w", err)
 			}
@@ -105,5 +110,8 @@ func runUntaint(cmd *cobra.Command, args []string) error {
 		}
 	}
 
+	if d, isData := findInState(s, target); d != nil && isData {
+		return fmt.Errorf("%s is a data source, which can't be tainted: every plan reads it again", target)
+	}
 	return fmt.Errorf("resource %s not found in state", target)
 }

@@ -243,6 +243,7 @@ func runStateMv(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("resource %s not found in state", src)
 	}
 
+	s.Serial++
 	if err := mgr.Write(cmd.Context(), s); err != nil {
 		return fmt.Errorf("failed to write state: %w", err)
 	}
@@ -268,27 +269,34 @@ func runStateRm(cmd *cobra.Command, args []string) error {
 	}
 
 	target := args[0]
-	newResources := make([]*ir.ResourceState, 0, len(s.Resources))
+	_, isData := findInState(s, target)
 	found := false
-
-	for _, res := range s.Resources {
-		addr := fmt.Sprintf("%s.%s", res.Type, res.Name)
-		if addr == target {
-			found = true
-			continue
+	drop := func(list []*ir.ResourceState) []*ir.ResourceState {
+		kept := make([]*ir.ResourceState, 0, len(list))
+		for _, res := range list {
+			if res.Address() == target {
+				found = true
+				continue
+			}
+			kept = append(kept, res)
 		}
-		newResources = append(newResources, res)
+		return kept
 	}
-
+	s.Resources = drop(s.Resources)
+	s.Data = drop(s.Data)
 	if !found {
-		return fmt.Errorf("resource %s not found in state", target)
+		return fmt.Errorf("resource or data source %s not found in state", target)
 	}
 
-	s.Resources = newResources
+	s.Serial++
 	if err := mgr.Write(cmd.Context(), s); err != nil {
 		return fmt.Errorf("failed to write state: %w", err)
 	}
 
-	fmt.Printf("Removed %s from state (resource was NOT destroyed)\n", target)
+	if isData {
+		fmt.Printf("Removed data source %s from state (the next plan reads it again)\n", target)
+	} else {
+		fmt.Printf("Removed %s from state (resource was NOT destroyed)\n", target)
+	}
 	return nil
 }

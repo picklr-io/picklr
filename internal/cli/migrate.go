@@ -1,12 +1,14 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/picklr-io/picklr/internal/engine"
 	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/picklr-io/picklr/internal/state"
@@ -64,6 +66,7 @@ type TFResource struct {
 
 // TFInstance represents a Terraform resource instance.
 type TFInstance struct {
+	IndexKey      any            `json:"index_key"`
 	SchemaVersion int            `json:"schema_version"`
 	Attributes    map[string]any `json:"attributes"`
 	Private       string         `json:"private"`
@@ -125,7 +128,12 @@ func runMigrate(cmd *cobra.Command, args []string) error {
 	if err := os.MkdirAll(picklrDir(), 0755); err != nil {
 		return fmt.Errorf("failed to create .picklr directory: %w", err)
 	}
-	stateMgr, err := openState(ctx, wd, eval.NewEvaluator(wd), nil)
+	evaluator := eval.NewEvaluator(wd)
+	cfg, err := migrateConfig(ctx, wd, evaluator)
+	if err != nil {
+		return err
+	}
+	stateMgr, err := openState(ctx, wd, evaluator, cfg)
 	if err != nil {
 		return err
 	}
@@ -164,6 +172,7 @@ func runMigrate(cmd *cobra.Command, args []string) error {
 	}
 
 	converted := 0
+	var unconfigured []string
 	for _, res := range tfState.Resources {
 		if res.Mode != "managed" {
 			continue
@@ -173,21 +182,25 @@ func runMigrate(cmd *cobra.Command, args []string) error {
 		resourceType := mapTFResourceType(res.Type, providerName)
 
 		for i, inst := range res.Instances {
-			name := res.Name
-			if len(res.Instances) > 1 {
-				name = fmt.Sprintf("%s-%d", res.Name, i)
-			}
-			outputs := inst.Attributes
-			if outputs == nil {
-				outputs = map[string]any{}
-			}
-			migrated.Resources = append(migrated.Resources, &ir.ResourceState{
+			name := migratedName(res.Name, inst.IndexKey, i, len(res.Instances))
+			rs := &ir.ResourceState{
 				Type:     resourceType,
 				Name:     name,
 				Provider: providerName,
 				Inputs:   map[string]any{},
-				Outputs:  outputs,
-			})
+				Outputs:  inst.Attributes,
+			}
+			if rs.Outputs == nil {
+				rs.Outputs = map[string]any{}
+			}
+			// A resource main.pkl configures records its configured
+			// settings, so the first plan doesn't replace it.
+			if configured := configuredFor(cfg, rs.Address()); configured != nil {
+				rs = engine.AdoptResource(configured, rs.Outputs)
+			} else {
+				unconfigured = append(unconfigured, rs.Address())
+			}
+			migrated.Resources = append(migrated.Resources, rs)
 			converted++
 		}
 	}
@@ -197,11 +210,59 @@ func runMigrate(cmd *cobra.Command, args []string) error {
 	}
 
 	fmt.Printf("\nMigration complete! Converted %d resources into workspace %q\n", converted, currentWorkspace())
+	if len(unconfigured) > 0 {
+		fmt.Printf("\nWarning: main.pkl doesn't configure %d migrated resource(s); the next plan deletes them unless you add them:\n", len(unconfigured))
+		for _, addr := range unconfigured {
+			fmt.Printf("  %s\n", addr)
+		}
+	}
 	fmt.Println("\nNext steps:")
-	fmt.Println("  1. Write corresponding PKL configuration in main.pkl")
-	fmt.Println("  2. Run 'picklr plan' to verify no changes are needed")
+	fmt.Println("  1. Write corresponding PKL configuration in main.pkl (configured resources record its settings)")
+	fmt.Println("  2. Run 'picklr refresh' to read live values, then 'picklr plan' to check nothing changes")
 	fmt.Println("  3. If plan shows changes, adjust your PKL config to match")
 	return nil
+}
+
+// migrateConfig loads main.pkl when there is one: migrated resources it
+// configures record their settings. Without it every resource is recorded
+// from Terraform's attributes alone.
+func migrateConfig(ctx context.Context, wd string, evaluator *eval.Evaluator) (*ir.Config, error) {
+	if _, err := os.Stat(filepath.Join(wd, "main.pkl")); err != nil {
+		return nil, nil
+	}
+	cfg, err := evaluator.LoadConfig(ctx, "main.pkl", externalProps)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load config: %w", err)
+	}
+	return cfg, nil
+}
+
+// configuredFor returns the configured resource at addr, or nil.
+func configuredFor(cfg *ir.Config, addr string) *ir.Resource {
+	if cfg == nil {
+		return nil
+	}
+	res, err := engine.ConfiguredResource(cfg, addr)
+	if err != nil {
+		return nil
+	}
+	return res
+}
+
+// migratedName names a Terraform resource instance the way Picklr names
+// expanded instances: name["key"] for for_each, name[i] for count. A lone
+// instance without an index key keeps the bare name.
+func migratedName(name string, indexKey any, i, instances int) string {
+	switch key := indexKey.(type) {
+	case string:
+		return fmt.Sprintf("%s[%q]", name, key)
+	case float64:
+		return fmt.Sprintf("%s[%d]", name, int(key))
+	}
+	if instances > 1 {
+		return fmt.Sprintf("%s[%d]", name, i)
+	}
+	return name
 }
 
 // mapTFProvider maps a Terraform provider string to Picklr provider name.

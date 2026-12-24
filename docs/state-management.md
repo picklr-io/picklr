@@ -373,4 +373,4 @@ picklr migrate-from-terraform path/to/terraform/project
 picklr migrate-from-terraform --state-file terraform.tfstate
 ```
 
-Resources are mapped from Terraform types to Picklr equivalents and written to the current workspace's state, through the configured backend and under the state lock. If that state already holds resources the command refuses, unless `--force` is given.
+Resources are mapped from Terraform types to Picklr equivalents and written to the current workspace's state, through the configured backend and under the state lock. If that state already holds resources the command refuses, unless `--force` is given. Write the Pkl configuration first: resources it configures are recorded with their configured settings, so the first plan doesn't replace them. `count` and `for_each` instances keep Terraform's names (`web[0]`, `each["key"]`). Then run `picklr refresh` and `picklr plan`.

@@ -81,6 +81,28 @@ func (e *Engine) ImportResource(ctx context.Context, res *ir.Resource, id string
 	}, nil
 }
 
+// AdoptResource records a resource that already exists, from its
+// configuration and outputs another tool recorded, without asking the
+// provider: the configured properties become its inputs, as if Picklr had
+// applied them. migrate-from-terraform uses it, so the first plan of a
+// migrated resource is a no-op rather than a replacement; refresh then
+// reads the live values the provider can check.
+func AdoptResource(res *ir.Resource, outputs map[string]any) *ir.ResourceState {
+	if outputs == nil {
+		outputs = map[string]any{}
+	}
+	return &ir.ResourceState{
+		Type:           res.Type,
+		Name:           res.Name,
+		Provider:       res.Provider,
+		Inputs:         res.Properties,
+		Outputs:        outputs,
+		Dependencies:   ResourceDependencies(res),
+		Sensitive:      res.SensitiveProperties,
+		PreventDestroy: preventsDestroy(res),
+	}
+}
+
 // stateHas reports whether state holds the resource at addr.
 func stateHas(state *ir.State, addr string) bool {
 	for _, r := range state.Resources {

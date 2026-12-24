@@ -189,6 +189,9 @@ var existenceChecks = map[string]existenceCheck{
 func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadResponse, error) {
 	unchanged := &pb.ReadResponse{NewStateJson: req.CurrentStateJson, Exists: true}
 	if len(req.CurrentStateJson) == 0 {
+		if req.Id != "" {
+			return p.readImport(ctx, req)
+		}
 		return unchanged, nil
 	}
 	var state map[string]any
@@ -279,6 +282,46 @@ func found(err error) (bool, error) {
 		return false, nil
 	}
 	return false, err
+}
+
+// readImport looks up a resource being imported by its cloud ID: the value
+// of the attribute its existence check is keyed on. It returns that
+// attribute as the resource's state, and the configured inputs
+// (current_inputs_json) with the live values the type's reader can read.
+func (p *Provider) readImport(ctx context.Context, req *pb.ReadRequest) (*pb.ReadResponse, error) {
+	check, ok := existenceChecks[req.Type]
+	if !ok {
+		if lc, ok := lookupChecks[req.Type]; ok {
+			return nil, fmt.Errorf("%s can't be imported by ID: Picklr looks it up by more than its %s", req.Type, lc.key)
+		}
+		return nil, fmt.Errorf("%s can't be imported: Picklr can't look it up", req.Type)
+	}
+	if err := p.ensureClient(ctx); err != nil {
+		return nil, err
+	}
+	exists, err := check.exists(p, ctx, req.Id)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read %s %s: %w", req.Type, req.Id, err)
+	}
+	if !exists {
+		return &pb.ReadResponse{Exists: false}, nil
+	}
+	state := map[string]any{check.key: req.Id}
+	stateJSON, err := json.Marshal(state)
+	if err != nil {
+		return nil, err
+	}
+	inputs, err := p.liveInputs(ctx, req.Type, req.Id, state, req.CurrentInputsJson)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ReadResponse{Exists: true, NewStateJson: stateJSON, NewInputsJson: inputs}, nil
+}
+
+// ImportKey returns the state attribute a resource of the type is imported
+// by, or "" when it can't be imported by ID.
+func ImportKey(typ string) string {
+	return existenceChecks[typ].key
 }
 
 // HasExistenceCheck reports whether Read can tell that a resource of the type

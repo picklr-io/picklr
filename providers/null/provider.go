@@ -92,7 +92,15 @@ func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyRe
 }
 
 func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadResponse, error) {
-	// Null provider resources don't really exist, but we can return the input as state if we wanted.
+	// Null provider resources don't really exist. An imported one takes the
+	// ID it was imported by.
+	if len(req.CurrentStateJson) == 0 && req.Id != "" {
+		state, err := json.Marshal(map[string]any{"id": req.Id})
+		if err != nil {
+			return nil, err
+		}
+		return &pb.ReadResponse{Exists: true, NewStateJson: state}, nil
+	}
 	return &pb.ReadResponse{
 		Exists:       true,
 		NewStateJson: req.CurrentStateJson,

@@ -116,7 +116,7 @@ class Bucket extends Resource.Resource {
 | `picklr plan [path]` | Generates execution plan (diff desired vs. current state) |
 | `picklr apply [path]` | Applies changes to infrastructure (with confirmation prompt) |
 | `picklr destroy` | Destroys all managed resources in reverse dependency order |
-| `picklr providers` | Lists providers used by config and state, with setting names and type counts (`provider.Builtin` lists the compiled-in ones) |
+| `picklr providers` | Lists providers used by config and state, with setting names, type counts and where each comes from (`provider.Builtin` lists the compiled-in ones; `locatePlugins` finds plugins from the project directory with `provider.PluginDirs(wd)`) |
 
 The global `--chdir <dir>` switches directory first thing in root's `PersistentPreRunE`, so every later relative path resolves there. Commands accept an optional path argument (directory or file). Defaults to `main.pkl` in the current working directory.
 

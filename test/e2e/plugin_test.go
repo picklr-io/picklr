@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -110,4 +111,48 @@ outputs { ["sum"] = motd.output("sha256") }
 	out, err := runEnv(t, dir, env, "output", "sum", "--raw")
 	require.NoError(t, err, out)
 	assert.Equal(t, "8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4", out)
+}
+
+// picklr providers says where each provider comes from: compiled in, the
+// plugin serving it, or neither.
+func TestProvidersShowsPlugins(t *testing.T) {
+	dir := t.TempDir()
+	copyPluginExample(t, dir)
+	mustRun(t, dir, "init")
+
+	out := mustRun(t, dir, "providers")
+	assert.Contains(t, out, "file (not available: not compiled in, and no picklr-provider-file plugin found)")
+
+	env := []string{"PICKLR_PLUGIN_PATH=" + pluginDir}
+	out, err := runEnv(t, dir, env, "providers")
+	require.NoError(t, err, out)
+	exe := filepath.Join(pluginDir, "picklr-provider-file"+filepath.Ext(picklrBin))
+	assert.Contains(t, out, "file (plugin: "+exe+")")
+	assert.Contains(t, out, "settings: root")
+
+	out, err = runEnv(t, dir, env, "providers", "--json")
+	require.NoError(t, err, out)
+	var doc struct {
+		Providers []struct {
+			Name    string `json:"name"`
+			Builtin bool   `json:"builtin"`
+			Source  string `json:"source"`
+			Plugin  string `json:"plugin"`
+		} `json:"providers"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &doc))
+	require.Len(t, doc.Providers, 1)
+	assert.Equal(t, "plugin", doc.Providers[0].Source)
+	assert.Equal(t, exe, doc.Providers[0].Plugin)
+	assert.False(t, doc.Providers[0].Builtin)
+
+	// The project's own .picklr/plugins is found from a path argument too.
+	project := t.TempDir()
+	copyPluginExample(t, project)
+	data, err := os.ReadFile(exe)
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(filepath.Join(project, ".picklr", "plugins"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(project, ".picklr", "plugins", filepath.Base(exe)), data, 0o755))
+	out = mustRun(t, dir, "providers", project)
+	assert.Contains(t, out, "file (plugin: "+filepath.Join(project, ".picklr", "plugins", filepath.Base(exe))+")")
 }

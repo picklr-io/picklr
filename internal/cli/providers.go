@@ -14,6 +14,7 @@ import (
 	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/picklr-io/picklr/internal/provider"
+	"github.com/picklr-io/picklr/pkg/plugin"
 	"github.com/spf13/cobra"
 )
 
@@ -27,8 +28,11 @@ names of its settings (values aren't printed: they can hold credentials),
 and the resource and data source types it manages, counted in the
 configuration and in state.
 
-A provider only in state still has resources to destroy; one Picklr
-doesn't have compiled in can't be planned or destroyed.`,
+Each provider is either compiled into Picklr or served by a plugin, a
+picklr-provider-<name> executable found in .picklr/plugins, a
+PICKLR_PLUGIN_PATH directory or PATH; the plugin's path is shown. A
+provider with neither can't be planned or destroyed. A provider only in
+state still has resources to destroy.`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: runProviders,
 }
@@ -45,8 +49,12 @@ type typeCounts struct {
 
 type providerUse struct {
 	Name string `json:"name"`
-	// Builtin is false for a provider this Picklr doesn't have.
-	Builtin  bool       `json:"builtin"`
+	// Builtin is false for a provider this Picklr doesn't have compiled in.
+	Builtin bool `json:"builtin"`
+	// Source is "builtin", "plugin" or "missing" (neither).
+	Source string `json:"source"`
+	// Plugin is the plugin executable serving the provider.
+	Plugin   string     `json:"plugin,omitempty"`
 	Settings []string   `json:"settings"`
 	Config   typeCounts `json:"config"`
 	State    typeCounts `json:"state"`
@@ -97,11 +105,29 @@ func runProviders(cmd *cobra.Command, args []string) error {
 	}
 
 	uses := providerUses(cfg, st)
+	locatePlugins(uses, wd)
 	if providersJSON {
 		return printJSON(map[string]any{"providers": uses})
 	}
 	renderProviders(cliOutput(), uses)
 	return nil
+}
+
+// locatePlugins sets where each provider comes from: compiled in, a plugin
+// found from the project directory wd, or missing.
+func locatePlugins(uses []*providerUse, wd string) {
+	for _, u := range uses {
+		switch {
+		case u.Builtin:
+			u.Source = "builtin"
+		default:
+			u.Plugin = plugin.Discover(u.Name, provider.PluginDirs(wd))
+			u.Source = "plugin"
+			if u.Plugin == "" {
+				u.Source = "missing"
+			}
+		}
+	}
 }
 
 func dirExists(path string) bool {
@@ -184,8 +210,11 @@ func renderProviders(w io.Writer, uses []*providerUse) {
 			fmt.Fprintln(w)
 		}
 		name := u.Name
-		if !u.Builtin {
-			name += " (not available in this Picklr)"
+		switch u.Source {
+		case "plugin":
+			name += " (plugin: " + u.Plugin + ")"
+		case "missing":
+			name += fmt.Sprintf(" (not available: not compiled in, and no %s plugin found)", plugin.ExecutableName(u.Name))
 		}
 		fmt.Fprintln(w, name)
 		if len(u.Settings) > 0 {

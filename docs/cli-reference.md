@@ -172,11 +172,11 @@ aws
   state: aws:S3.Bucket (2)
 ```
 
-A provider listed only under state still has resources to destroy. One marked `(not available in this Picklr)` was recorded by a build with a provider this one doesn't have. With no configuration it lists what state records.
+A provider listed only under state still has resources to destroy. Each provider is compiled in, served by a plugin (`(plugin: <path>)`, see [Provider Plugins](providers.md#provider-plugins)), or marked `(not available: ...)` when it is neither, e.g. one recorded by a build with a provider this one doesn't have. With no configuration it lists what state records.
 
 | Flag | Description |
 |------|-------------|
-| `--json` | Print `{"providers": [{"name", "builtin", "settings", "config": {"resources", "data"}, "state": {"resources", "data"}}]}` |
+| `--json` | Print `{"providers": [{"name", "builtin", "source" ("builtin", "plugin" or "missing"), "plugin" (the plugin's path), "settings", "config": {"resources", "data"}, "state": {"resources", "data"}}]}` |
 
 ### `picklr console`
 

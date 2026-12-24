@@ -15,10 +15,10 @@ import (
 const PluginPathEnv = "PICKLR_PLUGIN_PATH"
 
 // PluginDirs returns the directories searched for provider plugins, before
-// PATH: .picklr/plugins in the current directory (the project's, since
-// --chdir has run), then each PICKLR_PLUGIN_PATH directory.
-func PluginDirs() []string {
-	dirs := []string{filepath.Join(".picklr", "plugins")}
+// PATH: .picklr/plugins in the project directory dir, then each
+// PICKLR_PLUGIN_PATH directory.
+func PluginDirs(dir string) []string {
+	dirs := []string{filepath.Join(dir, ".picklr", "plugins")}
 	if v := os.Getenv(PluginPathEnv); v != "" {
 		dirs = append(dirs, filepath.SplitList(v)...)
 	}
@@ -28,7 +28,7 @@ func PluginDirs() []string {
 // loadPlugin starts the plugin for provider name. It returns an error
 // naming where it looked when there is none.
 func (r *Registry) loadPlugin(name string) error {
-	dirs := PluginDirs()
+	dirs := PluginDirs(".") // --chdir has made the project directory current
 	path := plugin.Discover(name, dirs)
 	if path == "" {
 		return fmt.Errorf("unknown provider: %s (not compiled in, and no %s plugin in %s or on PATH)",

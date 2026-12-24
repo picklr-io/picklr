@@ -47,6 +47,7 @@ resources { new Null.Resource { name = "a" } }
 		Providers []struct {
 			Name     string   `json:"name"`
 			Builtin  bool     `json:"builtin"`
+			Source   string   `json:"source"`
 			Settings []string `json:"settings"`
 			Config   struct {
 				Resources map[string]int `json:"resources"`
@@ -64,6 +65,7 @@ resources { new Null.Resource { name = "a" } }
 	require.Len(t, doc.Providers, 2)
 	assert.Equal(t, "aws", doc.Providers[0].Name)
 	assert.True(t, doc.Providers[0].Builtin)
+	assert.Equal(t, "builtin", doc.Providers[0].Source)
 	assert.Equal(t, []string{"accessKey", "region"}, doc.Providers[0].Settings)
 	assert.Empty(t, doc.Providers[0].Config.Resources)
 	null := doc.Providers[1]

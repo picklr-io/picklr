@@ -63,6 +63,16 @@ class S3 extends Backend {
   /// Named profile from the shared AWS config.
   profile: String?
 
+  /// IAM role to assume (on top of the default credentials or `profile`)
+  /// for S3 and DynamoDB calls, e.g. a role in the account holding the state.
+  roleArn: String?
+
+  /// External ID the role's trust policy requires.
+  externalId: String?
+
+  /// Session name for the assumed role (default `picklr`).
+  sessionName: String?
+
   /// Custom endpoint for S3 and DynamoDB, e.g. an emulator such as moto.
   endpoint: String?
 
@@ -76,6 +86,9 @@ class S3 extends Backend {
     when (useLockfile) { ["use_lockfile"] = "true" }
     when (kmsKeyId != null) { ["kms_key_id"] = kmsKeyId }
     when (profile != null) { ["profile"] = profile }
+    when (roleArn != null) { ["role_arn"] = roleArn }
+    when (externalId != null) { ["external_id"] = externalId }
+    when (sessionName != null) { ["session_name"] = sessionName }
     when (endpoint != null) { ["endpoint"] = endpoint }
   }
 }

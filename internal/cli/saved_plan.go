@@ -36,8 +36,12 @@ func decodePlanFile(path string, data []byte) ([]byte, error) {
 	if !state.IsEncrypted(data) {
 		return data, nil
 	}
-	if os.Getenv(state.EncryptionKeyEnvVar) == "" {
-		return nil, fmt.Errorf("saved plan %s is encrypted: set %s to the key it was saved with", path, state.EncryptionKeyEnvVar)
+	key, err := state.EncryptionKey()
+	if err != nil {
+		return nil, err
+	}
+	if key == "" {
+		return nil, fmt.Errorf("saved plan %s is encrypted: set %s to the key it was saved with", path, state.KeyHint())
 	}
 	plain, err := state.DecryptState(data)
 	if err != nil {

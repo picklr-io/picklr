@@ -40,22 +40,24 @@ func init() {
 }
 
 func runStateRekey(cmd *cobra.Command, args []string) error {
-	oldKey := os.Getenv(oldKeyEnv)
-	newKey := os.Getenv(state.EncryptionKeyEnvVar)
+	oldKey, err := state.KeyFromEnv(oldKeyEnv)
+	if err != nil {
+		return err
+	}
+	newKey, err := state.KeyFromEnv(state.EncryptionKeyEnvVar)
+	if err != nil {
+		return err
+	}
 	switch {
 	case stateRekeyDecrypt && newKey != "":
-		return fmt.Errorf("--decrypt writes plain text: unset %s", state.EncryptionKeyEnvVar)
+		return fmt.Errorf("--decrypt writes plain text: unset %s", state.KeyHint())
 	case !stateRekeyDecrypt && newKey == "":
-		return fmt.Errorf("set %s to the new key (and %s to the current one), or pass --decrypt", state.EncryptionKeyEnvVar, oldKeyEnv)
+		return fmt.Errorf("set %s to the new key (and %s_OLD to the current one), or pass --decrypt", state.KeyHint(), state.EncryptionKeyEnvVar)
 	case stateRekeyDecrypt && oldKey == "":
 		return fmt.Errorf("set %s to the key the state is encrypted with", oldKeyEnv)
 	case !stateRekeyDecrypt && oldKey == newKey:
 		return fmt.Errorf("%s and %s are the same key", oldKeyEnv, state.EncryptionKeyEnvVar)
 	}
-	// The backend reads and writes with the key in the environment: the old
-	// one to read, the new one to write. Restore it however this ends.
-	defer os.Setenv(state.EncryptionKeyEnvVar, newKey)
-
 	wd, err := os.Getwd()
 	if err != nil {
 		return fmt.Errorf("failed to get working directory: %w", err)
@@ -72,7 +74,10 @@ func runStateRekey(cmd *cobra.Command, args []string) error {
 	}
 	defer unlock()
 
-	os.Setenv(state.EncryptionKeyEnvVar, oldKey)
+	// The backend reads and writes with state.EncryptionKey: the old key to
+	// read, the new one to write.
+	restore := state.UseKey(oldKey)
+	defer func() { restore() }()
 	current, err := mgr.Read(ctx)
 	if err != nil {
 		if oldKey == "" {
@@ -103,7 +108,8 @@ func runStateRekey(cmd *cobra.Command, args []string) error {
 	backedUp.Lock()
 	backedUp.dirs[dir] = true
 	backedUp.Unlock()
-	os.Setenv(state.EncryptionKeyEnvVar, newKey)
+	restore()
+	restore = state.UseKey(newKey)
 	if err := mgr.Write(ctx, current); err != nil {
 		return fmt.Errorf("failed to write state: %w", err)
 	}

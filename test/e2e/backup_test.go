@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -74,4 +75,65 @@ func TestStateBackupsEncrypted(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, strings.HasPrefix(string(backup), "# PICKLR_ENCRYPTED_STATE"), "backup is encrypted")
 	assert.NotContains(t, string(backup), `"db"`)
+}
+
+type stateBackup struct {
+	Serial    int    `json:"serial"`
+	Lineage   string `json:"lineage"`
+	Resources int    `json:"resources"`
+	Error     string `json:"error"`
+}
+
+// state restore makes a backup current under a new serial, backing up the
+// state it replaces, so saved plans go stale and the restore can be undone.
+func TestStateRestore(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	assert.Contains(t, mustRun(t, dir, "state", "backups"), "No state backups")
+	writeConfig(t, dir, fmt.Sprintf(nullConfig, "1"))
+	mustRun(t, dir, "apply", "--auto-approve")
+	writeConfig(t, dir, fmt.Sprintf(nullConfig, "2"))
+	mustRun(t, dir, "apply", "--auto-approve")
+	mustRun(t, dir, "state", "rm", "null_resource.app")
+
+	var backups []stateBackup
+	require.NoError(t, json.Unmarshal([]byte(mustRun(t, dir, "state", "backups", "--json")), &backups))
+	require.Len(t, backups, 2)
+	assert.Equal(t, 2, backups[0].Serial, "newest first")
+	assert.Equal(t, 2, backups[0].Resources)
+	assert.Equal(t, 1, backups[1].Serial)
+	assert.NotEmpty(t, backups[0].Lineage)
+	assert.Contains(t, mustRun(t, dir, "state", "backups"), "serial 2")
+
+	mustRun(t, dir, "plan", "-o", "before.plan")
+	_, err := run(t, dir, "state", "restore", "7")
+	require.Error(t, err)
+	out, err := run(t, dir, "state", "restore", "2")
+	require.Error(t, err, "restoring needs approval")
+	assert.Contains(t, out, "--auto-approve")
+
+	out = mustRun(t, dir, "state", "restore", "2", "--auto-approve")
+	assert.Contains(t, out, "Restored backup 2 as serial 4")
+	assert.Contains(t, mustRun(t, dir, "state", "list"), "null_resource.app")
+	assert.Contains(t, mustRun(t, dir, "plan"), "No changes")
+	_, err = run(t, dir, "apply", "before.plan")
+	require.Error(t, err, "a plan saved before the restore is stale")
+	assert.Equal(t, []string{"state-1.pkl", "state-2.pkl", "state-3.pkl"}, backupNames(t, dir, "default"),
+		"the state the restore replaced is backed up")
+
+	// A backup of another state's lineage needs --force.
+	mustRun(t, dir, "workspace", "new", "other")
+	mustRun(t, dir, "apply", "--auto-approve")
+	mustRun(t, dir, "taint", "null_resource.db")
+	mustRun(t, dir, "workspace", "select", "default")
+	foreign, err := os.ReadFile(filepath.Join(dir, ".picklr", "backups", "other", "state-1.pkl"))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".picklr", "backups", "default", "state-99.pkl"), foreign, 0o600))
+	out, err = run(t, dir, "state", "restore", "99", "--auto-approve")
+	require.Error(t, err)
+	assert.Contains(t, out, "another state")
+	mustRun(t, dir, "state", "restore", "99", "--auto-approve", "--force")
+
+	entries := readAudit(t, dir)
+	assert.Equal(t, "state.restore", entries[len(entries)-1].Operation)
 }

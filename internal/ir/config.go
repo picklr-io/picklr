@@ -21,6 +21,15 @@ type Config struct {
 	Removed []string `pkl:"removed"`
 	// Imports lists configured resources to import instead of creating.
 	Imports []*Import `pkl:"imports"`
+	// RequiredProviders says where provider plugins come from, by name.
+	RequiredProviders map[string]*RequiredProvider `pkl:"requiredProviders"`
+}
+
+// RequiredProvider is a requiredProviders entry: where a provider plugin is
+// downloaded from, and its checksums by platform ("linux_amd64").
+type RequiredProvider struct {
+	Source    string            `pkl:"source" json:"source"`
+	Checksums map[string]string `pkl:"checksums" json:"checksums,omitempty"`
 }
 
 // Move records that the resource at From is now configured at To.

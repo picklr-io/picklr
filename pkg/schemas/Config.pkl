@@ -88,6 +88,26 @@ removed: Listing<String>?
 /// entry whose resource is already in state is skipped, so it can stay.
 imports: Listing<Import>?
 
+/// Provider plugins this configuration needs, by provider name.
+/// `picklr providers install` (and `picklr init`) downloads each one into
+/// `.picklr/plugins`. Compiled-in providers (aws, docker, null) need no entry.
+requiredProviders: Mapping<String, RequiredProvider>?
+
+class RequiredProvider {
+  /// Where the plugin comes from: an https:, http: or file: URL, or a path
+  /// relative to the configuration. It names the plugin executable itself or
+  /// a `.tar.gz`, `.tgz` or `.zip` archive holding `picklr-provider-<name>`.
+  /// `{os}` and `{arch}` are replaced with the platform, e.g. `linux` and
+  /// `amd64`.
+  source: String(!isEmpty)
+
+  /// The SHA-256 of what `source` downloads, per platform (`"linux_amd64"`,
+  /// `"darwin_arm64"`, ...). The install refuses a download that doesn't
+  /// match; a platform with no entry is trusted on first install, then held
+  /// to the checksum recorded in `.picklr/providers.lock`.
+  checksums: Mapping<String(matches(Regex("[a-z0-9]+_[a-z0-9]+"))), String(matches(Regex("[0-9a-f]{64}")))>?
+}
+
 class Import {
   /// The configured resource's address, e.g. `"aws:S3.Bucket.logs"`.
   to: String

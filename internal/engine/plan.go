@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"time"
 
@@ -665,6 +667,17 @@ func ValidateConfig(cfg *ir.Config) error {
 	}
 	if _, err := BuildDAG(all); err != nil {
 		return fmt.Errorf("failed to build dependency graph: %w", err)
+	}
+	return validateRequiredProviders(cfg.RequiredProviders)
+}
+
+// validateRequiredProviders rejects requiredProviders entries for
+// compiled-in providers, which have no plugin to install.
+func validateRequiredProviders(required map[string]*ir.RequiredProvider) error {
+	for _, name := range slices.Sorted(maps.Keys(required)) {
+		if slices.Contains(provider.Builtin(), name) {
+			return fmt.Errorf("requiredProviders: %s is compiled into Picklr and needs no plugin", name)
+		}
 	}
 	return nil
 }

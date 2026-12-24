@@ -447,3 +447,41 @@ func TestStateReplaceProvider(t *testing.T) {
 	_, err = os.Stat(filepath.Join(dir, "out", "greeting.txt"))
 	assert.True(t, os.IsNotExist(err), "destroy removed the file through the renamed provider")
 }
+
+// requiredProviders is validated, and picklr providers shows each entry's
+// source and that it isn't installed yet.
+func TestRequiredProvidersDeclared(t *testing.T) {
+	dir := t.TempDir()
+	writeConfig(t, dir, `amends "picklr:/Config.pkl"
+import "picklr:/null/Resource.pkl" as Null
+
+requiredProviders {
+  ["file"] {
+    source = "https://example.com/picklr-provider-file_{os}_{arch}.tar.gz"
+    checksums { ["linux_amd64"] = "`+strings.Repeat("ab", 32)+`" }
+  }
+}
+
+resources { new Null.Resource { name = "a" } }
+`)
+	mustRun(t, dir, "validate")
+	out := mustRun(t, dir, "providers")
+	assert.Contains(t, out, "file (not installed: run 'picklr providers install')")
+	assert.Contains(t, out, "  source: https://example.com/picklr-provider-file_{os}_{arch}.tar.gz")
+	js := mustRun(t, dir, "providers", "--json")
+	assert.Contains(t, js, `"linux_amd64": "abab`)
+
+	for body, want := range map[string]string{
+		`["aws"] { source = "https://example.com/x" }`:                                                 "aws is compiled into Picklr",
+		`["file"] { source = "" }`:                                                                     "isEmpty",
+		`["file"] { source = "x"; checksums { ["linux_amd64"] = "nothex" } }`:                          "[0-9a-f]{64}",
+		`["file"] { source = "x"; checksums { ["Linux-AMD64"] = "` + strings.Repeat("a", 64) + `" } }`: "[a-z0-9]+_[a-z0-9]+",
+	} {
+		writeConfig(t, dir, `amends "picklr:/Config.pkl"
+requiredProviders { `+body+` }
+`)
+		out, err := run(t, dir, "validate")
+		require.Error(t, err, body)
+		assert.Contains(t, out, want, body)
+	}
+}

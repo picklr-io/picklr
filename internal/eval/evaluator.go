@@ -49,6 +49,40 @@ func (e *Evaluator) LoadConfig(ctx context.Context, entryPoint string, propertie
 		entryPoint = filepath.Join(e.projectDir, entryPoint)
 	}
 
+	evaluator, err := newConfigEvaluator(ctx, entryPoint, properties)
+	if err != nil {
+		return nil, err
+	}
+	defer evaluator.Close()
+
+	var cfg ir.Config
+	if err := evaluator.EvaluateModule(ctx, pkl.FileSource(entryPoint), &cfg); err != nil {
+		return nil, fmt.Errorf("failed to evaluate config: %w", err)
+	}
+
+	if cfg.RequiredVersion != nil {
+		if err := CheckRequiredVersion(*cfg.RequiredVersion, PicklrVersion); err != nil {
+			return nil, err
+		}
+	}
+
+	cfg.Outputs = normalizeMap(cfg.Outputs)
+	cfg.Providers = normalizeMap(cfg.Providers)
+	for _, res := range cfg.Resources {
+		res.Properties = normalizeMap(res.Properties)
+		res.ForEach = normalizeMap(res.ForEach)
+	}
+	for _, d := range cfg.Data {
+		d.Properties = normalizeMap(d.Properties)
+		d.ForEach = normalizeMap(d.ForEach)
+	}
+
+	return &cfg, nil
+}
+
+// newConfigEvaluator makes an evaluator for the configuration at
+// entryPoint (absolute), with the given external properties.
+func newConfigEvaluator(ctx context.Context, entryPoint string, properties map[string]string) (pkl.Evaluator, error) {
 	opts := baseOptions()
 	if len(properties) > 0 {
 		opts = append(opts, func(o *pkl.EvaluatorOptions) {
@@ -80,31 +114,26 @@ func (e *Evaluator) LoadConfig(ctx context.Context, entryPoint string, propertie
 	if err != nil {
 		return nil, fmt.Errorf("failed to create PKL evaluator: %w", err)
 	}
+	return evaluator, nil
+}
+
+// LoadRequiredProviders evaluates only the configuration's
+// requiredProviders, so it works before the plugins whose schemas the rest
+// of the configuration imports are installed.
+func (e *Evaluator) LoadRequiredProviders(ctx context.Context, entryPoint string, properties map[string]string) (map[string]*ir.RequiredProvider, error) {
+	if !filepath.IsAbs(entryPoint) {
+		entryPoint = filepath.Join(e.projectDir, entryPoint)
+	}
+	evaluator, err := newConfigEvaluator(ctx, entryPoint, properties)
+	if err != nil {
+		return nil, err
+	}
 	defer evaluator.Close()
-
-	var cfg ir.Config
-	if err := evaluator.EvaluateModule(ctx, pkl.FileSource(entryPoint), &cfg); err != nil {
-		return nil, fmt.Errorf("failed to evaluate config: %w", err)
+	var required map[string]*ir.RequiredProvider
+	if err := evaluator.EvaluateExpression(ctx, pkl.FileSource(entryPoint), "requiredProviders", &required); err != nil {
+		return nil, fmt.Errorf("failed to evaluate requiredProviders: %w", err)
 	}
-
-	if cfg.RequiredVersion != nil {
-		if err := CheckRequiredVersion(*cfg.RequiredVersion, PicklrVersion); err != nil {
-			return nil, err
-		}
-	}
-
-	cfg.Outputs = normalizeMap(cfg.Outputs)
-	cfg.Providers = normalizeMap(cfg.Providers)
-	for _, res := range cfg.Resources {
-		res.Properties = normalizeMap(res.Properties)
-		res.ForEach = normalizeMap(res.ForEach)
-	}
-	for _, d := range cfg.Data {
-		d.Properties = normalizeMap(d.Properties)
-		d.ForEach = normalizeMap(d.ForEach)
-	}
-
-	return &cfg, nil
+	return required, nil
 }
 
 // LoadState evaluates a state file and returns the IR.

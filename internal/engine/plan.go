@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/picklr-io/picklr/internal/ir"
@@ -88,6 +89,9 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 	cfg.Resources = ExpandForEach(cfg.Resources)
 
 	if err := validateResources(append(append([]*ir.Resource(nil), cfg.Resources...), cfg.Data...)); err != nil {
+		return nil, err
+	}
+	if err := validateProviderAliases(append(append([]*ir.Resource(nil), cfg.Resources...), cfg.Data...), cfg.Providers); err != nil {
 		return nil, err
 	}
 
@@ -707,7 +711,29 @@ func ValidateConfig(cfg *ir.Config) error {
 	if err := validateChecks(cfg.Checks); err != nil {
 		return err
 	}
+	if err := validateProviderAliases(all, cfg.Providers); err != nil {
+		return err
+	}
 	return validateRequiredProviders(cfg.RequiredProviders)
+}
+
+// validateProviderAliases requires settings for every provider
+// configuration a resource or data source names with providerAlias.
+func validateProviderAliases(all []*ir.Resource, providers map[string]any) error {
+	for _, r := range all {
+		if !strings.Contains(r.Provider, ".") {
+			continue
+		}
+		if _, ok := providers[r.Provider]; !ok {
+			base, alias, _ := strings.Cut(r.Provider, ".")
+			hint := fmt.Sprintf("providers { [%q] { ... } }", r.Provider)
+			if base == "aws" {
+				hint = fmt.Sprintf("aws { providerAliases { [%q] { ... } } }", alias)
+			}
+			return fmt.Errorf("%s.%s: provider configuration %q has no settings: add %s", r.Type, r.Name, r.Provider, hint)
+		}
+	}
+	return nil
 }
 
 // validateRequiredProviders rejects requiredProviders entries for

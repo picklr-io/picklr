@@ -205,7 +205,7 @@ A provider can be a plugin instead (see `docs/providers.md`, Provider Plugins, a
 
 ## Provider settings
 
-`Config.pkl` derives a `providers` mapping (e.g. `["aws"] { ["region"] = ... }`; AWS also has profile, endpoint, accessKey, secretKey, sharedCredentialsFile) from the provider blocks. The engine calls `Registry.Configure` with it (falling back to the copy persisted in state) before planning; `destroy`, `refresh` and `import` configure from state. The AWS provider resolves region from that setting, then `AWS_REGION`/shared config, then `us-east-1`.
+`Config.pkl` derives a `providers` mapping (e.g. `["aws"] { ["region"] = ... }`; AWS also has profile, endpoint, accessKey, secretKey, sharedCredentialsFile) from the provider blocks. The engine calls `Registry.Configure` with it (falling back to the copy persisted in state) before planning; `destroy`, `refresh` and `import` configure from state. The AWS provider resolves region from that setting, then `AWS_REGION`/shared config, then `us-east-1`. `providerAlias` on a resource or data source (`ir.Resource.ProviderAlias`) names another configuration of its provider: the evaluator folds it into `Provider` (`ir.ProviderName`: `aws.west`), so engine, state and registry deal in configuration names; `Registry.LoadProvider` loads `ir.BaseProvider(name)` as a separate instance (plugins start by base name), configured from `providers["aws.west"]` (AWS `providerAliases` in Provider.pkl, unset settings inherited); `validateProviderAliases` (in `ValidateConfig` and `CreatePlan`) refuses an alias without settings.
 
 ## Markdown plans
 

@@ -30,27 +30,50 @@ data: Listing<Resource.Data> = new {}
 
 /// Provider settings passed to each provider before planning, keyed by provider name.
 /// Derived from the provider blocks above; it is also persisted in state so
-/// `destroy` and `refresh` use the same settings.
+/// `destroy` and `refresh` use the same settings. A provider's other
+/// configurations are keyed "<provider>.<alias>" (e.g. "aws.west"); add
+/// settings for any provider's alias here, e.g. `providers { ["docker.remote"] { ... } }`.
 providers: Mapping<String, Mapping<String, Any>> = new {
   when (aws != null) {
-    ["aws"] {
-      ["region"] = aws.region
-      when (aws.profile != null) {
-        ["profile"] = aws.profile
-      }
-      when (aws.endpoint != null) {
-        ["endpoint"] = aws.endpoint
-      }
-      when (aws.accessKey != null) {
-        ["accessKey"] = aws.accessKey
-      }
-      when (aws.secretKey != null) {
-        ["secretKey"] = aws.secretKey
-      }
-      when (aws.sharedCredentialsFile != null) {
-        ["sharedCredentialsFile"] = aws.sharedCredentialsFile
+    ["aws"] = awsSettings(aws.region, aws.profile, aws.endpoint, aws.accessKey, aws.secretKey, aws.sharedCredentialsFile)
+    when (aws.providerAliases != null) {
+      for (alias, s in aws.providerAliases) {
+        ["aws.\(alias)"] = awsSettings(
+          s.region ?? aws.region,
+          s.profile ?? aws.profile,
+          s.endpoint ?? aws.endpoint,
+          s.accessKey ?? aws.accessKey,
+          s.secretKey ?? aws.secretKey,
+          s.sharedCredentialsFile ?? aws.sharedCredentialsFile
+        )
       }
     }
+  }
+}
+
+local function awsSettings(
+  region: String,
+  profile: String?,
+  endpoint: String?,
+  accessKey: String?,
+  secretKey: String?,
+  sharedCredentialsFile: String?
+): Mapping<String, Any> = new {
+  ["region"] = region
+  when (profile != null) {
+    ["profile"] = profile
+  }
+  when (endpoint != null) {
+    ["endpoint"] = endpoint
+  }
+  when (accessKey != null) {
+    ["accessKey"] = accessKey
+  }
+  when (secretKey != null) {
+    ["secretKey"] = secretKey
+  }
+  when (sharedCredentialsFile != null) {
+    ["sharedCredentialsFile"] = sharedCredentialsFile
   }
 }
 

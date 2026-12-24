@@ -10,6 +10,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/picklr-io/picklr/pkg/plugin"
 	"github.com/picklr-io/picklr/pkg/proto/provider"
 	"github.com/picklr-io/picklr/providers/aws"
@@ -49,8 +50,10 @@ func (r *Registry) LoadProvider(name string) error {
 		return nil
 	}
 
+	// "aws.west" is another configuration of "aws": its own instance,
+	// configured with its own settings.
 	var p provider.ProviderServer
-	switch name {
+	switch ir.BaseProvider(name) {
 	case "null":
 		p = null.New()
 	case "docker":

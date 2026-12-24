@@ -308,6 +308,8 @@ func runWorkspaceDelete(cmd *cobra.Command, args []string) (err error) {
 		return fmt.Errorf("workspace %q still manages %d resource(s); run `picklr destroy` in it first, or pass --force to forget them", name, n)
 	}
 
+	// Logged under the workspace deleted, not the current one.
+	noteAudit().Workspace = name
 	if err := state.DeleteWorkspaceState(ctx, settings, wd, name, evaluator); err != nil {
 		return err
 	}

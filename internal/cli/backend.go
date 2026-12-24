@@ -30,7 +30,11 @@ func openState(ctx context.Context, wd string, evaluator *eval.Evaluator, cfg *i
 	if err != nil {
 		return nil, err
 	}
-	return state.Open(settings, wd, currentWorkspace(), evaluator)
+	b, err := state.Open(settings, wd, currentWorkspace(), evaluator)
+	if err != nil {
+		return nil, err
+	}
+	return auditedBackend{b}, nil
 }
 
 func backendSettings(ctx context.Context, wd string, evaluator *eval.Evaluator, cfg *ir.Config) (map[string]string, error) {

@@ -40,6 +40,7 @@ func runForceUnlock(cmd *cobra.Command, args []string) error {
 			return err
 		}
 	}
+	noteAudit()
 	if err := mgr.ForceUnlock(args[0]); err != nil {
 		return err
 	}

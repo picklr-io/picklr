@@ -1,9 +1,12 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
+	"reflect"
 
+	"github.com/picklr-io/picklr/internal/engine"
 	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/provider"
 	"github.com/spf13/cobra"
@@ -48,7 +51,7 @@ func runRefresh(cmd *cobra.Command, args []string) error {
 	}
 	fmt.Println("OK")
 
-	if len(currentState.Resources) == 0 {
+	if len(currentState.Resources) == 0 && len(currentState.Data) == 0 {
 		fmt.Println("No resources to refresh.")
 		return nil
 	}
@@ -105,14 +108,73 @@ func runRefresh(cmd *cobra.Command, args []string) error {
 
 	currentState.Resources = kept
 
+	// Data sources are read again with the settings state recorded.
+	reread := 0
+	if len(currentState.Data) > 0 {
+		eng := engine.NewEngine(registry)
+		fmt.Printf("\nReading %d data source(s)...\n\n", len(currentState.Data))
+		for i, d := range currentState.Data {
+			addr := d.Address()
+			read, err := eng.RereadData(ctx, d)
+			if err != nil {
+				fmt.Printf("  %s: ERROR (%v)\n", addr, err)
+				continue
+			}
+			changes := outputChanges(d.Outputs, read.Outputs)
+			if len(changes) == 0 {
+				fmt.Printf("  %s: OK\n", addr)
+				continue
+			}
+			fmt.Printf("  %s%s: CHANGED (state updated; the next plan uses the new values)%s\n", colorize("\033[33m"), addr, colorize("\033[0m"))
+			for _, k := range changes {
+				fmt.Printf("      %s: %s -> %s\n", k, formatValue(d.Outputs[k]), formatValue(read.Outputs[k]))
+			}
+			currentState.Data[i] = read
+			reread++
+		}
+	}
+
 	// Write updated state
-	if drifted > 0 || deleted > 0 {
+	if drifted > 0 || deleted > 0 || reread > 0 {
 		currentState.Serial++
 		if err := stateMgr.Write(ctx, currentState); err != nil {
 			return fmt.Errorf("failed to write state: %w", err)
 		}
 	}
 
-	fmt.Printf("\nRefresh complete. %d drifted, %d deleted.\n", drifted, deleted)
+	if len(currentState.Data) > 0 {
+		fmt.Printf("\nRefresh complete. %d drifted, %d deleted, %d data source(s) changed.\n", drifted, deleted, reread)
+	} else {
+		fmt.Printf("\nRefresh complete. %d drifted, %d deleted.\n", drifted, deleted)
+	}
 	return nil
+}
+
+// outputChanges names the attributes whose values differ, sorted.
+func outputChanges(before, after map[string]any) []string {
+	var names []string
+	for _, k := range sortedKeys(after) {
+		b, ok := before[k]
+		if !ok || !reflect.DeepEqual(normalizeJSON(b), normalizeJSON(after[k])) {
+			names = append(names, k)
+		}
+	}
+	for _, k := range sortedKeys(before) {
+		if _, ok := after[k]; !ok {
+			names = append(names, k)
+		}
+	}
+	return names
+}
+
+// normalizeJSON round-trips v through JSON, so values decoded from state
+// and from a provider compare equal.
+func normalizeJSON(v any) any {
+	data, err := json.Marshal(jsonFriendly(v))
+	if err != nil {
+		return v
+	}
+	var out any
+	_ = json.Unmarshal(data, &out)
+	return out
 }

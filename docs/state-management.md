@@ -100,11 +100,26 @@ backend = new Backend.S3 {
 | `key` | No | `picklr/state.pkl` | Object key of the state file |
 | `region` | No | `us-east-1` | AWS region |
 | `dynamodbTable` | No | — | DynamoDB table for state locking |
+| `useLockfile` | No | `false` | Lock with a `<key>.lock` object instead of (or as well as) DynamoDB |
 | `encrypt` | No | `false` | Enable S3 server-side encryption (SSE-S3) |
 | `profile` | No | — | Named profile from the shared AWS config |
 | `endpoint` | No | — | Custom S3 and DynamoDB endpoint (e.g. an emulator) |
 
 Credentials come from the usual AWS chain (environment, shared config and profile, instance role), not from the `aws` provider block. Workspaces other than `default` store their state at `<key without .pkl>.<workspace>.pkl`.
+
+### Lock File Locking
+
+With `useLockfile = true`, Picklr locks the state with an object next to it, `<key>.lock`, which it creates with an S3 conditional write (`If-None-Match: *`), so only one process can hold it and no DynamoDB table is needed. The object holds the lock ID, who took the lock and when. Picklr deletes it on release only if it is still the one it created. The role needs `s3:PutObject`, `s3:GetObject` and `s3:DeleteObject` on the lock object as well as the state.
+
+```pkl
+backend = new Backend.S3 {
+  bucket = "my-picklr-state"
+  key = "prod/state.pkl"
+  useLockfile = true
+}
+```
+
+When both `useLockfile` and `dynamodbTable` are set, both locks are taken, which helps while moving from one to the other.
 
 ### DynamoDB Locking
 
@@ -257,7 +272,7 @@ Local state uses file-based locking (`.picklr/state.pkl.lock`). The lock file ho
 
 ### Remote Locking
 
-The S3 backend uses DynamoDB for distributed locking (see above). Without a `dynamodbTable` configured, no locking is performed — this is safe for single-operator use but not recommended for teams. The GCS backend always locks with a lock object, and the HTTP backend locks when `lockAddress` is set.
+The S3 backend locks with a lock object (`useLockfile`) or a DynamoDB table (`dynamodbTable`; see above). With neither, no locking is performed — this is safe for single-operator use but not recommended for teams. The GCS backend always locks with a lock object, and the HTTP backend locks when `lockAddress` is set.
 
 ### Waiting for a lock
 

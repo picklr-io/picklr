@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -35,7 +36,12 @@ func openState(ctx context.Context, wd string, evaluator *eval.Evaluator, cfg *i
 func backendSettings(ctx context.Context, wd string, evaluator *eval.Evaluator, cfg *ir.Config) (map[string]string, error) {
 	if cfg == nil {
 		if _, err := os.Stat(filepath.Join(wd, "main.pkl")); err == nil {
-			if loaded, err := evaluator.LoadConfig(ctx, "main.pkl", nil); err == nil {
+			loaded, err := evaluator.LoadConfig(ctx, "main.pkl", nil)
+			if errors.Is(err, eval.ErrUnsupportedVersion) {
+				// Refuse rather than let an unsupported Picklr write state.
+				return nil, err
+			}
+			if err == nil {
 				cfg = loaded
 			}
 		}

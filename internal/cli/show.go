@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/picklr-io/picklr/internal/eval"
+	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/spf13/cobra"
 )
 
@@ -14,10 +15,12 @@ var (
 )
 
 var showCmd = &cobra.Command{
-	Use:   "show",
-	Short: "Show the current state",
-	Long:  `Displays a human-readable view of the current state file.`,
-	RunE:  runShow,
+	Use:   "show [plan-file]",
+	Short: "Show the current state or a saved plan",
+	Long: `Displays a human-readable view of the current state file, or, given a
+plan file saved with "plan -o", the changes that plan will make.`,
+	Args: cobra.MaximumNArgs(1),
+	RunE: runShow,
 }
 
 func init() {
@@ -25,6 +28,9 @@ func init() {
 }
 
 func runShow(cmd *cobra.Command, args []string) error {
+	if len(args) == 1 {
+		return showPlanFile(args[0])
+	}
 	wd, err := os.Getwd()
 	if err != nil {
 		return fmt.Errorf("failed to get working directory: %w", err)
@@ -91,5 +97,31 @@ func runShow(cmd *cobra.Command, args []string) error {
 		}
 	}
 
+	return nil
+}
+
+// showPlanFile renders a plan saved with "plan -o" as plan printed it.
+func showPlanFile(path string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("failed to read plan file: %w", err)
+	}
+	var plan ir.Plan
+	if err := json.Unmarshal(data, &plan); err != nil || plan.Summary == nil {
+		return fmt.Errorf("%s is not a saved plan (save one with: picklr plan -o %s)", path, path)
+	}
+	if showJSON {
+		return renderPlanJSON(&plan, cliOutput())
+	}
+	if m := plan.Metadata; m != nil {
+		fmt.Printf("Saved plan: created %s against state serial %d\n", m.Timestamp, m.StateSerial)
+	}
+	if plan.HasChanges() {
+		fmt.Println("\nPicklr will perform the following actions:")
+		renderPlanChanges(&plan)
+	} else {
+		fmt.Println("\nNo changes. Infrastructure is up-to-date.")
+	}
+	renderPlanSummary(&plan)
 	return nil
 }

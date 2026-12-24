@@ -155,6 +155,19 @@ picklr state push state.pkl       # Replace the state with a file (--force for a
 picklr state migrate              # Copy state to the backend main.pkl now names (--force to overwrite)
 ```
 
+### `picklr show [plan-file]`
+
+Show the current state, or review a plan saved with `plan -o` before applying it.
+
+```bash
+picklr show                    # Resources, data sources and outputs in state
+picklr show --json             # State as JSON
+picklr show plan.json          # The saved plan's changes, as plan printed them
+picklr show plan.json --json   # The saved plan as JSON
+```
+
+Sensitive values are masked in both; the plan file itself keeps them so `apply` can use it.
+
 ### `picklr output [name]`
 
 Print the outputs recorded by the last apply.

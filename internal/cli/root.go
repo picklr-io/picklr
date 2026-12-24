@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"github.com/picklr-io/picklr/pkg/plugin"
 	"os"
 	"strings"
 
@@ -82,6 +83,9 @@ func logSettings(cmd *cobra.Command, getenv func(string) string) (level, file st
 
 func Execute() error {
 	err := rootCmd.Execute()
+	// Stop provider plugins before anything else, so none outlives the
+	// command.
+	plugin.CleanupClients()
 	finishAudit(err)
 	_ = logging.Close()
 	return err

@@ -540,9 +540,72 @@ bucketArn = "ptr://aws:S3.Bucket/logs/arn"
 sgId = "ptr://aws:EC2.SecurityGroup/web/id"
 ```
 
+## Provider Plugins
+
+A provider that isn't compiled into Picklr runs as a plugin: a separate
+executable named `picklr-provider-<name>` that serves the same gRPC provider
+service over [go-plugin](https://github.com/hashicorp/go-plugin). When a
+resource names a provider Picklr doesn't have built in, Picklr looks for the
+plugin in:
+
+1. `.picklr/plugins/` in the project directory
+2. each directory in `PICKLR_PLUGIN_PATH` (separated like `PATH`)
+3. `PATH`
+
+The plugin is started for the command and stopped when it ends. Anything it
+writes to stderr is logged at debug level (`--log-level debug`).
+
+### Writing a plugin
+
+Implement `ProviderServer` (from `github.com/picklr-io/picklr/pkg/proto/provider`)
+and hand it to `plugin.Serve`:
+
+```go
+package main
+
+import (
+	"github.com/picklr-io/picklr/pkg/plugin"
+	pb "github.com/picklr-io/picklr/pkg/proto/provider"
+)
+
+type myProvider struct {
+	pb.UnimplementedProviderServer
+}
+
+// Plan, Apply, Read, Delete (and Configure, ReadData) as for a built-in provider.
+
+func main() {
+	plugin.Serve(&myProvider{})
+}
+```
+
+Resource classes for the plugin are ordinary Pkl classes extending
+`Resource.Resource` (or `Resource.Data` for data sources) that set `provider` to
+the plugin's name and `resourceType` to the type it handles. Settings go in the
+configuration's `providers` mapping and reach the plugin's `Configure` as JSON:
+
+```pkl
+amends "picklr:/Config.pkl"
+import "File.pkl"
+
+providers { ["file"] { ["root"] = "out" } }
+
+resources {
+  new File.File { name = "greeting"; path = "greeting.txt"; content = "Hello" }
+}
+```
+
+[`examples/plugin-file`](../examples/plugin-file) is a complete plugin that
+manages local files, with drift detection, import and a data source:
+
+```bash
+go build -o .picklr/plugins/picklr-provider-file ./examples/plugin-file/provider
+```
+
 ## Adding a New Provider
 
-To add a new provider to Picklr:
+To add a provider as a plugin, see [Provider Plugins](#provider-plugins). To
+compile a new provider into Picklr:
 
 1. **Create PKL schemas** under `pkg/schemas/<provider>/`
 2. **Implement `ProviderServer`** in `providers/<provider>/provider.go`:

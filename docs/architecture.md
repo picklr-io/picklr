@@ -132,7 +132,7 @@ The DAG provides:
 
 ## Provider Architecture
 
-Providers implement the `ProviderServer` gRPC interface defined in `proto/provider/provider.proto`. Currently, providers are compiled into the binary (not external plugins).
+Providers implement the `ProviderServer` gRPC interface defined in `proto/provider/provider.proto`. The `aws`, `docker` and `null` providers are compiled into the binary; any other provider runs as a plugin executable, `picklr-provider-<name>`, started with hashicorp/go-plugin and called over the same gRPC service (`pkg/plugin`; see [Provider Plugins](providers.md#provider-plugins)).
 
 ### Provider Registry
 
@@ -143,6 +143,7 @@ switch name {
 case "null":   // → providers/null
 case "docker": // → providers/docker
 case "aws":    // → providers/aws
+default:       // → a picklr-provider-<name> plugin (internal/provider/plugins.go)
 }
 ```
 

@@ -1,0 +1,32 @@
+/// Schema for the example file provider plugin (provider/main.go).
+module File
+
+import "../../pkg/schemas/Resource.pkl" as Core
+
+/// A local file with the given content.
+class File extends Core.Resource {
+  provider = "file"
+  resourceType = "file"
+
+  /// Where to write the file, relative to the provider's root setting.
+  path: String
+
+  content: String
+
+  properties = new {
+    ["path"] = path
+    ["content"] = content
+  }
+}
+
+/// Reads a file that already exists.
+class FileData extends Core.Data {
+  provider = "file"
+  resourceType = "file_data"
+
+  path: String
+
+  properties = new {
+    ["path"] = path
+  }
+}

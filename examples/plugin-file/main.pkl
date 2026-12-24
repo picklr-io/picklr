@@ -1,0 +1,24 @@
+// Uses a provider plugin: build provider/main.go as picklr-provider-file
+// (see its doc comment) before running picklr here.
+amends "../../pkg/schemas/Config.pkl"
+
+import "File.pkl"
+
+providers {
+  ["file"] {
+    ["root"] = "out"
+  }
+}
+
+resources {
+  new File.File {
+    name = "greeting"
+    path = "greeting.txt"
+    content = "Hello from a provider plugin\n"
+  }
+  new File.File {
+    name = "checksum"
+    path = "greeting.sha256"
+    content = "ptr://file/greeting/sha256"
+  }
+}

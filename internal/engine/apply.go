@@ -92,6 +92,14 @@ func (e *Engine) ApplyPlanWithCallback(ctx context.Context, plan *ir.Plan, state
 		emit(ApplyEvent{Address: imp.Address(), Action: "IMPORT", Status: "completed"})
 	}
 
+	for _, p := range plan.Protect {
+		for _, r := range state.Resources {
+			if r.Address() == p.Address {
+				r.PreventDestroy = p.PreventDestroy
+			}
+		}
+	}
+
 	// Build a lookup map for existing resources in state by address
 	stateIndex := make(map[string]int)
 	for i, res := range state.Resources {
@@ -493,13 +501,14 @@ func (e *Engine) applyChange(ctx context.Context, change *ir.ResourceChange, sta
 		}
 
 		newResState := &ir.ResourceState{
-			Type:         typ,
-			Name:         name,
-			Provider:     provName,
-			Inputs:       change.Desired.Properties,
-			Outputs:      outputs,
-			Dependencies: ResourceDependencies(change.Desired),
-			Sensitive:    change.Desired.SensitiveProperties,
+			Type:           typ,
+			Name:           name,
+			Provider:       provName,
+			Inputs:         change.Desired.Properties,
+			Outputs:        outputs,
+			Dependencies:   ResourceDependencies(change.Desired),
+			Sensitive:      change.Desired.SensitiveProperties,
+			PreventDestroy: preventsDestroy(change.Desired),
 		}
 
 		mu.Lock()

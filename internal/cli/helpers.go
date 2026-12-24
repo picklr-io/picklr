@@ -57,6 +57,13 @@ func renderPlanChanges(plan *ir.Plan) {
 	for _, imp := range plan.Imports {
 		fmt.Printf("\n  # %s will be imported (id: %s)\n", imp.Address(), imp.ID)
 	}
+	for _, p := range plan.Protect {
+		if p.PreventDestroy {
+			fmt.Printf("\n  # %s will be protected from destroy (preventDestroy)\n", p.Address)
+		} else {
+			fmt.Printf("\n  # %s will no longer be protected from destroy\n", p.Address)
+		}
+	}
 	for _, change := range plan.Changes {
 		symbol := "~"
 		color := colorize("\033[33m")
@@ -285,6 +292,9 @@ func renderPlanSummary(plan *ir.Plan) {
 	}
 	if len(plan.Imports) > 0 {
 		fmt.Printf("  Import:  %d\n", len(plan.Imports))
+	}
+	if len(plan.Protect) > 0 {
+		fmt.Printf("  Protect: %d\n", len(plan.Protect))
 	}
 }
 

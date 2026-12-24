@@ -21,4 +21,6 @@ type ResourceState struct {
 	Outputs      map[string]any `pkl:"outputs"` // Provider returned
 	Dependencies []string       `pkl:"dependencies"`
 	Sensitive    []string       `pkl:"sensitive"` // Input names whose values are masked in output
+	// PreventDestroy records lifecycle.preventDestroy from the last apply.
+	PreventDestroy bool `pkl:"preventDestroy"`
 }

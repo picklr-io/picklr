@@ -125,8 +125,10 @@ new S3.Bucket {
 
 | Rule | Description |
 |------|-------------|
-| `preventDestroy` | Error if the plan would destroy this resource |
+| `preventDestroy` | Refuse any plan that destroys or replaces this resource, including `picklr destroy` and removing it from the configuration |
 | `ignoreChanges` | Attributes planned with the values state records, so changing them in the configuration (or outside Picklr, as found by `refresh`) never updates or replaces the resource |
+
+State records `preventDestroy`, so it still holds once the resource leaves the configuration and for `picklr destroy` (`--target` can still destroy other resources). To destroy a protected resource, set `preventDestroy = false` and apply, or drop it from state without destroying it with `picklr state rm`. Turning protection on or off is a change apply records, even when nothing else changes.
 
 Ignored attributes keep whatever value state records: when another attribute changes, apply sends the recorded value for the ignored ones, not the configured value. A resource being created uses the configured values.
 

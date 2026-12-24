@@ -70,13 +70,14 @@ func (e *Engine) ImportResource(ctx context.Context, res *ir.Resource, id string
 		inputs = live
 	}
 	return &ir.ResourceState{
-		Type:         res.Type,
-		Name:         res.Name,
-		Provider:     res.Provider,
-		Inputs:       inputs,
-		Outputs:      outputs,
-		Dependencies: ResourceDependencies(res),
-		Sensitive:    res.SensitiveProperties,
+		Type:           res.Type,
+		Name:           res.Name,
+		Provider:       res.Provider,
+		Inputs:         inputs,
+		Outputs:        outputs,
+		Dependencies:   ResourceDependencies(res),
+		Sensitive:      res.SensitiveProperties,
+		PreventDestroy: preventsDestroy(res),
 	}, nil
 }
 

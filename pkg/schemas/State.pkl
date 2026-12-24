@@ -37,6 +37,10 @@ class ResourceState {
 
   /// Inputs whose values are masked wherever Picklr prints them
   sensitive: Listing<String>?
+
+  /// lifecycle.preventDestroy as of the last apply: Picklr won't destroy
+  /// the resource, even once it leaves the configuration.
+  preventDestroy: Boolean = false
 }
 
 class OutputValue {

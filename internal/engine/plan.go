@@ -355,6 +355,10 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 		}
 	}
 
+	if err := checkProtectedDeletes(plan, stateMap); err != nil {
+		return nil, err
+	}
+	plan.Protect = planProtection(cfg.Resources, stateMap, targetSet)
 	if err := checkPlanReferences(plan, cfg, stateMap, targetSet != nil); err != nil {
 		return nil, err
 	}

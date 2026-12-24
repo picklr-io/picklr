@@ -20,12 +20,21 @@ type Plan struct {
 	Imports []*PlannedImport `pkl:"imports" json:"imports,omitempty"`
 	// OutputChanges lists the outputs apply will add, change or remove.
 	OutputChanges []*OutputChange `pkl:"outputChanges" json:"output_changes,omitempty"`
+	// Protect lists resources whose recorded preventDestroy setting apply
+	// changes.
+	Protect []*ProtectChange `pkl:"protect" json:"protect,omitempty"`
+}
+
+// ProtectChange records a resource's new preventDestroy setting.
+type ProtectChange struct {
+	Address        string `pkl:"address" json:"address"`
+	PreventDestroy bool   `pkl:"preventDestroy" json:"prevent_destroy"`
 }
 
 // HasChanges reports whether applying the plan changes anything,
 // including state-only changes such as moves.
 func (p *Plan) HasChanges() bool {
-	return len(p.Changes) > 0 || len(p.Moves) > 0 || len(p.Forget) > 0 || len(p.Imports) > 0 || len(p.OutputChanges) > 0
+	return len(p.Changes) > 0 || len(p.Moves) > 0 || len(p.Forget) > 0 || len(p.Imports) > 0 || len(p.OutputChanges) > 0 || len(p.Protect) > 0
 }
 
 type PlanMetadata struct {

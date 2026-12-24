@@ -111,7 +111,7 @@ class Bucket extends Resource.Resource {
 
 | Command | Description |
 |---------|-------------|
-| `picklr init` | Creates `.picklr/` directory, `main.pkl` template, and empty state file |
+| `picklr init` | Creates `.picklr/` directory, `main.pkl` template, empty state file and `.picklr/.gitignore` (`picklrGitignore`) |
 | `picklr validate [path]` | Validates PKL configuration syntax and types |
 | `picklr plan [path]` | Generates execution plan (diff desired vs. current state) |
 | `picklr apply [path]` | Applies changes to infrastructure (with confirmation prompt) |

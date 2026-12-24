@@ -30,7 +30,10 @@ picklr init
 Creates:
 - `.picklr/` directory
 - `.picklr/state.pkl` with a generated lineage UUID
+- `.picklr/.gitignore`, so git skips state backups, installed plugins, the audit log and lock files (state and `providers.lock` can still be committed)
 - `main.pkl` configuration template
+
+Existing files are left as they are.
 
 When an existing `main.pkl` declares `requiredProviders`, `init` also installs those plugins, as `picklr providers install` does.
 

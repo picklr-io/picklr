@@ -65,6 +65,15 @@ outputs {}
 		fmt.Printf("Created %s\n", statePath)
 	}
 
+	// Keep what mustn't be committed out of git; state itself can be.
+	ignorePath := filepath.Join(".picklr", ".gitignore")
+	if _, err := os.Stat(ignorePath); os.IsNotExist(err) {
+		if err := os.WriteFile(ignorePath, []byte(picklrGitignore), 0o644); err != nil {
+			return fmt.Errorf("failed to create %s: %w", ignorePath, err)
+		}
+		fmt.Printf("Created %s\n", ignorePath)
+	}
+
 	// Install the provider plugins the configuration requires.
 	wd, err := os.Getwd()
 	if err != nil {
@@ -88,3 +97,18 @@ outputs {}
 
 	return nil
 }
+
+// picklrGitignore is the .picklr/.gitignore init writes. State files and
+// providers.lock stay committable; backups hold old secrets, plugins are
+// binaries for one platform, and the rest is local to a machine.
+const picklrGitignore = `# Written by picklr init. state*.pkl and providers.lock can be committed.
+# Earlier states, which can hold secrets that were since rotated.
+backups/
+# Provider plugin binaries: run "picklr providers install" instead.
+plugins/
+# Local history of state changes.
+audit.log
+# Lock files and interrupted writes.
+*.pkl.lock
+.*.tmp-*
+`

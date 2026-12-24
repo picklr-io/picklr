@@ -77,7 +77,7 @@ func startPlugin(name string) (*plugin.Client, string, error) {
 	logging.Logger().Debug("starting provider plugin", "provider", name, "path", path)
 	c, err := plugin.Start(path, pluginOutput{name: name})
 	if err != nil {
-		return nil, "", fmt.Errorf("starting provider plugin %s: %w", path, err)
+		return nil, "", err // plugin.Start names the plugin
 	}
 	return c, path, nil
 }

@@ -73,7 +73,7 @@ func Start(path string, logOutput io.Writer) (*Client, error) {
 	rpc, err := c.Client()
 	if err != nil {
 		c.Kill()
-		return nil, err
+		return nil, startError(path, err, c.Exited(), stderr.Lines())
 	}
 	raw, err := rpc.Dispense(pluginName)
 	if err != nil {

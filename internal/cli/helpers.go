@@ -101,15 +101,8 @@ func renderPlanChanges(plan *ir.Plan) {
 		}
 		fmt.Printf("%s  %s %s %q %q {%s\n", color, symbol, kind, resourceType, resourceName, reset)
 
-		switch {
-		case len(change.Diff) > 0:
-			renderPropertyDiff(change)
-		case (change.Action == "CREATE" || change.Action == "READ") && change.Desired != nil:
-			renderInlineDiff(nil, change.Desired.Properties)
-		case change.Action == "DELETE" && change.Prior != nil:
-			renderInlineDiff(change.Prior.Properties, nil)
-		case change.Desired != nil && change.Prior != nil:
-			renderInlineDiff(change.Prior.Properties, change.Desired.Properties)
+		for _, l := range changeDiffLines(change) {
+			printDiffLine(l.op, l.key, l.value)
 		}
 		fmt.Printf("%s    }%s\n", color, reset)
 	}
@@ -173,8 +166,30 @@ func printDiffLine(op, key, value string) {
 	fmt.Printf("%s      %s %s = %s%s\n", colorize(code), op, key, value, colorize("\033[0m"))
 }
 
-// renderPropertyDiff prints structured property diffs in key order.
-func renderPropertyDiff(change *ir.ResourceChange) {
+// diffLine is one attribute line of a change: op is "+", "-" or "~".
+type diffLine struct {
+	op, key, value string
+}
+
+// changeDiffLines lists a change's attribute lines in key order, from its
+// structured diff when it has one, otherwise from its properties.
+func changeDiffLines(change *ir.ResourceChange) []diffLine {
+	switch {
+	case len(change.Diff) > 0:
+		return propertyDiffLines(change)
+	case (change.Action == "CREATE" || change.Action == "READ") && change.Desired != nil:
+		return inlineDiffLines(nil, change.Desired.Properties)
+	case change.Action == "DELETE" && change.Prior != nil:
+		return inlineDiffLines(change.Prior.Properties, nil)
+	case change.Desired != nil && change.Prior != nil:
+		return inlineDiffLines(change.Prior.Properties, change.Desired.Properties)
+	}
+	return nil
+}
+
+// propertyDiffLines turns a structured property diff into lines.
+func propertyDiffLines(change *ir.ResourceChange) []diffLine {
+	var lines []diffLine
 	for _, key := range sortedKeys(change.Diff) {
 		diff := change.Diff[key]
 		val := func(v any) string {
@@ -185,23 +200,51 @@ func renderPropertyDiff(change *ir.ResourceChange) {
 		}
 		switch diff.Action {
 		case "create":
-			if diff.After == nil {
-				continue
+			if diff.After != nil {
+				lines = append(lines, diffLine{"+", key, val(diff.After)})
 			}
-			printDiffLine("+", key, val(diff.After))
 		case "delete":
-			if diff.Before == nil {
-				continue
+			if diff.Before != nil {
+				lines = append(lines, diffLine{"-", key, val(diff.Before)})
 			}
-			printDiffLine("-", key, val(diff.Before))
 		case "update":
 			line := val(diff.Before) + " -> " + val(diff.After)
 			if diff.ForcesReplacement {
 				line += " # forces replacement"
 			}
-			printDiffLine("~", key, line)
+			lines = append(lines, diffLine{"~", key, line})
 		}
 	}
+	return lines
+}
+
+// inlineDiffLines compares prior and desired property maps.
+func inlineDiffLines(prior, desired map[string]any) []diffLine {
+	allKeys := make(map[string]bool)
+	for k := range prior {
+		allKeys[k] = true
+	}
+	for k := range desired {
+		allKeys[k] = true
+	}
+	var lines []diffLine
+	for _, k := range sortedKeys(allKeys) {
+		priorVal, inPrior := prior[k]
+		desiredVal, inDesired := desired[k]
+		switch {
+		case !inPrior:
+			if desiredVal != nil {
+				lines = append(lines, diffLine{"+", k, formatValue(desiredVal)})
+			}
+		case !inDesired:
+			if priorVal != nil {
+				lines = append(lines, diffLine{"-", k, formatValue(priorVal)})
+			}
+		case formatValue(priorVal) != formatValue(desiredVal):
+			lines = append(lines, diffLine{"~", k, formatValue(priorVal) + " -> " + formatValue(desiredVal)})
+		}
+	}
+	return lines
 }
 
 // colorize returns the ANSI color code, or empty string if --no-color is set.
@@ -210,35 +253,6 @@ func colorize(code string) string {
 		return ""
 	}
 	return code
-}
-
-// renderInlineDiff compares prior and desired property maps and prints a diff.
-func renderInlineDiff(prior, desired map[string]any) {
-	allKeys := make(map[string]bool)
-	for k := range prior {
-		allKeys[k] = true
-	}
-	for k := range desired {
-		allKeys[k] = true
-	}
-
-	for _, k := range sortedKeys(allKeys) {
-		priorVal, inPrior := prior[k]
-		desiredVal, inDesired := desired[k]
-
-		switch {
-		case !inPrior:
-			if desiredVal != nil {
-				printDiffLine("+", k, formatValue(desiredVal))
-			}
-		case !inDesired:
-			if priorVal != nil {
-				printDiffLine("-", k, formatValue(priorVal))
-			}
-		case formatValue(priorVal) != formatValue(desiredVal):
-			printDiffLine("~", k, formatValue(priorVal)+" -> "+formatValue(desiredVal))
-		}
-	}
 }
 
 // formatValue returns a human-readable, deterministic representation of a value.

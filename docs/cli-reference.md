@@ -53,6 +53,7 @@ Generate an execution plan comparing desired configuration with current state.
 picklr plan
 picklr plan --refresh          # Refresh state from providers before planning
 picklr plan --json             # Output plan as JSON
+picklr plan --markdown > plan.md   # Output plan as Markdown for a pull request comment
 picklr plan --target aws:S3.Bucket.logs
 picklr plan --refresh --detailed-exitcode   # In CI: exit 2 on changes or drift
 picklr plan --destroy -o destroy.json       # Review a destroy, then: picklr apply destroy.json
@@ -64,6 +65,7 @@ picklr plan --replace aws:EC2.Instance.web  # Plan replacing a resource that has
 | `--refresh` | Refresh resource state from providers before planning (drift detection) |
 | `--parallelism <n>` | Read at most n resources at once when refreshing (`--refresh`, `--refresh-only`; default 10) |
 | `--json` | Output the plan in JSON format |
+| `--markdown` | Output the plan as GitHub-flavoured Markdown for a pull request comment: a heading and summary table, each change in a collapsible section with its attribute diff, output changes, and sensitive values masked. A plan too long for a comment (GitHub allows 65,536 characters) is cut to one line per change, then to the first changes and a count of the rest. Can't be combined with `--json` |
 | `-o, --out <file>` | Save the plan to apply later with `picklr apply <file>` (also with `--json`) |
 | `--replace <address>` | Plan a replacement of the resource even though its configuration is unchanged (repeatable; an address, a resource type or a glob pattern such as `aws:EC2.Instance.web-*`, each matching at least one resource in the configuration). Resources referencing it are planned again, as for any replacement. Unlike `picklr taint`, nothing is written to state |
 | `--detailed-exitcode` | Exit 0 when there are no changes, 1 on an error and 2 when the plan has changes |

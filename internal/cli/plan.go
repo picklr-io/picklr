@@ -19,6 +19,7 @@ import (
 var (
 	planOutFile  string
 	planJSON     bool
+	planMarkdown bool
 	planRefresh  bool
 	planDetailed bool
 )
@@ -39,6 +40,7 @@ The plan shows:
 func init() {
 	planCmd.Flags().StringVarP(&planOutFile, "out", "o", "", "Write plan to file")
 	planCmd.Flags().BoolVar(&planJSON, "json", false, "Output in JSON format")
+	planCmd.Flags().BoolVar(&planMarkdown, "markdown", false, "Print the plan as Markdown, e.g. for a pull request comment")
 	planCmd.Flags().BoolVar(&planRefresh, "refresh", false, "Refresh state before planning")
 	planCmd.Flags().IntVar(&refreshParallelism, "parallelism", 10, "Read at most this many resources at once when refreshing (--refresh, --refresh-only)")
 	planCmd.Flags().StringSliceVar(&replace, "replace", nil, "Plan a replacement of this resource even if its configuration is unchanged (can be specified multiple times)")
@@ -106,6 +108,9 @@ func runPlan(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to get working directory: %w", err)
 	}
 	entryPoint := "main.pkl"
+	if planJSON && planMarkdown {
+		return fmt.Errorf("--json and --markdown can't be used together")
+	}
 	if refreshParallelism < 1 {
 		return fmt.Errorf("--parallelism must be at least 1")
 	}
@@ -137,17 +142,17 @@ func runPlan(cmd *cobra.Command, args []string) error {
 	eng.Replace = replace
 
 	// 2. Load Config
-	if !planJSON {
+	if !planQuiet() {
 		fmt.Print("Loading configuration... ")
 	}
 	cfg, err := evaluator.LoadConfig(ctx, entryPoint, externalProps)
 	if err != nil {
-		if !planJSON {
+		if !planQuiet() {
 			fmt.Println("FAILED")
 		}
 		return fmt.Errorf("failed to load config: %w", err)
 	}
-	if !planJSON {
+	if !planQuiet() {
 		fmt.Println("OK")
 	}
 	if planRefreshOnly && (planDestroy || len(replace) > 0) {
@@ -185,7 +190,7 @@ func runPlan(cmd *cobra.Command, args []string) error {
 			return err
 		}
 		var w io.Writer = os.Stdout
-		if planJSON {
+		if planQuiet() {
 			w = io.Discard
 		} else {
 			fmt.Println("\nReading every resource for changes made outside Picklr...")
@@ -201,12 +206,16 @@ func runPlan(cmd *cobra.Command, args []string) error {
 			if err := renderPlanJSON(plan, cliOutput()); err != nil {
 				return err
 			}
+		} else if planMarkdown {
+			if err := renderPlanMarkdown(plan, cliOutput()); err != nil {
+				return err
+			}
 		} else if plan.HasChanges() {
 			fmt.Printf("\nApplying this plan records the %d change(s) above in state; it changes no resources.\n", len(plan.Drifted))
 		} else {
 			fmt.Println("\nNo changes. State matches the infrastructure.")
 		}
-		if err := savePlan(plan, !planJSON); err != nil {
+		if err := savePlan(plan, !planQuiet()); err != nil {
 			return err
 		}
 		return planExit(plan)
@@ -218,24 +227,24 @@ func runPlan(cmd *cobra.Command, args []string) error {
 		if err := registry.Configure(ctx, engine.ProviderSettings(cfg, currentState)); err != nil {
 			return err
 		}
-		if !planJSON {
+		if !planQuiet() {
 			fmt.Print("Refreshing state... ")
 		}
 		drifted, err := refreshStateInPlace(ctx, currentState, registry)
 		if err != nil {
-			if !planJSON {
+			if !planQuiet() {
 				fmt.Println("FAILED")
 			}
 			return err
 		}
-		if !planJSON {
+		if !planQuiet() {
 			fmt.Println("OK")
 			renderDriftChanges(drifted)
 		}
 	}
 
 	// 4. Create Plan
-	if !planJSON {
+	if !planQuiet() {
 		fmt.Print("Calculating plan... ")
 	}
 	targetedDestroy := planDestroy && len(targets) > 0
@@ -247,18 +256,22 @@ func runPlan(cmd *cobra.Command, args []string) error {
 		plan.Data = keptData(currentState)
 	}
 	if err != nil {
-		if !planJSON {
+		if !planQuiet() {
 			fmt.Println("FAILED")
 		}
 		return fmt.Errorf("plan generation failed: %w", err)
 	}
-	if !planJSON {
+	if !planQuiet() {
 		fmt.Println("OK")
 	}
 
 	// 5. Output
-	if planJSON {
-		if err := renderPlanJSON(plan, cliOutput()); err != nil {
+	if planQuiet() {
+		render := renderPlanJSON
+		if planMarkdown {
+			render = renderPlanMarkdown
+		}
+		if err := render(plan, cliOutput()); err != nil {
 			return err
 		}
 		if err := savePlan(plan, false); err != nil {
@@ -282,6 +295,10 @@ func runPlan(cmd *cobra.Command, args []string) error {
 
 	return planExit(plan)
 }
+
+// planQuiet says plan prints only the plan (as JSON or Markdown), without
+// progress messages.
+func planQuiet() bool { return planJSON || planMarkdown }
 
 // savePlan writes the plan to the --out file, if one was given.
 func savePlan(plan *ir.Plan, announce bool) error {

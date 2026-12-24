@@ -22,8 +22,15 @@ resources {
   new Null.Resource { name = "app"; triggers { ["db"] = "ptr://null_resource/db/id" } }
 }
 `)
+	// --dry-run shows what would be recorded and leaves state alone.
+	out := mustRun(t, dir, "import", "--dry-run", "null_resource.db", "existing-db")
+	assert.Contains(t, out, "Would record:")
+	assert.Contains(t, out, `id = "existing-db"`)
+	assert.Contains(t, out, "Dry run: state not changed.")
+	assert.Contains(t, mustRun(t, dir, "state", "list"), "No resources in state.")
+
 	mustRun(t, dir, "import", "null_resource.db", "existing-db")
-	out := mustRun(t, dir, "state", "show", "null_resource.db")
+	out = mustRun(t, dir, "state", "show", "null_resource.db")
 	assert.Contains(t, out, `id = "existing-db"`)
 	assert.Contains(t, out, `triggers = {"v":"1"}`)
 

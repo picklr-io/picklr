@@ -168,6 +168,21 @@ class Http extends Backend {
   /// Longest wait between retries, in seconds.
   retryWaitMax: Int(this >= 0) = 30
 
+  /// PEM file of CA certificates to trust, besides the system's, e.g. a
+  /// private CA that signed the state server's certificate.
+  caCertificate: String?
+
+  /// PEM file of a client certificate, for servers that require mutual TLS.
+  /// Needs `clientPrivateKey`.
+  clientCertificate: String?
+
+  /// PEM file of the client certificate's private key.
+  clientPrivateKey: String?
+
+  /// Accept any server certificate. Only for testing: it allows anyone on
+  /// the network path to read and change the state.
+  skipCertVerification: Boolean = false
+
   hidden fixed settings = new {
     ["type"] = "http"
     ["address"] = address
@@ -182,5 +197,9 @@ class Http extends Backend {
     ["retry_max"] = retryMax.toString()
     ["retry_wait_min"] = retryWaitMin.toString()
     ["retry_wait_max"] = retryWaitMax.toString()
+    when (caCertificate != null) { ["ca_certificate"] = caCertificate }
+    when (clientCertificate != null) { ["client_certificate"] = clientCertificate }
+    when (clientPrivateKey != null) { ["client_private_key"] = clientPrivateKey }
+    when (skipCertVerification) { ["skip_cert_verification"] = "true" }
   }
 }

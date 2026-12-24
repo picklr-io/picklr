@@ -77,6 +77,15 @@ func newHTTPBackend(config map[string]string, evaluator *eval.Evaluator) (Backen
 		evaluator:     evaluator,
 		client:        &http.Client{Timeout: 30 * time.Second},
 	}
+	tlsConfig, err := httpTLSConfig(config)
+	if err != nil {
+		return nil, fmt.Errorf("http backend: %w", err)
+	}
+	if tlsConfig != nil {
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.TLSClientConfig = tlsConfig
+		b.client.Transport = transport
+	}
 	for key, dest := range map[string]*int{"retry_max": &b.retryMax} {
 		if v := config[key]; v != "" {
 			n, err := strconv.Atoi(v)

@@ -54,4 +54,10 @@ func TestRemoteState_S3KMS(t *testing.T) {
 
 	out = mustRun(t, dir, "plan")
 	assert.Contains(t, out, "No changes")
+
+	// Dropping the key changes how state is written, not where it lives,
+	// so it isn't a backend change.
+	writeConfig(t, dir, fmt.Sprintf(s3LockfileConfig, endpoint, "1"))
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "No changes")
 }

@@ -206,6 +206,10 @@ A provider can be a plugin instead (see `docs/providers.md`, Provider Plugins, a
 
 `Config.pkl` derives a `providers` mapping (e.g. `["aws"] { ["region"] = ... }`; AWS also has profile, endpoint, accessKey, secretKey, sharedCredentialsFile) from the provider blocks. The engine calls `Registry.Configure` with it (falling back to the copy persisted in state) before planning; `destroy`, `refresh` and `import` configure from state. The AWS provider resolves region from that setting, then `AWS_REGION`/shared config, then `us-east-1`.
 
+## Markdown plans
+
+`plan --markdown` renders through `renderPlanMarkdown` (`internal/cli/markdown.go`; masked, shortened under `markdownLimit`); attribute lines for both renderers come from `changeDiffLines` (`internal/cli/helpers.go`).
+
 ## Color
 
 All ANSI color goes through `colorize` (`internal/cli/helpers.go`); root's `PersistentPreRunE` sets `noColor` from `resolveColor` (`internal/cli/color.go`): `--no-color` or `NO_COLOR` off, `FORCE_COLOR` on, otherwise on only when stdout is a terminal.

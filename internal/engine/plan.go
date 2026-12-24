@@ -204,6 +204,9 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 		}
 
 		prior, hasPrior := stateMap[addr]
+		if hasPrior {
+			res = withIgnoredChanges(res, prior)
+		}
 
 		// A tainted resource, or one named by --replace, is always replaced,
 		// whatever the provider says.
@@ -273,17 +276,7 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 				return nil, err
 			}
 
-			// Apply IgnoreChanges filtering
 			action := resp.Action
-			if res.Lifecycle != nil && len(res.Lifecycle.IgnoreChanges) > 0 && action == pb.PlanResponse_UPDATE {
-				action = filterIgnoredChanges(res, resp, stateMap[addr])
-			}
-
-			if action == pb.PlanResponse_NOOP {
-				plan.Summary.NoOp++
-				continue
-			}
-
 			change := &ir.ResourceChange{
 				Address: addr,
 				Action:  action.String(),
@@ -383,34 +376,6 @@ func enforceLifecycle(res *ir.Resource, action pb.PlanResponse_Action, addr stri
 	}
 
 	return nil
-}
-
-// filterIgnoredChanges checks if all changed attributes are in IgnoreChanges.
-// If so, downgrades the action to NOOP.
-func filterIgnoredChanges(res *ir.Resource, resp *pb.PlanResponse, prior *ir.ResourceState) pb.PlanResponse_Action {
-	if prior == nil || res.Lifecycle == nil {
-		return resp.Action
-	}
-
-	ignoreSet := make(map[string]bool)
-	for _, attr := range res.Lifecycle.IgnoreChanges {
-		ignoreSet[attr] = true
-	}
-
-	if len(resp.ChangedAttributes) > 0 {
-		allIgnored := true
-		for _, attr := range resp.ChangedAttributes {
-			if !ignoreSet[attr] {
-				allIgnored = false
-				break
-			}
-		}
-		if allIgnored {
-			return pb.PlanResponse_NOOP
-		}
-	}
-
-	return resp.Action
 }
 
 // buildPropertyDiff compares prior and desired properties and returns a diff map.

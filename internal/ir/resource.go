@@ -23,4 +23,14 @@ type Lifecycle struct {
 	// ReplaceTriggeredBy names resources (addresses or ptr:// references)
 	// whose changes replace this resource.
 	ReplaceTriggeredBy []string `pkl:"replaceTriggeredBy"`
+	// Postconditions are tested against the resource's attributes after
+	// it is created or updated; a failure fails the resource.
+	Postconditions []*Postcondition `pkl:"postconditions"`
+}
+
+// Postcondition is what one of a resource's attributes must be after
+// apply.
+type Postcondition struct {
+	Attribute string `pkl:"attribute" json:"attribute"`
+	Condition
 }

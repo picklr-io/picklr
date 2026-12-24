@@ -577,6 +577,9 @@ func validateResources(resources []*ir.Resource) error {
 			}
 			return fmt.Errorf("a %s has no name; every resource needs a unique name", t)
 		}
+		if err := validatePostconditions(res); err != nil {
+			return err
+		}
 		addr := resourceAddr(res)
 		if seen[addr] {
 			return fmt.Errorf("duplicate resource address %s; resource names must be unique per type", addr)

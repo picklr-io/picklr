@@ -150,6 +150,7 @@ new S3.Bucket {
 | `preventDestroy` | Refuse any plan that destroys or replaces this resource, including `picklr destroy` and removing it from the configuration |
 | `replaceTriggeredBy` | Resources whose changes replace this one |
 | `ignoreChanges` | Attributes planned with the values state records, so changing them in the configuration (or outside Picklr, as found by `refresh`) never updates or replaces the resource |
+| `postconditions` | What the resource's attributes must be after it is created or updated; a failure fails the resource |
 
 `replaceTriggeredBy` replaces the resource whenever one of the named resources is created, updated or replaced in the same plan, for example to recreate instances when a launch template or a `null_resource` trigger changes. Name each resource by its address or a reference from `output()`; they are planned first, like dependencies, and triggered replacements cascade:
 
@@ -163,6 +164,22 @@ new Null.Resource {
 State records `preventDestroy`, so it still holds once the resource leaves the configuration and for `picklr destroy` (`--target` can still destroy other resources). To destroy a protected resource, set `preventDestroy = false` and apply, or drop it from state without destroying it with `picklr state rm`. Turning protection on or off is a change apply records, even when nothing else changes.
 
 Ignored attributes keep whatever value state records: when another attribute changes, apply sends the recorded value for the ignored ones, not the configured value. A resource being created uses the configured values.
+
+`postconditions` test the resource right after apply creates, replaces or updates it, with the same expectations as [checks](#checks) (`equals`, `notEquals`, `matches`, `oneOf`, or set and non-empty) on one `attribute`, named as in a reference (`"status"`, `"tags.Name"`, `"ids[0]"`):
+
+```pkl
+new EC2.Instance {
+  name = "web"
+  lifecycle {
+    postconditions {
+      new { attribute = "public_ip"; message = "web needs a public IP" }
+      new { attribute = "state"; oneOf { "running"; "pending" } }
+    }
+  }
+}
+```
+
+A failing postcondition fails that resource like a provider error: the apply exits 1 naming the attribute and why (`postcondition failed for aws:EC2.Instance.web: public_ip: web needs a public IP`), resources that depend on it aren't changed, and state records the resource as it now exists, so the next plan starts from it. Resources the apply doesn't change aren't tested; use [checks](#checks) for assertions that should hold every time.
 
 ## Sensitive properties
 

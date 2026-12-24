@@ -56,3 +56,18 @@ func TestEvaluateChecks(t *testing.T) {
 	assert.Nil(t, res[3].Value)
 	assert.NotContains(t, res[3].Message, "hunter2")
 }
+
+func TestTestPostconditions(t *testing.T) {
+	res := &ir.Resource{Type: "null_resource", Name: "a", Lifecycle: &ir.Lifecycle{Postconditions: []*ir.Postcondition{
+		{Attribute: "status", Condition: ir.Condition{Equals: "up"}},
+		{Attribute: "password", Condition: ir.Condition{Equals: "x"}},
+	}}}
+	rs := &ir.ResourceState{Outputs: map[string]any{"status": "up", "password": "hunter2"}, Sensitive: []string{"password"}}
+	err := testPostconditions("null_resource.a", res, rs)
+	assert.ErrorContains(t, err, "password: the (sensitive) value")
+	assert.NotContains(t, err.Error(), "hunter2")
+
+	rs.Outputs["status"] = "down"
+	assert.ErrorContains(t, testPostconditions("null_resource.a", res, rs), `status: "down" is not "up"`)
+	assert.NoError(t, testPostconditions("null_resource.a", &ir.Resource{}, rs))
+}

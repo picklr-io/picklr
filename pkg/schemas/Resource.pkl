@@ -75,6 +75,18 @@ class Lifecycle {
   /// "null_resource.config", or references from `output()`. When any of
   /// them is created, updated or replaced, this resource is replaced too.
   replaceTriggeredBy: Listing<String>?
+
+  /// What the resource's attributes must be after it is created or updated,
+  /// e.g. `new { attribute = "state"; equals = "running" }`. A failing
+  /// postcondition fails the resource, so resources that depend on it aren't
+  /// changed; state still records it as it is.
+  postconditions: Listing<Postcondition>?
+}
+
+class Postcondition extends Condition {
+  /// The attribute to test, as in a reference: `"status"`, `"tags.Name"`,
+  /// `"ids[0]"`.
+  attribute: String(!isEmpty)
 }
 
 /// What a check or postcondition expects of a value. With no expectation

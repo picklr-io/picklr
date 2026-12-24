@@ -34,6 +34,7 @@ Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved
 | `state list --json` | Array of `address`, `type`, `name`, `provider` |
 | `state encryption --json` | `workspace`, `key_set`, `ok`, `files` (each `file`, `serial` for backups, `format`: `plain`/`v1`/`v2`/`unknown`, `opens`, `ok`, `error`) |
 | `state encryption --all-workspaces --json` | An array of the reports above, one per workspace (not versioned, like other arrays) |
+| `state lock-info --json` | `workspace`, `locked`, `where`, and when locked `id`, `who`, `created`, `stale` (local backend: the holder has exited) |
 | `graph --json` | `nodes`, `edges` (`from`, `to`, `kind`), `order` |
 | `providers --json` | `providers` |
 | `providers install --json` | `providers` (one install result each) |

@@ -243,6 +243,7 @@ picklr state backups              # Backups of the current workspace's state, ne
 picklr state restore 12           # Make backup 12 the current state, under a new serial (--auto-approve; --force for another lineage)
 picklr state rekey                # Re-encrypt state and backups: old key in PICKLR_STATE_ENCRYPTION_KEY_OLD, new in PICKLR_STATE_ENCRYPTION_KEY (--all-workspaces, --decrypt, --auto-approve)
 picklr state encryption           # How state and each backup are encrypted, and whether the key opens them (--check, --json, --all-workspaces)
+picklr state lock-info            # Whether the state is locked, and by whom (--check exits 1 when locked; --json)
 picklr state replace-provider file files  # Record provider "files" instead of "file" (--dry-run, --auto-approve, --json)
 ```
 

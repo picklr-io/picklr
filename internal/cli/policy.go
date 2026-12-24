@@ -46,6 +46,25 @@ Example policy file:
 
 func init() {
 	policyCmd.Flags().StringVarP(&policyFile, "policy", "p", ".picklr/policies.json", "Path to policy file")
+	policyCmd.Flags().BoolVar(&policyJSON, "json", false, "Print the violations and counts as JSON (exit status 1 still marks errors)")
+}
+
+// policyJSON is policy-check --json.
+var policyJSON bool
+
+// policyViolationJSON is one violation in policy-check --json.
+type policyViolationJSON struct {
+	Rule     string `json:"rule"`
+	Severity string `json:"severity"`
+	Address  string `json:"address"`
+	Message  string `json:"message"`
+}
+
+// isPolicyError says whether a violation of rule fails the check: severity
+// error, or none given.
+func isPolicyError(rule PolicyRule) bool {
+	s := strings.ToLower(rule.Severity)
+	return s == "" || s == "error"
 }
 
 // PolicyFile represents a collection of policy rules.
@@ -177,19 +196,38 @@ func runPolicyCheck(cmd *cobra.Command, args []string) error {
 	// Report results
 	errors := 0
 	warnings := 0
-
+	report := make([]policyViolationJSON, 0, len(violations))
 	for _, v := range violations {
-		severity := strings.ToUpper(v.Rule.Severity)
-		if severity == "" || severity == "ERROR" {
+		severity := "warning"
+		if isPolicyError(v.Rule) {
+			severity = "error"
 			errors++
-			fmt.Printf("%s[ERROR]%s %s: %s\n", colorize("\033[31m"), colorize("\033[0m"), v.Rule.Name, v.Message)
 		} else {
 			warnings++
+		}
+		report = append(report, policyViolationJSON{Rule: v.Rule.Name, Severity: severity, Address: v.Resource, Message: v.Message})
+		if policyJSON {
+			continue
+		}
+		if severity == "error" {
+			fmt.Printf("%s[ERROR]%s %s: %s\n", colorize("\033[31m"), colorize("\033[0m"), v.Rule.Name, v.Message)
+		} else {
 			fmt.Printf("%s[WARN]%s %s: %s\n", colorize("\033[33m"), colorize("\033[0m"), v.Rule.Name, v.Message)
 		}
 	}
 
-	fmt.Printf("\nPolicy check complete: %d error(s), %d warning(s)\n", errors, warnings)
+	if policyJSON {
+		if err := printJSON(struct {
+			Violations []policyViolationJSON `json:"violations"`
+			Errors     int                   `json:"errors"`
+			Warnings   int                   `json:"warnings"`
+			Passed     bool                  `json:"passed"`
+		}{report, errors, warnings, errors == 0}); err != nil {
+			return err
+		}
+	} else {
+		fmt.Printf("\nPolicy check complete: %d error(s), %d warning(s)\n", errors, warnings)
+	}
 
 	if errors > 0 {
 		return fmt.Errorf("policy check failed with %d error(s)", errors)

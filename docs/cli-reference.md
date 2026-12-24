@@ -313,7 +313,10 @@ Check a plan against policy rules.
 
 ```bash
 picklr policy-check plan.json
+picklr policy-check --json plan.json   # {"violations": [{"rule", "severity", "address", "message"}], "errors", "warnings", "passed"}
 ```
+
+It exits 1 when an error-severity rule fails, with or without `--json`.
 
 Policies are defined in a JSON file (`--policy`, default `.picklr/policies.json`) with rules that can:
 - Deny specific actions (`deny_action`, with the action in `action` or `value`)

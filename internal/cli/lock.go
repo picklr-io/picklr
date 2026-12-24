@@ -97,3 +97,17 @@ func checkLockFlags() error {
 	}
 	return nil
 }
+
+// resolveLockTimeout returns --lock-timeout when it was given, else
+// PICKLR_LOCK_TIMEOUT (a Go duration such as 2m), else flagValue.
+func resolveLockTimeout(flagSet bool, flagValue time.Duration, getenv func(string) string) (time.Duration, error) {
+	v := getenv("PICKLR_LOCK_TIMEOUT")
+	if flagSet || v == "" {
+		return flagValue, nil
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d < 0 {
+		return 0, fmt.Errorf("PICKLR_LOCK_TIMEOUT must be a duration such as 30s or 2m, not %q", v)
+	}
+	return d, nil
+}

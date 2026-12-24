@@ -320,7 +320,7 @@ The S3 and GCS backends also make every write conditional on the state the comma
 
 ### Waiting for a lock
 
-By default a command that finds state locked fails at once. In CI, where pipelines can overlap, pass `--lock-timeout` (e.g. `--lock-timeout 5m`): the command retries every second until the lock is free or the time is up.
+By default a command that finds state locked fails at once. In CI, where pipelines can overlap, pass `--lock-timeout` (e.g. `--lock-timeout 5m`, or set `PICKLR_LOCK_TIMEOUT=5m` for the whole pipeline): the command retries every second until the lock is free or the time is up.
 
 ### Releasing a stuck lock
 

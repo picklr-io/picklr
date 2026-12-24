@@ -36,7 +36,7 @@ func openState(ctx context.Context, wd string, evaluator *eval.Evaluator, cfg *i
 func backendSettings(ctx context.Context, wd string, evaluator *eval.Evaluator, cfg *ir.Config) (map[string]string, error) {
 	if cfg == nil {
 		if _, err := os.Stat(filepath.Join(wd, "main.pkl")); err == nil {
-			loaded, err := evaluator.LoadConfig(ctx, "main.pkl", nil)
+			loaded, err := evaluator.LoadConfig(ctx, "main.pkl", externalProps)
 			if errors.Is(err, eval.ErrUnsupportedVersion) {
 				// Refuse rather than let an unsupported Picklr write state.
 				return nil, err

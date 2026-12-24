@@ -32,7 +32,7 @@ type validateResult struct {
 // planning: the Pkl evaluates, providers exist, and addresses and
 // dependencies are sound.
 func checkConfig(evaluator *eval.Evaluator, cmd *cobra.Command, entryPoint string) (*ir.Config, error) {
-	cfg, err := evaluator.LoadConfig(cmd.Context(), entryPoint, nil)
+	cfg, err := evaluator.LoadConfig(cmd.Context(), entryPoint, externalProps)
 	if err != nil {
 		return nil, err
 	}

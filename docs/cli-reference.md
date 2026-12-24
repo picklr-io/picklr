@@ -7,6 +7,8 @@ Picklr provides a set of commands to manage infrastructure lifecycle. All comman
 | Flag | Description |
 |------|-------------|
 | `--target <address>` | Target specific resources (repeatable). Dependencies are included automatically; when a target is destroyed (`destroy`, or removed from the configuration), the resources in state that depend on it are destroyed with it, first. A targeted destroy leaves the rest of state alone, outputs and data source reads included (an output that named a destroyed resource keeps its value until the next apply). |
+| `-D key=value` | Set an external property, read in Pkl with `read("prop:key")` (repeatable). Every command that evaluates the configuration takes it, including `validate`, `graph`, `import`, `console`, and `destroy`, `refresh` and `state` commands, which evaluate `main.pkl` for its backend. |
+| `--prop-file <path>` | Read external properties from a file: `key=value` lines (blank lines and `#` comments skipped) or a JSON object (non-string values are passed as JSON). Repeatable; later files win, and `-D` wins over files. |
 | `--lock-timeout <duration>` | Wait this long (e.g. `2m`) for a state lock held by another process instead of failing at once. Default `0`. |
 
 ## Commands
@@ -58,7 +60,6 @@ picklr plan --replace aws:EC2.Instance.web  # Plan replacing a resource that has
 | `--detailed-exitcode` | Exit 0 when there are no changes, 1 on an error and 2 when the plan has changes |
 | `--refresh-only` | Read every resource and data source and show what changed outside Picklr, planning no resource changes. Applying the plan (saved with `-o`, or `apply --refresh-only`) records what was found in state. Exit code 2 with `--detailed-exitcode` when something changed |
 | `--destroy` | Plan destroying every resource in state, or the `--target` resources and what depends on them. Save it with `-o` and run it later with `picklr apply <file>` |
-| `-D key=value` | Set external properties passed to the PKL configuration |
 
 ### `picklr apply [path]`
 
@@ -82,7 +83,6 @@ A saved plan was reviewed when it was made (`picklr show saved-plan.json` shows 
 | `--on-error <mode>` | Error handling: `fail` (default, stop on first error) or `continue` (apply remaining resources) |
 | `--parallelism <n>` | Run at most n resource operations at once (default 10; `1` runs them one at a time) |
 | `--replace <address>` | Replace the resource even though its configuration is unchanged (repeatable; not with a saved plan, where `plan --replace` does it) |
-| `-D key=value` | Set external properties |
 
 When `--on-error continue` is set, Picklr will attempt to apply all independent resources even if some fail. Resources that depend on a failed resource are automatically skipped. The partial state is always saved.
 

@@ -257,12 +257,14 @@ sensitiveOutputs { "db_password" }
 
 ## External Properties
 
-Pass values into your configuration at runtime using the `-D` flag:
+Pass values into your configuration at runtime using the `-D` flag, or keep them in a file and pass it with `--prop-file`:
 
 ```bash
 picklr plan -D environment=prod -D instance_count=3
-picklr apply -D environment=prod -D instance_count=3
+picklr apply --prop-file prod.props -D instance_count=4
 ```
+
+A property file holds `key=value` lines (`#` starts a comment) or a JSON object. Files are read in order and `-D` wins over them. Every command that evaluates the configuration takes both, so `validate`, `graph`, `destroy` and the `state` commands work on configurations that read properties.
 
 A plan saved with `-o` records the configuration evaluated with those values, so `picklr apply plan.json` needs no `-D`.
 

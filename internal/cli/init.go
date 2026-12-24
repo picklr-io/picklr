@@ -2,9 +2,12 @@ package cli
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 
+	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/picklr-io/picklr/internal/state"
 	"github.com/spf13/cobra"
@@ -60,6 +63,21 @@ outputs {}
 			return fmt.Errorf("failed to create state file: %w", err)
 		}
 		fmt.Printf("Created %s\n", statePath)
+	}
+
+	// Install the provider plugins the configuration requires.
+	wd, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("failed to get working directory: %w", err)
+	}
+	required, err := eval.NewEvaluator(wd).LoadRequiredProviders(cmd.Context(), mainPkl, externalProps)
+	if err != nil {
+		return err
+	}
+	if len(required) > 0 {
+		if _, err := installProviders(cmd.Context(), wd, required, slices.Sorted(maps.Keys(required)), false, os.Stdout); err != nil {
+			return err
+		}
 	}
 
 	fmt.Println("\nPicklr initialized successfully!")

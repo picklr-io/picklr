@@ -77,7 +77,7 @@ func (r *Registry) Get(name string) (provider.ProviderServer, error) {
 	if !ok {
 		return nil, fmt.Errorf("provider not loaded: %s", name)
 	}
-	return p, nil
+	return loggedProvider{ProviderServer: p, name: name}, nil
 }
 
 // Configure passes each loaded provider its settings (from the config's

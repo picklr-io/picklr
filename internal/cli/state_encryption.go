@@ -1,0 +1,185 @@
+package cli
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/picklr-io/picklr/internal/eval"
+	"github.com/picklr-io/picklr/internal/state"
+	"github.com/spf13/cobra"
+)
+
+var stateEncryptionCmd = &cobra.Command{
+	Use:   "encryption",
+	Short: "Report how the state and its backups are encrypted",
+	Long: `Reports, for the current workspace's state and each of its local backups,
+whether it is plain text, encrypted in the legacy v1 format or in the
+current v2 format, and whether the key in PICKLR_STATE_ENCRYPTION_KEY (or
+PICKLR_STATE_ENCRYPTION_KEY_FILE) opens it. Nothing is changed.
+
+With --check it exits with an error when any file isn't v2 with the current
+key while a key is set, or can't be opened, so CI can enforce encryption
+after a rotation. Fix what it reports with 'picklr state rekey'.`,
+	Args: cobra.NoArgs,
+	RunE: runStateEncryption,
+}
+
+var stateEncryptionCheck bool
+
+func init() {
+	stateCmd.AddCommand(stateEncryptionCmd)
+	stateEncryptionCmd.Flags().BoolVar(&stateJSON, "json", false, "Output in JSON format")
+	stateEncryptionCmd.Flags().BoolVar(&stateEncryptionCheck, "check", false, "Fail unless every file is v2 with the current key (or plain while no key is set)")
+}
+
+// encryptionEntry is one file as state encryption reports it.
+type encryptionEntry struct {
+	File   string `json:"file"`
+	Serial *int   `json:"serial,omitempty"`
+	// Format is plain, v1, v2 or unknown (a newer format).
+	Format string `json:"format"`
+	Opens  bool   `json:"opens"`
+	Error  string `json:"error,omitempty"`
+	// OK is false when --check would fail because of this file.
+	OK bool `json:"ok"`
+}
+
+type encryptionReport struct {
+	Workspace string            `json:"workspace"`
+	KeySet    bool              `json:"key_set"`
+	Files     []encryptionEntry `json:"files"`
+	OK        bool              `json:"ok"`
+}
+
+func runStateEncryption(cmd *cobra.Command, args []string) error {
+	key, err := state.EncryptionKey()
+	if err != nil {
+		return err
+	}
+	wd, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("failed to get working directory: %w", err)
+	}
+	ctx := cmd.Context()
+	evaluator := eval.NewEvaluator(wd)
+	settings, err := backendSettings(ctx, wd, evaluator, nil)
+	if err != nil {
+		return err
+	}
+	ws := currentWorkspace()
+	backend, err := state.Open(settings, wd, ws, evaluator)
+	if err != nil {
+		return err
+	}
+	raw, ok := backend.(state.RawReader)
+	if !ok {
+		return fmt.Errorf("this backend can't report how its state is stored")
+	}
+
+	report := encryptionReport{Workspace: ws, KeySet: key != "", Files: []encryptionEntry{}, OK: true}
+	add := func(e encryptionEntry) {
+		report.OK = report.OK && e.OK
+		report.Files = append(report.Files, e)
+	}
+	data, err := raw.ReadRaw(ctx)
+	if err != nil {
+		return err
+	}
+	if data != nil {
+		add(classifyEncryption("state", nil, data, key))
+	}
+	dir := backupDir(wd, ws)
+	serials, err := backupSerials(dir)
+	if err != nil {
+		return err
+	}
+	for i := len(serials) - 1; i >= 0; i-- {
+		serial := serials[i]
+		data, err := os.ReadFile(backupFile(dir, serial))
+		if err != nil {
+			return err
+		}
+		add(classifyEncryption(fmt.Sprintf("backup %d", serial), &serial, data, key))
+	}
+
+	if stateJSON {
+		if err := printJSON(report); err != nil {
+			return err
+		}
+	} else {
+		printEncryptionReport(report)
+	}
+	if stateEncryptionCheck && !report.OK {
+		bad := 0
+		for _, f := range report.Files {
+			if !f.OK {
+				bad++
+			}
+		}
+		return fmt.Errorf("%d file(s) in workspace %q aren't encrypted as expected: run 'picklr state rekey'", bad, ws)
+	}
+	return nil
+}
+
+func classifyEncryption(name string, serial *int, data []byte, key string) encryptionEntry {
+	e := encryptionEntry{File: name, Serial: serial}
+	switch state.EncryptionVersion(data) {
+	case 2:
+		e.Format = "v2"
+	case 1:
+		e.Format = "v1"
+	default:
+		if state.IsEncrypted(data) {
+			e.Format = "unknown"
+		} else {
+			e.Format = "plain"
+		}
+	}
+	switch {
+	case e.Format == "plain":
+		e.Opens = true
+		e.OK = key == ""
+		if !e.OK {
+			e.Error = "not encrypted"
+		}
+	case key == "":
+		e.Error = "encrypted, and no key is set"
+	default:
+		if _, err := state.DecryptWith(data, key); err != nil {
+			e.Error = err.Error()
+		} else {
+			e.Opens = true
+			e.OK = e.Format == "v2"
+			if !e.OK {
+				e.Error = "legacy v1 format"
+			}
+		}
+	}
+	return e
+}
+
+func printEncryptionReport(r encryptionReport) {
+	keyNote := "not set"
+	if r.KeySet {
+		keyNote = "set"
+	}
+	fmt.Printf("Workspace %q, encryption key %s.\n", r.Workspace, keyNote)
+	if len(r.Files) == 0 {
+		fmt.Println("No state or backups yet.")
+		return
+	}
+	width := 0
+	for _, f := range r.Files {
+		width = max(width, len(f.File))
+	}
+	for _, f := range r.Files {
+		status := colorize("\033[32m") + "ok" + colorize("\033[0m")
+		if !f.OK {
+			status = colorize("\033[31m") + f.Error + colorize("\033[0m")
+		}
+		fmt.Printf("  %-*s  %-7s  %s\n", width, f.File, f.Format, status)
+	}
+	if !r.OK {
+		fmt.Println("Run 'picklr state rekey' to rewrite these with the current key (see 'picklr state rekey --help').")
+	}
+}

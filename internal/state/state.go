@@ -71,6 +71,19 @@ func (m *Manager) Read(ctx context.Context) (*ir.State, error) {
 	return state, nil
 }
 
+// ReadRaw returns the state file as it is, encrypted or not; nil when it
+// doesn't exist.
+func (m *Manager) ReadRaw(_ context.Context) ([]byte, error) {
+	data, err := os.ReadFile(m.path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to read state file %s: %w", m.path, err)
+	}
+	return data, nil
+}
+
 // Write saves the state to the configured path.
 // If PICKLR_STATE_ENCRYPTION_KEY is set, the file is transparently encrypted.
 func (m *Manager) Write(ctx context.Context, state *ir.State) error {

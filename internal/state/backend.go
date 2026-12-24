@@ -78,3 +78,16 @@ func NewBackend(cfg *BackendConfig, evaluator *eval.Evaluator) (Backend, error) 
 		return nil, fmt.Errorf("unknown backend type: %s", cfg.Type)
 	}
 }
+
+// RawReader is a Backend that can return the stored state as it is,
+// encrypted or not: nil when there is none. Every backend implements it.
+type RawReader interface {
+	ReadRaw(ctx context.Context) ([]byte, error)
+}
+
+var (
+	_ RawReader = (*Manager)(nil)
+	_ RawReader = (*s3Backend)(nil)
+	_ RawReader = (*gcsBackend)(nil)
+	_ RawReader = (*httpBackend)(nil)
+)

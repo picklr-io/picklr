@@ -125,13 +125,26 @@ func (b *gcsBackend) location() string {
 }
 
 func (b *gcsBackend) Read(ctx context.Context) (*ir.State, error) {
+	content, err := b.ReadRaw(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if content == nil {
+		return &ir.State{Version: 1, Serial: 0}, nil
+	}
+	return loadStateBytes(ctx, b.evaluator, content)
+}
+
+// ReadRaw returns the stored state as it is, encrypted or not; nil when
+// there is none.
+func (b *gcsBackend) ReadRaw(ctx context.Context) ([]byte, error) {
 	resp, err := b.do(ctx, http.MethodGet, b.objectURL(b.object)+"?alt=media", nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read state from %s: %w", b.location(), err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
-		return &ir.State{Version: 1, Serial: 0}, nil
+		return nil, nil
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("failed to read state from %s: %s%s", b.location(), resp.Status, responseDetail(resp))
@@ -140,7 +153,7 @@ func (b *gcsBackend) Read(ctx context.Context) (*ir.State, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to read state from %s: %w", b.location(), err)
 	}
-	return loadStateBytes(ctx, b.evaluator, content)
+	return content, nil
 }
 
 func (b *gcsBackend) Write(ctx context.Context, state *ir.State) error {

@@ -92,6 +92,19 @@ func (b *httpBackend) do(ctx context.Context, method, address string, body []byt
 }
 
 func (b *httpBackend) Read(ctx context.Context) (*ir.State, error) {
+	content, err := b.ReadRaw(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if content == nil {
+		return &ir.State{Version: 1, Serial: 0}, nil
+	}
+	return loadStateBytes(ctx, b.evaluator, content)
+}
+
+// ReadRaw returns the stored state as it is, encrypted or not; nil when
+// there is none.
+func (b *httpBackend) ReadRaw(ctx context.Context) ([]byte, error) {
 	resp, err := b.do(ctx, http.MethodGet, b.address, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read state from %s: %w", b.address, err)
@@ -100,7 +113,7 @@ func (b *httpBackend) Read(ctx context.Context) (*ir.State, error) {
 
 	switch {
 	case resp.StatusCode == http.StatusNoContent || resp.StatusCode == http.StatusNotFound:
-		return &ir.State{Version: 1, Serial: 0}, nil
+		return nil, nil
 	case resp.StatusCode != http.StatusOK:
 		return nil, fmt.Errorf("failed to read state from %s: %s%s", b.address, resp.Status, responseDetail(resp))
 	}
@@ -110,9 +123,9 @@ func (b *httpBackend) Read(ctx context.Context) (*ir.State, error) {
 		return nil, fmt.Errorf("failed to read state from %s: %w", b.address, err)
 	}
 	if len(bytes.TrimSpace(content)) == 0 {
-		return &ir.State{Version: 1, Serial: 0}, nil
+		return nil, nil
 	}
-	return loadStateBytes(ctx, b.evaluator, content)
+	return content, nil
 }
 
 func (b *httpBackend) Write(ctx context.Context, state *ir.State) error {

@@ -222,7 +222,7 @@ All ANSI color goes through `colorize` (`internal/cli/helpers.go`); root's `Pers
 
 ## State backups
 
-`openState` also wraps every backend in `backedUpBackend` (`internal/cli/backup.go`): before a process's first write to a workspace, the state being replaced is written to `.picklr/backups/<workspace>/state-<serial>.pkl` with `state.Manager` (so it is encrypted like local state), and `pruneBackups` keeps the newest `stateBackupsKept()`. Empty states aren't kept; a failed backup is a stderr warning.
+`openState` also wraps every backend in `backedUpBackend` (`internal/cli/backup.go`): before a process's first write to a workspace, the state being replaced is written to `.picklr/backups/<workspace>/state-<serial>.pkl` with `state.Manager` (so it is encrypted like local state), and `pruneBackups` keeps the newest `stateBackupsKept()`. Empty states aren't kept; a failed backup is a stderr warning. `state backups` lists them and `state restore <serial>` (`internal/cli/state_backup.go`) writes one back under the lock with the next serial, after `confirm` (`--auto-approve`), refusing another lineage without `--force`.
 
 ## State locking
 

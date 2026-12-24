@@ -200,6 +200,17 @@ apply, keeps only the state it started from, and an empty state is not kept.
 Backups of encrypted state are encrypted with the same key. The newest 10
 backups of each workspace are kept.
 
+```bash
+picklr state backups              # serial 12  2026-12-24 15:02:11  4 resource(s) ...
+picklr state restore 12           # Make backup 12 the current state (asks first; --auto-approve)
+```
+
+`state restore` writes the backup as the current state under a new serial, so plans
+saved earlier are refused as stale, and backs up the state it replaces, so it can be
+undone. It changes only state: run `picklr plan` to see how the restored state
+differs from your infrastructure. A backup of another state (a different lineage)
+needs `--force`.
+
 Backups can hold secrets, like the state itself: keep `.picklr/backups/` out of
 version control unless you commit state on purpose.
 

@@ -25,12 +25,13 @@ func NewEvaluator(projectDir string) *Evaluator {
 }
 
 // baseOptions returns the evaluator options shared by config and state evaluation:
-// the embedded "picklr:" schemas, and a logger that only surfaces PKL warnings
+// the embedded "picklr:" schemas (and plugins' schemas under
+// picklr:/plugins/), and a logger that only surfaces PKL warnings
 // (such as unmapped properties) in debug mode.
 func baseOptions() []func(*pkl.EvaluatorOptions) {
 	return []func(*pkl.EvaluatorOptions){
 		pkl.PreconfiguredOptions,
-		pkl.WithFs(schemas.FS, schemas.Scheme),
+		pkl.WithFs(schemaFS{}, schemas.Scheme),
 		func(o *pkl.EvaluatorOptions) {
 			if logging.IsDebug() {
 				o.Logger = pkl.StderrLogger

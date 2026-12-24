@@ -44,7 +44,7 @@ func TestMain(m *testing.M) {
 	}
 	pluginDir = filepath.Join(dir, "plugins")
 	plugin := exec.Command("go", "build", "-o", filepath.Join(pluginDir, "picklr-provider-file"+filepath.Ext(picklrBin)),
-		"github.com/picklr-io/picklr/examples/plugin-file/provider")
+		"github.com/picklr-io/picklr/examples/plugin-file")
 	plugin.Stdout, plugin.Stderr = os.Stdout, os.Stderr
 	if err := plugin.Run(); err != nil {
 		panic("building the example provider plugin: " + err.Error())

@@ -1,4 +1,4 @@
-/// Schema for the example file provider plugin (provider/main.go).
+/// Schema for the example file provider plugin (main.go).
 module File
 
 import "../../pkg/schemas/Resource.pkl" as Core

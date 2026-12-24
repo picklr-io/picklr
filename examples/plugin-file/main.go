@@ -3,18 +3,24 @@
 // `file_data` data source reads one. Build it onto PATH, into the
 // project's .picklr/plugins, or into a PICKLR_PLUGIN_PATH directory:
 //
-//	go build -o .picklr/plugins/picklr-provider-file ./examples/plugin-file/provider
+//	go build -o .picklr/plugins/picklr-provider-file ./examples/plugin-file
+//
+// Configurations can import its schema from the plugin itself:
+//
+//	import "picklr:/plugins/file.pkl" as File
 package main
 
 import (
 	"context"
 	"crypto/sha256"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/picklr-io/picklr/pkg/plugin"
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
@@ -37,8 +43,17 @@ type inputs struct {
 	Content string `json:"content"`
 }
 
+// fileSchema is File.pkl, which Picklr serves as picklr:/plugins/file.pkl.
+// In the repository it imports the base schema by a relative path (so the
+// plain pkl CLI can evaluate the example); served, it imports Picklr's
+// embedded copy.
+//
+//go:embed File.pkl
+var fileSchema string
+
 func (p *fileProvider) GetSchema(context.Context, *pb.GetSchemaRequest) (*pb.GetSchemaResponse, error) {
-	return &pb.GetSchemaResponse{}, nil
+	schema := strings.ReplaceAll(fileSchema, `"../../pkg/schemas/Resource.pkl"`, `"picklr:/Resource.pkl"`)
+	return &pb.GetSchemaResponse{PklSchema: schema}, nil
 }
 
 func (p *fileProvider) Configure(_ context.Context, req *pb.ConfigureRequest) (*pb.ConfigureResponse, error) {

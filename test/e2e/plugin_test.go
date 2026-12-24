@@ -156,3 +156,68 @@ func TestProvidersShowsPlugins(t *testing.T) {
 	out = mustRun(t, dir, "providers", project)
 	assert.Contains(t, out, "file (plugin: "+filepath.Join(project, ".picklr", "plugins", filepath.Base(exe))+")")
 }
+
+// A plugin's checksum is recorded the first time it is used, and a
+// different executable is refused until providers lock records it.
+func TestProviderPluginLock(t *testing.T) {
+	dir := t.TempDir()
+	copyPluginExample(t, dir)
+	env := []string{"PICKLR_PLUGIN_PATH=" + pluginDir}
+	runP := func(args ...string) (string, error) {
+		t.Helper()
+		return runEnv(t, dir, env, args...)
+	}
+	mustP := func(args ...string) string {
+		t.Helper()
+		out, err := runP(args...)
+		require.NoError(t, err, "picklr %s:\n%s", strings.Join(args, " "), out)
+		return out
+	}
+	readLock := func() map[string]map[string]string {
+		t.Helper()
+		var lock struct {
+			Providers map[string]map[string]string `json:"providers"`
+		}
+		data, err := os.ReadFile(filepath.Join(dir, ".picklr", "providers.lock"))
+		require.NoError(t, err)
+		require.NoError(t, json.Unmarshal(data, &lock))
+		return lock.Providers
+	}
+
+	mustP("init")
+	out := mustP("plan")
+	assert.Contains(t, out, "Recorded the checksum of provider plugin")
+	first := readLock()["file"]["sha256"]
+	assert.Len(t, first, 64)
+	assert.NotContains(t, mustP("plan"), "Recorded", "recorded once")
+
+	// A different executable earlier on the search path is refused.
+	exe := "picklr-provider-file" + filepath.Ext(picklrBin)
+	data, err := os.ReadFile(filepath.Join(pluginDir, exe))
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, ".picklr", "plugins"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".picklr", "plugins", exe), append(data, "changed"...), 0o755))
+	out, err = runP("plan")
+	require.Error(t, err)
+	assert.Contains(t, out, "doesn't match .picklr/providers.lock")
+	assert.Contains(t, out, "picklr providers lock file")
+
+	out = mustP("providers", "lock")
+	assert.Contains(t, out, "Recorded 1 provider plugin(s)")
+	assert.NotEqual(t, first, readLock()["file"]["sha256"])
+	assert.Contains(t, mustP("plan"), "Create:  2")
+
+	// PICKLR_PLUGIN_LOCK=off skips the check, e.g. while developing a plugin.
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".picklr", "plugins", exe), append(data, "again"...), 0o755))
+	_, err = runP("plan")
+	require.Error(t, err)
+	out, err = runEnv(t, dir, append(env, "PICKLR_PLUGIN_LOCK=off"), "plan")
+	require.NoError(t, err, out)
+	assert.NotContains(t, out, "Recorded")
+
+	_, err = runP("providers", "lock", "aws")
+	require.Error(t, err, "compiled-in providers aren't locked")
+	_, err = runP("providers", "lock", "nope")
+	require.Error(t, err)
+	mustP("providers", "lock", "file")
+}

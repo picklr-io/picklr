@@ -178,6 +178,8 @@ A provider listed only under state still has resources to destroy. Each provider
 |------|-------------|
 | `--json` | Print `{"providers": [{"name", "builtin", "source" ("builtin", "plugin" or "missing"), "plugin" (the plugin's path), "settings", "config": {"resources", "data"}, "state": {"resources", "data"}}]}` |
 
+`picklr providers lock [provider...]` records the SHA-256 of provider plugins in `.picklr/providers.lock` (every plugin the configuration and state use, or the named ones). Picklr records a plugin on first use and refuses one whose checksum no longer matches; see [Plugin checksums](providers.md#plugin-checksums). `PICKLR_PLUGIN_LOCK=off` skips the check.
+
 ### `picklr console`
 
 Launch an interactive REPL for inspecting state and configuration.

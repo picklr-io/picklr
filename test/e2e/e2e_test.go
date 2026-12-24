@@ -248,6 +248,7 @@ aws {
 // TestExamples plans every example configuration in the repository.
 func TestExamples(t *testing.T) {
 	t.Setenv("PICKLR_PLUGIN_PATH", pluginDir) // for examples/plugin-file
+	t.Setenv("PICKLR_PLUGIN_LOCK", "off")     // and don't write its lock into the repository
 	root, err := filepath.Abs(filepath.Join("..", "..", "examples"))
 	require.NoError(t, err)
 	entries, err := os.ReadDir(root)

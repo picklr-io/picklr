@@ -19,9 +19,37 @@ import (
 // defaultStateBackups is how many backups of each workspace's state are kept.
 const defaultStateBackups = 10
 
+// backupsFlag is --backups as given; keptBackups is what root's
+// PersistentPreRunE resolved from it and PICKLR_STATE_BACKUPS.
+var (
+	backupsFlag string
+	keptBackups = defaultStateBackups
+)
+
 // stateBackupsKept returns how many state backups to keep.
 func stateBackupsKept() int {
-	return defaultStateBackups
+	return keptBackups
+}
+
+// resolveBackups returns how many backups to keep: --backups, else
+// PICKLR_STATE_BACKUPS, else defaultStateBackups. Each is a count or "off"
+// (none).
+func resolveBackups(flagSet bool, getenv func(string) string) (int, error) {
+	v, source := backupsFlag, "--backups"
+	if !flagSet {
+		v, source = getenv("PICKLR_STATE_BACKUPS"), "PICKLR_STATE_BACKUPS"
+	}
+	if v == "" {
+		return defaultStateBackups, nil
+	}
+	if strings.EqualFold(v, "off") {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf("%s must be a number of backups to keep or \"off\", not %q", source, v)
+	}
+	return n, nil
 }
 
 // backupDir is where the backups of a workspace's state are kept.

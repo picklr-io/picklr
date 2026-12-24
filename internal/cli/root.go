@@ -53,6 +53,11 @@ It provides a clean, deterministic way to manage cloud infrastructure with:
 		if err := checkWorkspaceEnv(); err != nil {
 			return err
 		}
+		n, err := resolveBackups(cmd.Flags().Changed("backups"), os.Getenv)
+		if err != nil {
+			return err
+		}
+		keptBackups = n
 		return loadExternalProps()
 	},
 }
@@ -91,6 +96,7 @@ func init() {
 	rootCmd.PersistentFlags().StringArrayVar(&propFiles, "prop-file", nil, "Read external properties from a file of key=value lines or a JSON object (repeatable; -D wins)")
 	rootCmd.PersistentFlags().StringVar(&logLevel, "log-level", "info", "Set log level: debug, info, warn or error (also PICKLR_LOG_LEVEL)")
 	rootCmd.PersistentFlags().StringVar(&logFile, "log-file", "", "Append logs to this file as JSON lines instead of writing them to stderr (also PICKLR_LOG_FILE)")
+	rootCmd.PersistentFlags().StringVar(&backupsFlag, "backups", "", "How many backups of each workspace's state to keep, or \"off\" (default 10; also PICKLR_STATE_BACKUPS)")
 	rootCmd.PersistentFlags().BoolVar(&lockEnabled, "lock", true, "Lock the state while changing it; --lock=false skips the lock (only when nothing else can change the state)")
 	rootCmd.PersistentFlags().DurationVar(&lockTimeout, "lock-timeout", 0, "How long to wait for the state lock when another process holds it (e.g. 2m)")
 

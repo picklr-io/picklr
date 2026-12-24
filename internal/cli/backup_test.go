@@ -36,3 +36,35 @@ func TestBackupSerial(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Empty(t, serials)
 }
+
+func TestResolveBackups(t *testing.T) {
+	env := func(v string) func(string) string {
+		return func(k string) string {
+			if k == "PICKLR_STATE_BACKUPS" {
+				return v
+			}
+			return ""
+		}
+	}
+	defer func() { backupsFlag = "" }()
+
+	n, err := resolveBackups(false, env(""))
+	require.NoError(t, err)
+	assert.Equal(t, defaultStateBackups, n)
+	n, err = resolveBackups(false, env("3"))
+	require.NoError(t, err)
+	assert.Equal(t, 3, n)
+	n, err = resolveBackups(false, env("OFF"))
+	require.NoError(t, err)
+	assert.Equal(t, 0, n)
+	_, err = resolveBackups(false, env("-1"))
+	assert.ErrorContains(t, err, "PICKLR_STATE_BACKUPS")
+
+	backupsFlag = "5"
+	n, err = resolveBackups(true, env("3"))
+	require.NoError(t, err)
+	assert.Equal(t, 5, n, "the flag wins")
+	backupsFlag = "lots"
+	_, err = resolveBackups(true, env(""))
+	assert.ErrorContains(t, err, "--backups")
+}

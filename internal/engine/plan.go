@@ -59,6 +59,9 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 
 		SensitiveOutputs: cfg.SensitiveOutputs,
 	}
+	if err := validateChecks(cfg.Checks); err != nil {
+		return nil, err
+	}
 	for _, name := range cfg.SensitiveOutputs {
 		if _, ok := cfg.Outputs[name]; !ok {
 			return nil, fmt.Errorf("sensitiveOutputs names %q, which isn't an output", name)
@@ -445,6 +448,22 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 	if targetSet == nil {
 		plan.OutputChanges = planOutputChanges(plan, cfg, state)
 	}
+	if len(cfg.Checks) > 0 {
+		plan.Checks = cfg.Checks
+		if len(dataRead) > 0 {
+			plan.Checks = make([]*ir.Check, len(cfg.Checks))
+			for i, c := range cfg.Checks {
+				v, err := substituteData(normalizeValue(c.Value), dataRead)
+				if err != nil {
+					return nil, fmt.Errorf("check %s: %w", c.Name, err)
+				}
+				cp := *c
+				cp.Value = v
+				plan.Checks[i] = &cp
+			}
+		}
+		plan.CheckResults = EvaluateChecks(plan.Checks, state, planPending(plan))
+	}
 	markSensitive(plan, state)
 	return plan, nil
 }
@@ -672,6 +691,9 @@ func ValidateConfig(cfg *ir.Config) error {
 	}
 	if _, err := BuildDAG(all); err != nil {
 		return fmt.Errorf("failed to build dependency graph: %w", err)
+	}
+	if err := validateChecks(cfg.Checks); err != nil {
+		return err
 	}
 	return validateRequiredProviders(cfg.RequiredProviders)
 }

@@ -1,0 +1,73 @@
+package e2e
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// checksConfig has a resource whose triggers the checks test, with the
+// version filled in.
+const checksConfig = `amends "picklr:/Config.pkl"
+import "picklr:/null/Resource.pkl" as Null
+
+resources {
+  new Null.Resource { name = "web"; triggers { ["status"] = "%s" } }
+}
+
+checks {
+  new { name = "web-running"; value = "ptr://null_resource/web/triggers.status"; equals = "running"; message = "web isn't running" }
+  new { name = "web-has-id"; value = "ptr://null_resource/web/id" }
+  new { name = "status-known"; value = "ptr://null_resource/web/triggers.status"; oneOf { "running"; "stopped" } }
+  new { name = "id-shape"; value = "ptr://null_resource/web/id"; matches = "^null-" }
+}
+`
+
+func TestChecks(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	writeConfig(t, dir, fmt.Sprintf(checksConfig, "running"))
+
+	out := mustRun(t, dir, "plan")
+	assert.Contains(t, out, "Checks: 0 passed, 4 not known yet.")
+	assert.Contains(t, out, "check web-running: known after apply")
+
+	out = mustRun(t, dir, "apply", "--auto-approve")
+	assert.Contains(t, out, "Checks: 4 passed.")
+
+	writeConfig(t, dir, fmt.Sprintf(checksConfig, "stopped"))
+	out = mustRun(t, dir, "apply", "--auto-approve")
+	assert.Contains(t, out, "Apply complete!")
+	assert.Contains(t, out, "Checks: 3 passed, 1 failed.")
+	assert.Contains(t, out, "Warning: check web-running failed: web isn't running")
+
+	// With nothing to change, plan and apply test the checks against state.
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "Checks: 3 passed, 1 failed.")
+
+	out = mustRun(t, dir, "apply", "--auto-approve", "--json")
+	var result struct {
+		Checks []struct {
+			Name, Status, Message string
+			Value                 any
+		} `json:"checks"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &result), out)
+	require.Len(t, result.Checks, 4)
+	assert.Equal(t, "fail", result.Checks[0].Status)
+	assert.Equal(t, "stopped", result.Checks[0].Value)
+	assert.Equal(t, "pass", result.Checks[1].Status)
+}
+
+func TestChecks_Invalid(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	writeConfig(t, dir, strings.Replace(fmt.Sprintf(checksConfig, "running"), `"^null-"`, `"(["`, 1))
+	out, err := run(t, dir, "validate")
+	require.Error(t, err)
+	assert.Contains(t, out, "check id-shape: matches")
+}

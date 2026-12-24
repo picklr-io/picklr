@@ -81,6 +81,11 @@ func (s *eventStream) result(plan *ir.Plan, state *ir.State, runErr error) {
 	if state != nil {
 		v["outputs"] = maskValues(state.Outputs, state.SensitiveOutputs)
 		v["resources"] = len(state.Resources)
+		if plan != nil && runErr == nil {
+			if checks := engine.EvaluateChecks(plan.Checks, state, nil); len(checks) > 0 {
+				v["checks"] = checks
+			}
+		}
 	}
 	if runErr != nil {
 		v["status"] = "failed"

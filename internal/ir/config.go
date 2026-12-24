@@ -21,6 +21,9 @@ type Config struct {
 	Removed []string `pkl:"removed"`
 	// Imports lists configured resources to import instead of creating.
 	Imports []*Import `pkl:"imports"`
+	// Checks are assertions about the infrastructure, tested after plan
+	// and apply.
+	Checks []*Check `pkl:"checks"`
 	// RequiredProviders says where provider plugins come from, by name.
 	RequiredProviders map[string]*RequiredProvider `pkl:"requiredProviders"`
 }

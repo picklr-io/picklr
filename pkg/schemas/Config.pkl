@@ -88,6 +88,11 @@ removed: Listing<String>?
 /// entry whose resource is already in state is skipped, so it can stay.
 imports: Listing<Import>?
 
+/// Assertions about the infrastructure, tested by `plan` (where the value is
+/// already known), after every `apply`, and by `picklr check`. A failing
+/// check is a warning: it doesn't stop or undo an apply.
+checks: Listing<Check>?
+
 /// Provider plugins this configuration needs, by provider name.
 /// `picklr providers install` (and `picklr init`) downloads each one into
 /// `.picklr/plugins`. Compiled-in providers (aws, docker, null) need no entry.
@@ -106,6 +111,15 @@ class RequiredProvider {
   /// match; a platform with no entry is trusted on first install, then held
   /// to the checksum recorded in `.picklr/providers.lock`.
   checksums: Mapping<String(matches(Regex("[a-z0-9]+_[a-z0-9]+"))), String(matches(Regex("[0-9a-f]{64}")))>?
+}
+
+class Check extends Resource.Condition {
+  /// Names the check in output.
+  name: String(!isEmpty)
+
+  /// The value to test, usually a reference such as
+  /// `web.output("status")` or `"ptr://null_resource/web/id"`.
+  value: Any
 }
 
 class Import {

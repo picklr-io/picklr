@@ -4,7 +4,7 @@ Most commands take `--json` for scripts and CI. This page describes what they pr
 
 ## Versioning
 
-Every JSON object a command prints starts with `format_version`, currently `"1.0"`. Saved plan files (`plan -o`) and the first `--json-events` line have it too.
+Every JSON object a command prints starts with `format_version`, currently `"1.1"`. Saved plan files (`plan -o`) and the first `--json-events` line have it too.
 
 - The **minor** number goes up when fields are added. Ignore fields you don't know.
 - The **major** number goes up when a field is removed, renamed or changes meaning. Check it before relying on a field:
@@ -47,7 +47,7 @@ Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved
 
 ```json
 {
-  "format_version": "1.0",
+  "format_version": "1.1",
   "metadata": {"timestamp": "2026-12-24T17:27:15Z", "state_lineage": "263d...", "state_serial": 0},
   "changes": [
     {
@@ -65,6 +65,7 @@ Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved
 - `resource` is the desired resource. `prior` is what state records, for updates, replacements and deletes.
 - `diff` maps each changed attribute to its `before`, `after` and `action`. Values not known until apply are `"(known after apply)"`.
 - `metadata.state_serial` is the state serial the plan was made against. `apply` refuses a saved plan when state has moved on.
+- With Config.pkl `checks`, the plan carries `checks` (the definitions apply tests) and `check_results`: each check's `name`, `status` (`pass`, `fail`, or `unknown` when the value isn't known until apply), `value` (left out when it refers to a sensitive attribute) and `message`. Added in 1.1.
 - When they apply, the plan also carries `output_changes`, `data` (reads made while planning), `imports`, `moves`, `forget` and `protect`; refresh-only plans have `refresh_only`, `drifted` and `refreshed_state` (a state document).
 
 ## State
@@ -73,7 +74,7 @@ Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved
 
 ```json
 {
-  "format_version": "1.0",
+  "format_version": "1.1",
   "version": 1,
   "serial": 3,
   "lineage": "263d...",
@@ -91,7 +92,9 @@ Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved
 ## Apply result
 
 ```json
-{"format_version": "1.0", "status": "succeeded", "summary": {"create": 2, ...}, "resources": 2, "outputs": {...}}
+{"format_version": "1.1", "status": "succeeded", "summary": {"create": 2, ...}, "resources": 2, "outputs": {...}}
 ```
+
+With Config.pkl `checks`, a successful apply adds `checks`: what testing each one against the new state found, in the `check_results` form above (added in 1.1). `picklr check --json` prints the same list.
 
 A failed run prints `status` `failed`, the `error`, and `changes`: each resource that completed or failed (`address`, `action`, `status`, `duration_ms`, `error`). It exits 1. `resources` and `outputs` then describe the partial state that was written.

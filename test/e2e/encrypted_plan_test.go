@@ -33,7 +33,7 @@ func TestEncryptedSavedPlan(t *testing.T) {
 	assert.Contains(t, out, "null_resource.db")
 	out, err = runEnv(t, dir, key, "show", "plan.json", "--json")
 	require.NoError(t, err, out)
-	assert.Contains(t, out, `"format_version": "1.0"`)
+	assert.Contains(t, out, `"format_version": "1.1"`)
 
 	for _, args := range [][]string{{"show", "plan.json"}, {"apply", "plan.json"}, {"policy-check", "plan.json"}} {
 		out, err := runEnv(t, dir, []string{"PICKLR_STATE_ENCRYPTION_KEY="}, args...)

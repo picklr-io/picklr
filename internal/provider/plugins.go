@@ -43,6 +43,11 @@ func (r *Registry) loadPlugin(name string) error {
 	return nil
 }
 
+// Required reports whether the configuration lists provider name in
+// requiredProviders, so a missing plugin's error can say to install it. The
+// CLI sets it; nil means none are.
+var Required func(name string) bool
+
 // startPlugin finds the plugin for provider name, checks it against the
 // lock file and starts it. It returns an error naming where it looked when
 // there is none.
@@ -61,13 +66,20 @@ func startPlugin(name string) (*plugin.Client, string, error) {
 	}
 	dirs := PluginDirs(".") // --chdir has made the project directory current
 	path := plugin.Discover(name, dirs)
+	required := Required != nil && Required(name)
 	if path == "" {
+		if required {
+			return nil, "", fmt.Errorf("provider %s isn't installed: run 'picklr providers install' (main.pkl lists it in requiredProviders)", name)
+		}
 		return nil, "", fmt.Errorf("unknown provider: %s (not compiled in, and no %s plugin in %s or on PATH)",
 			name, plugin.ExecutableName(name), strings.Join(dirs, ", "))
 	}
 	if os.Getenv(PluginLockEnv) != "off" {
 		recorded, err := checkLock(".", name, path)
 		if err != nil {
+			if required {
+				return nil, "", fmt.Errorf("%w, or 'picklr providers install --upgrade %s' to install the configured one", err, name)
+			}
 			return nil, "", err
 		}
 		if recorded {

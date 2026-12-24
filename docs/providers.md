@@ -584,6 +584,9 @@ the executable in `.picklr/providers.lock`. A platform with no checksum is
 trusted on first install, and the command prints the checksum to add. An
 installed plugin is kept unless `--upgrade` is given, so commit
 `.picklr/providers.lock` and leave `.picklr/plugins` out of version control.
+Other commands that need a required plugin that isn't installed say to run
+`picklr providers install`, and a lock mismatch on one offers
+`picklr providers install --upgrade <name>`.
 
 ### Plugin checksums
 

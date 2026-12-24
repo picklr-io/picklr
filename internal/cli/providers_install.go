@@ -6,7 +6,9 @@ import (
 	"io"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
+	"sync"
 
 	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/ir"
@@ -107,4 +109,27 @@ func installProviders(ctx context.Context, wd string, required map[string]*ir.Re
 		fmt.Fprintf(w, "Installed %d provider plugin(s) and recorded them in %s.\n", installed, provider.LockFile)
 	}
 	return results, nil
+}
+
+var (
+	requiredOnce  sync.Once
+	requiredNames map[string]*ir.RequiredProvider
+)
+
+// requiredByConfig reports whether main.pkl in the current directory lists
+// provider name in requiredProviders. It reads them once per command, and
+// treats a configuration it can't read as listing none.
+func requiredByConfig(name string) bool {
+	requiredOnce.Do(func() {
+		wd, err := os.Getwd()
+		if err != nil {
+			return
+		}
+		if _, err := os.Stat(filepath.Join(wd, "main.pkl")); err != nil {
+			return
+		}
+		requiredNames, _ = eval.NewEvaluator(wd).LoadRequiredProviders(context.Background(), "main.pkl", externalProps)
+	})
+	_, ok := requiredNames[name]
+	return ok
 }

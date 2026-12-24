@@ -157,3 +157,39 @@ func TestProvidersInstallSources(t *testing.T) {
 	_, err = os.Stat(filepath.Join(dir, ".picklr", "plugins", exe))
 	assert.True(t, os.IsNotExist(err), "a failed install leaves nothing")
 }
+
+// A required provider that isn't installed gets an error saying to install
+// it, whether the configuration imports the plugin's schema or its own copy.
+func TestRequiredProviderMissing(t *testing.T) {
+	srv, sums := pluginDownloads(t)
+	source := srv.URL + "/{os}/{arch}/plugin"
+
+	dir := t.TempDir()
+	writeConfig(t, dir, requiredFileConfig(source, sums["plugin"]))
+	out, err := run(t, dir, "plan")
+	require.Error(t, err)
+	assert.Contains(t, out, "provider file isn't installed: run 'picklr providers install'")
+
+	dir = t.TempDir()
+	copyPluginExample(t, dir)
+	main, err := os.ReadFile(filepath.Join(dir, "main.pkl"))
+	require.NoError(t, err)
+	config := strings.Replace(string(main), "providers {", fmt.Sprintf("requiredProviders { [\"file\"] { source = %q } }\n\nproviders {", source), 1)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "main.pkl"), []byte(config), 0o644))
+	out, err = run(t, dir, "plan") // no init, which would install it
+	require.Error(t, err)
+	assert.Contains(t, out, "provider file isn't installed")
+
+	// Installed, then changed under the lock: the error offers --upgrade.
+	mustRun(t, dir, "providers", "install")
+	assert.Contains(t, mustRun(t, dir, "plan"), "Create:  2")
+	lockPath := filepath.Join(dir, ".picklr", "providers.lock")
+	lock, err := os.ReadFile(lockPath)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(lockPath, []byte(strings.ReplaceAll(string(lock), sums["plugin"], strings.Repeat("1", 64))), 0o644))
+	out, err = run(t, dir, "plan")
+	require.Error(t, err)
+	assert.Contains(t, out, "picklr providers install --upgrade file")
+	mustRun(t, dir, "providers", "install", "--upgrade")
+	mustRun(t, dir, "plan")
+}

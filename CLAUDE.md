@@ -214,6 +214,10 @@ A provider can be a plugin instead (see `docs/providers.md`, Provider Plugins, a
 
 All ANSI color goes through `colorize` (`internal/cli/helpers.go`); root's `PersistentPreRunE` sets `noColor` from `resolveColor` (`internal/cli/color.go`): `--no-color` or `NO_COLOR` off, `FORCE_COLOR` on, otherwise on only when stdout is a terminal.
 
+## JSON events
+
+`apply`/`destroy --json-events` stream JSON lines through `eventStream` (`internal/cli/json_events.go`; `start`, `resource` per `engine.ApplyEvent`, `result`); `startJSONEvents` sets the command's `--json` flag for quiet output, and `renderApplyResultJSON` writes the `result` line while `jsonEvents` is set.
+
 ## Approval
 
 `apply`, `destroy` and `force-unlock` ask through `confirm` (`internal/cli/confirm.go`): only y/yes goes on; a declined prompt is an error (exit 1), and closed stdin returns `errNoAnswer` naming `--auto-approve`. `--json` needs `--auto-approve` (`requireApprovalFlag`), except when applying a saved plan.

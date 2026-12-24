@@ -91,6 +91,7 @@ A saved plan was reviewed when it was made (`picklr show saved-plan.json` shows 
 | `--refresh` | Refresh state before applying |
 | `--refresh-only` | Show what changed outside Picklr and, once confirmed, record it in state without changing any resource (a reviewed `picklr refresh`) |
 | `--json` | Output results in JSON format |
+| `--json-events` | Stream progress as JSON lines (see [JSON events](#json-events); needs `--auto-approve` like `--json`, not with `--json`) |
 | `--on-error <mode>` | Error handling: `fail` (default, stop on first error) or `continue` (apply remaining resources) |
 | `--parallelism <n>` | Run at most n resource operations at once (default 10; `1` runs them one at a time) |
 | `--replace <address>` | Replace the resource even though its configuration is unchanged (repeatable; addresses, types or patterns as for `plan`; not with a saved plan, where `plan --replace` does it) |
@@ -113,6 +114,7 @@ picklr destroy --on-error continue
 |------|-------------|
 | `--auto-approve` | Skip interactive confirmation (needed with `--json`) |
 | `--json` | Output results in JSON format |
+| `--json-events` | Stream progress as JSON lines (see [JSON events](#json-events)) |
 | `--on-error <mode>` | Error handling: `fail` (default) or `continue` |
 | `--parallelism <n>` | Run at most n deletions at once (default 10) |
 
@@ -402,6 +404,22 @@ All plan/apply/destroy commands support `--json` for structured output suitable 
 - Summary counts (create, update, delete, replace, noop)
 - Resource state after apply
 - Outputs
+
+### JSON events
+
+`apply --json-events` and `destroy --json-events` print one JSON object per line as the run goes, for wrappers that show progress or record what a run did. Every line has `type` and `timestamp`:
+
+| `type` | Fields |
+|--------|--------|
+| `start` | `command` (`apply` or `destroy`), `changes`, `imports`, `summary` |
+| `resource` | `address`, `action` (`CREATE`, `UPDATE`, `REPLACE`, `DELETE`, `READ`, `IMPORT`), `status` (`started`, `completed`, `failed`), `duration_ms` (not on `started`), `error` (on `failed`) |
+| `result` | `status` (`succeeded` or `failed`), `summary`, `resources`, `outputs` (sensitive outputs masked), `error` (on `failed`) |
+
+A run with nothing to change prints only a `result`. A failed run ends with a `failed` result and exits 1; the `resource` lines before it say what was changed. Errors that stop a run before it starts (an invalid configuration, a held lock) are printed to stderr with no `result`. Events carry no inputs or outputs of resources, so sensitive values never appear.
+
+```bash
+picklr apply --auto-approve --json-events | jq -r 'select(.type == "resource" and .status != "started") | "\(.address) \(.status)"'
+```
 
 ## Exit Codes
 

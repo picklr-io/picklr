@@ -340,14 +340,12 @@ func renderPlanJSON(plan *ir.Plan, w io.Writer) error {
 
 // renderApplyResultJSON outputs the apply result as structured JSON.
 func renderApplyResultJSON(plan *ir.Plan, state *ir.State, w io.Writer) error {
+	if jsonEvents != nil {
+		jsonEvents.result(plan, state, nil)
+		return nil
+	}
 	result := map[string]any{
-		"summary": map[string]int{
-			"create":  plan.Summary.Create,
-			"update":  plan.Summary.Update,
-			"delete":  plan.Summary.Delete,
-			"replace": plan.Summary.Replace,
-			"read":    plan.Summary.Read,
-		},
+		"summary": planSummaryMap(plan),
 		"outputs":   maskValues(state.Outputs, state.SensitiveOutputs),
 		"resources": len(state.Resources),
 	}

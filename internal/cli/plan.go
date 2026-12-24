@@ -224,7 +224,14 @@ func runPlan(cmd *cobra.Command, args []string) error {
 	if !planJSON {
 		fmt.Print("Calculating plan... ")
 	}
+	targetedDestroy := planDestroy && len(targets) > 0
+	if targetedDestroy {
+		keepUntargeted(cfg, currentState)
+	}
 	plan, err := eng.CreatePlanWithTargets(ctx, cfg, currentState, targets)
+	if err == nil && targetedDestroy {
+		plan.Data = keptData(currentState)
+	}
 	if err != nil {
 		if !planJSON {
 			fmt.Println("FAILED")
@@ -278,4 +285,28 @@ func savePlan(plan *ir.Plan, announce bool) error {
 		fmt.Printf("\nPlan saved to %s\n", planOutFile)
 	}
 	return nil
+}
+
+// keepUntargeted makes a targeted destroy leave the rest of state alone:
+// cfg (a destroyConfig) keeps the outputs state records.
+func keepUntargeted(cfg *ir.Config, st *ir.State) {
+	cfg.Outputs = make(map[string]any, len(st.Outputs))
+	for k, v := range st.Outputs {
+		cfg.Outputs[k] = jsonFriendly(v)
+	}
+	cfg.SensitiveOutputs = st.SensitiveOutputs
+}
+
+// keptData is what the data sources in st read, for a targeted destroy's
+// plan to carry over, since apply records only the reads a plan holds.
+func keptData(st *ir.State) []*ir.DataRead {
+	var reads []*ir.DataRead
+	for _, d := range st.Data {
+		reads = append(reads, &ir.DataRead{
+			Address:  d.Address(),
+			Resource: &ir.Resource{Type: d.Type, Name: d.Name, Provider: d.Provider, Properties: friendlyMap(d.Inputs)},
+			Outputs:  friendlyMap(d.Outputs),
+		})
+	}
+	return reads
 }

@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -23,6 +24,9 @@ resources {
   new Null.Resource { name = "c"; dependsOn { "null_resource.b" } }
   new Null.Resource { name = "other" }
 }
+data { new Null.Data { name = "settings"; values { ["k"] = "v" } } }
+outputs { ["k"] = "ptr://null_data/settings/k"; ["fixed"] = "x" }
+sensitiveOutputs { "fixed" }
 `)
 	mustRun(t, dir, "apply", "--auto-approve")
 
@@ -37,7 +41,20 @@ resources {
 
 	out = mustRun(t, dir, "state", "list")
 	assert.Contains(t, out, "null_resource.other")
-	assert.Contains(t, out, "Total: 1 resource(s)")
+	assert.Contains(t, out, "Total: 1 resource(s), 1 data source(s)")
+
+	// The rest of state is untouched: outputs and data source reads stay.
+	assert.Equal(t, "v", mustRun(t, dir, "output", "k", "--raw"))
+	out = mustRun(t, dir, "output")
+	assert.Contains(t, out, "fixed = (sensitive value)")
+
+	// A saved targeted destroy plan does the same.
+	planFile := filepath.Join(dir, "destroy.json")
+	out = mustRun(t, dir, "plan", "--destroy", "--target", "null_resource.other", "-o", planFile)
+	assert.NotContains(t, out, "Changes to Outputs")
+	mustRun(t, dir, "apply", planFile)
+	assert.Equal(t, "v", mustRun(t, dir, "output", "k", "--raw"))
+	assert.Contains(t, mustRun(t, dir, "state", "list"), "Total: 0 resource(s), 1 data source(s)")
 }
 
 func indexOf(s, sub string) int {

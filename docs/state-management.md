@@ -195,7 +195,13 @@ Files written by Picklr before v0.58 start with `# PICKLR_ENCRYPTED_STATE` alone
 ### Key Management
 
 - Use a long random passphrase and store it in a secrets manager (AWS Secrets Manager, HashiCorp Vault, etc.)
-- Rotate keys by decrypting with the old key and re-encrypting with the new key
+- Rotate the key with `picklr state rekey`, once per workspace. It reads the state and its local backups with the old key and writes them with the new one, under the state lock, keeping the serial:
+
+  ```bash
+  PICKLR_STATE_ENCRYPTION_KEY_OLD="$OLD" PICKLR_STATE_ENCRYPTION_KEY="$NEW" picklr state rekey
+  ```
+
+  Leave `PICKLR_STATE_ENCRYPTION_KEY_OLD` unset to encrypt state that is plain text so far. Pass `--decrypt` (with only the old key set) to turn encryption off. Saved plans aren't rewritten: save them again to use the new key.
 
 ## State Backups
 

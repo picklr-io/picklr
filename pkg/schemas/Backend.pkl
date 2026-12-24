@@ -45,8 +45,13 @@ class S3 extends Backend {
   /// AWS region of the bucket.
   region: String = "us-east-1"
 
-  /// DynamoDB table used for locking. Without one, state is not locked.
+  /// DynamoDB table used for locking.
   dynamodbTable: String?
+
+  /// Lock the state with a `<key>.lock` object that only one writer can
+  /// create (S3 conditional writes), so no DynamoDB table is needed. With
+  /// neither this nor `dynamodbTable`, state is not locked.
+  useLockfile: Boolean = false
 
   /// Ask S3 to encrypt the object at rest (SSE-S3).
   encrypt: Boolean = false
@@ -64,6 +69,7 @@ class S3 extends Backend {
     ["region"] = region
     ["encrypt"] = encrypt.toString()
     when (dynamodbTable != null) { ["dynamodb_table"] = dynamodbTable }
+    when (useLockfile) { ["use_lockfile"] = "true" }
     when (profile != null) { ["profile"] = profile }
     when (endpoint != null) { ["endpoint"] = endpoint }
   }

@@ -24,6 +24,7 @@ type s3Backend struct {
 	key           string
 	region        string
 	dynamoDBTable string
+	useLockfile   bool
 	encrypt       bool
 	profile       string
 	endpoint      string
@@ -32,6 +33,9 @@ type s3Backend struct {
 	s3Client  *s3.Client
 	dbClient  *dynamodb.Client
 	lockID    string
+
+	lockFileInfo *httpLockInfo
+	lockFileETag string
 }
 
 func newS3Backend(config map[string]string, evaluator *eval.Evaluator) (Backend, error) {
@@ -55,6 +59,7 @@ func newS3Backend(config map[string]string, evaluator *eval.Evaluator) (Backend,
 		key:           key,
 		region:        region,
 		dynamoDBTable: config["dynamodb_table"],
+		useLockfile:   config["use_lockfile"] == "true",
 		encrypt:       config["encrypt"] == "true",
 		profile:       config["profile"],
 		endpoint:      config["endpoint"],
@@ -162,10 +167,28 @@ func (b *s3Backend) Write(ctx context.Context, state *ir.State) error {
 	return nil
 }
 
+// Lock takes the lock file (useLockfile) and the DynamoDB lock
+// (dynamodbTable), whichever are configured; with neither, state isn't
+// locked.
 func (b *s3Backend) Lock() error {
-	if b.dynamoDBTable == "" {
-		return nil // No locking without DynamoDB
+	if b.useLockfile {
+		if err := b.lockFile(context.Background()); err != nil {
+			return err
+		}
 	}
+	if b.dynamoDBTable == "" {
+		return nil
+	}
+	if err := b.lockDynamoDB(); err != nil {
+		if b.useLockfile {
+			_ = b.unlockFile(context.Background())
+		}
+		return err
+	}
+	return nil
+}
+
+func (b *s3Backend) lockDynamoDB() error {
 
 	b.lockID = NewLineage()
 	_, err := b.dbClient.PutItem(context.Background(), &dynamodb.PutItemInput{
@@ -210,11 +233,25 @@ func (b *s3Backend) lockedError() error {
 	return &LockedError{ID: str("Info"), Who: str("Who"), Created: str("Created")}
 }
 
-// ForceUnlock deletes the lock item if it holds the given lock ID.
+// ForceUnlock deletes the lock file and the lock item that hold the given
+// lock ID.
 func (b *s3Backend) ForceUnlock(id string) error {
-	if b.dynamoDBTable == "" {
-		return fmt.Errorf("the s3 backend has no dynamodbTable, so state is never locked")
+	if !b.useLockfile && b.dynamoDBTable == "" {
+		return fmt.Errorf("the s3 backend has neither useLockfile nor dynamodbTable, so state is never locked")
 	}
+	if b.useLockfile {
+		err := b.forceUnlockFile(context.Background(), id)
+		if b.dynamoDBTable == "" || err == nil {
+			if err == nil && b.dynamoDBTable != "" {
+				_ = b.forceUnlockDynamoDB(id)
+			}
+			return err
+		}
+	}
+	return b.forceUnlockDynamoDB(id)
+}
+
+func (b *s3Backend) forceUnlockDynamoDB(id string) error {
 	_, err := b.dbClient.DeleteItem(context.Background(), &dynamodb.DeleteItemInput{
 		TableName:                 aws.String(b.dynamoDBTable),
 		Key:                       b.lockKey(),
@@ -232,6 +269,14 @@ func (b *s3Backend) ForceUnlock(id string) error {
 }
 
 func (b *s3Backend) Unlock() error {
+	fileErr := b.unlockFile(context.Background())
+	if err := b.unlockDynamoDB(); err != nil {
+		return err
+	}
+	return fileErr
+}
+
+func (b *s3Backend) unlockDynamoDB() error {
 	if b.dynamoDBTable == "" || b.lockID == "" {
 		return nil
 	}

@@ -350,6 +350,7 @@ func runApply(cmd *cobra.Command, args []string) error {
 			"update":  plan.Summary.Update,
 			"delete":  plan.Summary.Delete,
 			"replace": plan.Summary.Replace,
+			"read":    plan.Summary.Read,
 		},
 	})
 
@@ -360,6 +361,9 @@ func runApply(cmd *cobra.Command, args []string) error {
 	fmt.Println("\nApply complete! Resources: " +
 		fmt.Sprintf("%d added, %d changed, %d destroyed.",
 			plan.Summary.Create+plan.Summary.Replace, plan.Summary.Update, plan.Summary.Delete+plan.Summary.Replace))
+	if plan.Summary.Read > 0 {
+		fmt.Printf("Data sources read: %d.\n", plan.Summary.Read)
+	}
 
 	if len(newState.Outputs) > 0 {
 		fmt.Println("\nOutputs:")

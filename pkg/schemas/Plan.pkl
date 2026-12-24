@@ -47,4 +47,6 @@ class PlanSummary {
   `delete`: Int
   replace: Int
   noop: Int
+  /// Data sources read during apply.
+  `read`: Int = 0
 }

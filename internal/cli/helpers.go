@@ -296,6 +296,9 @@ func renderPlanSummary(plan *ir.Plan) {
 	fmt.Printf("  Delete:  %d\n", plan.Summary.Delete)
 	fmt.Printf("  Replace: %d\n", plan.Summary.Replace)
 	fmt.Printf("  NoOp:    %d\n", plan.Summary.NoOp)
+	if plan.Summary.Read > 0 {
+		fmt.Printf("  Read:    %d\n", plan.Summary.Read)
+	}
 	if len(plan.Moves) > 0 {
 		fmt.Printf("  Move:    %d\n", len(plan.Moves))
 	}
@@ -328,6 +331,7 @@ func renderApplyResultJSON(plan *ir.Plan, state *ir.State, w io.Writer) error {
 			"update":  plan.Summary.Update,
 			"delete":  plan.Summary.Delete,
 			"replace": plan.Summary.Replace,
+			"read":    plan.Summary.Read,
 		},
 		"outputs":   maskValues(state.Outputs, state.SensitiveOutputs),
 		"resources": len(state.Resources),

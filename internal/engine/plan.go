@@ -210,6 +210,7 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 				pending[addr] = true
 				changed[addr] = true
 				plan.Changes = append(plan.Changes, &ir.ResourceChange{Address: addr, Action: "READ", Desired: d})
+				plan.Summary.Read++
 				continue
 			}
 			plan.Data = append(plan.Data, read)

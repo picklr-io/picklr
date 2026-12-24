@@ -88,6 +88,8 @@ type PlanSummary struct {
 	Delete  int `pkl:"delete" json:"delete"`
 	Replace int `pkl:"replace" json:"replace"`
 	NoOp    int `pkl:"noop" json:"noop"`
+	// Read counts data sources read during apply (READ changes).
+	Read int `pkl:"read" json:"read"`
 }
 
 // PlannedImport is an imports entry a plan will make: the resource as

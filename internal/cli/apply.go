@@ -7,6 +7,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/picklr-io/picklr/internal/engine"
@@ -239,6 +241,21 @@ func runApply(cmd *cobra.Command, args []string) error {
 	}
 
 	if !plan.HasChanges() {
+		// What data sources read is recorded even when nothing else
+		// changes, so state shows the latest reads.
+		if reads := changedDataReads(plan, currentState); len(reads) > 0 {
+			currentState.Data = nil
+			for _, d := range plan.Data {
+				currentState.Data = append(currentState.Data, engine.DataState(d))
+			}
+			currentState.Serial++
+			if err := stateMgr.Write(ctx, currentState); err != nil {
+				return fmt.Errorf("failed to write state: %w", err)
+			}
+			if !applyJSON {
+				fmt.Printf("Recorded what %d data source(s) read: %s\n", len(reads), strings.Join(reads, ", "))
+			}
+		}
 		if applyJSON {
 			return renderApplyResultJSON(plan, currentState, cliOutput())
 		}
@@ -379,4 +396,26 @@ func recordRefresh(ctx context.Context, stateMgr state.Backend, plan *ir.Plan, c
 		fmt.Printf("\nRefresh recorded: %d change(s) written to state.\n", len(plan.Drifted))
 	}
 	return nil
+}
+
+// changedDataReads names the data sources whose read in plan differs from
+// what st records, and those st records that plan no longer reads.
+func changedDataReads(plan *ir.Plan, st *ir.State) []string {
+	recorded := make(map[string]*ir.ResourceState, len(st.Data))
+	for _, d := range st.Data {
+		recorded[d.Address()] = d
+	}
+	var changed []string
+	for _, d := range plan.Data {
+		prior, ok := recorded[d.Address]
+		delete(recorded, d.Address)
+		if !ok || len(outputChanges(prior.Outputs, d.Outputs)) > 0 {
+			changed = append(changed, d.Address)
+		}
+	}
+	for addr := range recorded {
+		changed = append(changed, addr)
+	}
+	sort.Strings(changed)
+	return changed
 }

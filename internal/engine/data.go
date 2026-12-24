@@ -78,7 +78,7 @@ func (e *Engine) applyRead(ctx context.Context, change *ir.ResourceChange, state
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	rs := dataState(read)
+	rs := DataState(read)
 	for i, d := range state.Data {
 		if d.Address() == change.Address {
 			state.Data[i] = rs
@@ -89,8 +89,8 @@ func (e *Engine) applyRead(ctx context.Context, change *ir.ResourceChange, state
 	return nil
 }
 
-// dataState is a data source's read as it is recorded in state.
-func dataState(d *ir.DataRead) *ir.ResourceState {
+// DataState is a data source's read as it is recorded in state.
+func DataState(d *ir.DataRead) *ir.ResourceState {
 	return &ir.ResourceState{
 		Type:     d.Resource.Type,
 		Name:     d.Resource.Name,
@@ -169,5 +169,5 @@ func (e *Engine) RereadData(ctx context.Context, d *ir.ResourceState) (*ir.Resou
 	if err != nil {
 		return nil, err
 	}
-	return dataState(read), nil
+	return DataState(read), nil
 }

@@ -3,7 +3,6 @@ package state
 import (
 	"context"
 	"fmt"
-	"os"
 
 	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/ir"
@@ -20,20 +19,8 @@ func loadStateBytes(ctx context.Context, evaluator *eval.Evaluator, content []by
 		content = decrypted
 	}
 
-	// The PKL evaluator reads modules from files.
-	tmpFile, err := os.CreateTemp("", "picklr-state-*.pkl")
-	if err != nil {
-		return nil, fmt.Errorf("failed to create temp file: %w", err)
-	}
-	defer os.Remove(tmpFile.Name())
-
-	if _, err := tmpFile.Write(content); err != nil {
-		tmpFile.Close()
-		return nil, fmt.Errorf("failed to write temp state file: %w", err)
-	}
-	tmpFile.Close()
-
-	state, err := evaluator.LoadState(ctx, tmpFile.Name())
+	// Evaluated from memory, so decrypted state never reaches the disk.
+	state, err := evaluator.LoadStateText(ctx, string(content))
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse remote state: %w", err)
 	}

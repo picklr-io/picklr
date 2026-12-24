@@ -103,6 +103,8 @@ Only `y` or `yes` approves. Any other answer stops with "apply cancelled" and ex
 
 When `--on-error continue` is set, Picklr will attempt to apply all independent resources even if some fail. Resources that depend on a failed resource are automatically skipped. The partial state is always saved.
 
+Pressing Ctrl-C (or sending SIGTERM, as CI does when it cancels a job) during `apply` or `destroy` stops gracefully: no further change starts, the ones in progress finish, the changes made so far are written to state, the lock is released, and Picklr exits with code 1 saying the run was interrupted. Run the command again to make the rest. A second Ctrl-C cancels the changes in progress too, so their results may not be recorded in state; a third ends the process at once.
+
 ### `picklr destroy`
 
 Destroy all managed resources.

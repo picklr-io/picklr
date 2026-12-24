@@ -10,8 +10,14 @@ class Resource extends Core.Resource {
   /// A mapping of arbitrary triggers. Changing these will force a replacement.
   triggers: Mapping<String, String>?
 
+  /// How long creating or replacing the resource takes, to test slow
+  /// resources (for example interrupting an apply). Changing it changes
+  /// nothing else.
+  delay: Duration?
+
   properties = new {
     ["triggers"] = triggers
+    when (delay != null) { ["delay_ms"] = delay.toUnit("ms").value.toInt() }
   }
 }
 

@@ -83,7 +83,9 @@ func logSettings(cmd *cobra.Command, getenv func(string) string) (level, file st
 }
 
 func Execute() error {
-	err := rootCmd.Execute()
+	ctx, release := interruptContext()
+	err := rootCmd.ExecuteContext(ctx)
+	release()
 	// Stop provider plugins before anything else, so none outlives the
 	// command.
 	plugin.CleanupClients()

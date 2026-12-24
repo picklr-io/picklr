@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -361,8 +362,15 @@ func runApply(cmd *cobra.Command, args []string) error {
 		// The resources that were changed are in currentState: a new serial
 		// marks plans saved before this run stale, so they can't redo them.
 		currentState.Serial++
-		_ = stateMgr.Write(ctx, currentState)
-		err = fmt.Errorf("apply failed: %w", err)
+		// Write even when an interrupt cancelled ctx.
+		if werr := stateMgr.Write(context.WithoutCancel(ctx), currentState); werr != nil {
+			fmt.Fprintf(os.Stderr, "Warning: failed to write the partial state: %v\n", werr)
+		}
+		if errors.Is(err, engine.ErrInterrupted) {
+			err = fmt.Errorf("apply %w: the changes made so far are saved in state; run apply again to finish", engine.ErrInterrupted)
+		} else {
+			err = fmt.Errorf("apply failed: %w", err)
+		}
 		if jsonEvents != nil {
 			jsonEvents.result(plan, currentState, err)
 		} else if applyJSON {

@@ -221,6 +221,10 @@ JSON object documents go through `marshalVersioned` (`internal/cli/json_format.g
 
 `apply`/`destroy --json-events` stream JSON lines through `eventStream` (`internal/cli/json_events.go`; `start`, `resource` per `engine.ApplyEvent`, `result`); `startJSONEvents` sets the command's `--json` flag for quiet output, and `renderApplyResultJSON` writes the `result` line while `jsonEvents` is set. A failed `--json` run prints `renderFailedResultJSON` (the `changeLog` the callback recorded).
 
+## Interrupts
+
+`Execute` runs commands with `interruptContext` (`internal/cli/interrupt.go`): the first SIGINT/SIGTERM requests a stop (`engine.WithStop`; apply's between-change checks use `stopErr` and return `engine.ErrInterrupted`), the second cancels the context. Apply and destroy write the partial state with `context.WithoutCancel`. `null_resource` `delay` makes a slow resource for tests (`test/e2e/interrupt_test.go`).
+
 ## Approval
 
 `apply`, `destroy` and `force-unlock` ask through `confirm` (`internal/cli/confirm.go`): only y/yes goes on; a declined prompt is an error (exit 1), and closed stdin returns `errNoAnswer` naming `--auto-approve`. `--json` needs `--auto-approve` (`requireApprovalFlag`), except when applying a saved plan.

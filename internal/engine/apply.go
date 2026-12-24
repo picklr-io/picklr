@@ -142,7 +142,7 @@ func (e *Engine) ApplyPlanWithCallback(ctx context.Context, plan *ir.Plan, state
 	} else {
 		// Single change or empty - apply sequentially
 		for _, change := range createUpdates {
-			if err := ctx.Err(); err != nil {
+			if err := stopErr(ctx); err != nil {
 				return state, fmt.Errorf("apply cancelled: %w", err)
 			}
 			start := time.Now()
@@ -169,7 +169,7 @@ func (e *Engine) ApplyPlanWithCallback(ctx context.Context, plan *ir.Plan, state
 		}
 	} else {
 		for _, change := range deletes {
-			if err := ctx.Err(); err != nil {
+			if err := stopErr(ctx); err != nil {
 				return state, fmt.Errorf("apply cancelled: %w", err)
 			}
 			start := time.Now()
@@ -316,7 +316,7 @@ func (e *Engine) applyParallel(ctx context.Context, changes []*ir.ResourceChange
 			}
 			completedMu.Unlock()
 
-			if err := ctx.Err(); err != nil {
+			if err := stopErr(ctx); err != nil {
 				completedMu.Lock()
 				if firstErr == nil {
 					firstErr = fmt.Errorf("apply cancelled: %w", err)

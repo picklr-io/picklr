@@ -1,0 +1,109 @@
+package e2e
+
+import (
+	"bufio"
+	"bytes"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// slowConfig creates fast, then slow (which takes 3s), then last.
+const slowConfig = `amends "picklr:/Config.pkl"
+import "picklr:/null/Resource.pkl" as Null
+
+resources {
+  new Null.Resource { name = "fast"; triggers { ["v"] = "1" } }
+  new Null.Resource { name = "slow"; dependsOn { "fast" }; delay = 3.s; triggers { ["v"] = "1" } }
+  new Null.Resource { name = "last"; dependsOn { "slow" }; triggers { ["v"] = "1" } }
+}
+`
+
+// interruptApply starts apply, sends signals SIGINTs once slow starts, and
+// returns its output, error and how long it ran after the first signal.
+func interruptApply(t *testing.T, dir string, signals int) (string, error, time.Duration) {
+	t.Helper()
+	cmd := exec.Command(picklrBin, "--no-color", "apply", "--auto-approve")
+	cmd.Dir = dir
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	stdout, err := cmd.StdoutPipe()
+	require.NoError(t, err)
+	require.NoError(t, cmd.Start())
+
+	var out strings.Builder
+	scanner := bufio.NewScanner(stdout)
+	started := false
+	for scanner.Scan() {
+		line := scanner.Text()
+		out.WriteString(line + "\n")
+		if strings.Contains(line, "null_resource.slow: Creating...") {
+			started = true
+			break
+		}
+	}
+	require.True(t, started, out.String())
+	sent := time.Now()
+	for i := 0; i < signals; i++ {
+		require.NoError(t, cmd.Process.Signal(syscall.SIGINT))
+		time.Sleep(200 * time.Millisecond)
+	}
+	rest, _ := io.ReadAll(stdout)
+	out.Write(rest)
+	err = cmd.Wait()
+	return out.String() + stderr.String(), err, time.Since(sent)
+}
+
+// TestInterruptApply checks that one Ctrl-C lets the change in progress
+// finish, records it in state and releases the lock, and that the next
+// apply makes the rest.
+func TestInterruptApply(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	writeConfig(t, dir, slowConfig)
+
+	out, err, _ := interruptApply(t, dir, 1)
+	require.Error(t, err, out)
+	assert.Contains(t, out, "Interrupt received")
+	assert.Contains(t, out, "null_resource.slow: Creation complete")
+	assert.Contains(t, out, "interrupted")
+	assert.NotContains(t, out, "null_resource.last: Creating")
+	assert.NoFileExists(t, filepath.Join(dir, ".picklr", "state.pkl.lock"), "lock released")
+
+	list := mustRun(t, dir, "state", "list")
+	assert.Contains(t, list, "null_resource.fast")
+	assert.Contains(t, list, "null_resource.slow")
+	assert.NotContains(t, list, "null_resource.last")
+
+	out = mustRun(t, dir, "apply", "--auto-approve")
+	assert.Contains(t, out, "1 added")
+}
+
+// TestInterruptApplyTwice checks that a second Ctrl-C cancels the change
+// in progress, and that state and the lock are still handled.
+func TestInterruptApplyTwice(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	writeConfig(t, dir, slowConfig)
+
+	out, err, took := interruptApply(t, dir, 2)
+	require.Error(t, err, out)
+	assert.Contains(t, out, "Second interrupt")
+	assert.Less(t, took, 2500*time.Millisecond, "didn't wait for the slow resource")
+	assert.NoFileExists(t, filepath.Join(dir, ".picklr", "state.pkl.lock"), "lock released")
+
+	list := mustRun(t, dir, "state", "list")
+	assert.Contains(t, list, "null_resource.fast")
+	assert.NotContains(t, list, "null_resource.slow")
+
+	_, err = os.Stat(filepath.Join(dir, ".picklr", "state.pkl"))
+	require.NoError(t, err)
+}

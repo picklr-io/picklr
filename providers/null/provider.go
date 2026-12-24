@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
 )
@@ -78,6 +79,14 @@ func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyRe
 		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
 	}
 
+	if desired.DelayMs > 0 {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(time.Duration(desired.DelayMs) * time.Millisecond):
+		}
+	}
+
 	state := State{
 		Triggers: desired.Triggers,
 	}
@@ -114,6 +123,7 @@ func (p *Provider) Delete(ctx context.Context, req *pb.DeleteRequest) (*pb.Delet
 // Internal structs for JSON handling
 type Config struct {
 	Triggers map[string]string `json:"triggers"`
+	DelayMs  int64             `json:"delay_ms,omitempty"`
 }
 
 type State struct {

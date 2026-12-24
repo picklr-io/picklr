@@ -239,6 +239,7 @@ picklr state push state.pkl       # Replace the state with a file (--force for a
 picklr state migrate              # Copy state to the backend main.pkl now names (--force to overwrite)
 picklr state backups              # Backups of the current workspace's state, newest first (--json)
 picklr state restore 12           # Make backup 12 the current state, under a new serial (--auto-approve; --force for another lineage)
+picklr state rekey                # Re-encrypt state and backups: old key in PICKLR_STATE_ENCRYPTION_KEY_OLD, new in PICKLR_STATE_ENCRYPTION_KEY (--decrypt, --auto-approve)
 picklr state replace-provider file files  # Record provider "files" instead of "file" (--dry-run, --auto-approve, --json)
 ```
 

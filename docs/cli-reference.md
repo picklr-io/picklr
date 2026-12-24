@@ -139,10 +139,10 @@ Available console commands:
 Inspect and change state in the configured backend.
 
 ```bash
-picklr state list                 # Resources in state
-picklr state show <address>       # One resource's inputs and outputs
+picklr state list                 # Resources in state, then data sources read
+picklr state show <address>       # One resource's (or data source's) inputs and outputs
 picklr state list --json          # Addresses, types, names and providers as JSON
-picklr state show <address> --json  # One resource as JSON (sensitive values masked)
+picklr state show <address> --json  # One resource as JSON (sensitive values masked); data sources have "mode": "data"
 picklr state mv <from> <to>       # Rename a resource's address, keeping the resource; dependents' references follow
 picklr state rm <address>         # Forget a resource (does not destroy it)
 picklr state pull > state.pkl     # Print the state

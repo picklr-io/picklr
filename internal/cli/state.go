@@ -68,6 +68,8 @@ type stateResourceJSON struct {
 	Outputs      map[string]any `json:"outputs,omitempty"`
 	Dependencies []string       `json:"dependencies,omitempty"`
 	Sensitive    []string       `json:"sensitive,omitempty"`
+	// Mode is "data" for a data source's read, empty for a resource.
+	Mode string `json:"mode,omitempty"`
 }
 
 // stringKeyed converts Pkl-decoded nested maps so they marshal as JSON.
@@ -108,26 +110,50 @@ func runStateList(cmd *cobra.Command, args []string) error {
 	}
 
 	if stateJSON {
-		list := make([]stateResourceJSON, 0, len(s.Resources))
+		list := make([]stateResourceJSON, 0, len(s.Resources)+len(s.Data))
 		for _, res := range s.Resources {
 			list = append(list, stateResourceJSON{Address: res.Address(), Type: res.Type, Name: res.Name, Provider: res.Provider})
+		}
+		for _, d := range s.Data {
+			list = append(list, stateResourceJSON{Address: d.Address(), Type: d.Type, Name: d.Name, Provider: d.Provider, Mode: "data"})
 		}
 		return printJSON(list)
 	}
 
-	if len(s.Resources) == 0 {
+	if len(s.Resources) == 0 && len(s.Data) == 0 {
 		fmt.Println("No resources in state.")
 		return nil
 	}
 
 	fmt.Printf("State version: %d, serial: %d, lineage: %s\n\n", s.Version, s.Serial, s.Lineage)
 	for _, res := range s.Resources {
-		addr := fmt.Sprintf("%s.%s", res.Type, res.Name)
-		fmt.Printf("  %s (provider: %s)\n", addr, res.Provider)
+		fmt.Printf("  %s (provider: %s)\n", res.Address(), res.Provider)
 	}
-	fmt.Printf("\nTotal: %d resource(s)\n", len(s.Resources))
+	for _, d := range s.Data {
+		fmt.Printf("  %s (data source, provider: %s)\n", d.Address(), d.Provider)
+	}
+	if len(s.Data) > 0 {
+		fmt.Printf("\nTotal: %d resource(s), %d data source(s)\n", len(s.Resources), len(s.Data))
+	} else {
+		fmt.Printf("\nTotal: %d resource(s)\n", len(s.Resources))
+	}
 
 	return nil
+}
+
+// findInState returns the resource, or else the data source read, at addr.
+func findInState(s *ir.State, addr string) (res *ir.ResourceState, isData bool) {
+	for _, r := range s.Resources {
+		if r.Address() == addr {
+			return r, false
+		}
+	}
+	for _, d := range s.Data {
+		if d.Address() == addr {
+			return d, true
+		}
+	}
+	return nil, false
 }
 
 func runStateShow(cmd *cobra.Command, args []string) error {
@@ -142,55 +168,54 @@ func runStateShow(cmd *cobra.Command, args []string) error {
 	}
 
 	target := args[0]
-	if stateJSON {
-		for _, res := range s.Resources {
-			if res.Address() == target {
-				m := maskedResourceState(res)
-				return printJSON(stateResourceJSON{
-					Address: m.Address(), Type: m.Type, Name: m.Name, Provider: m.Provider,
-					Inputs:       stringKeyed(m.Inputs),
-					Outputs:      stringKeyed(m.Outputs),
-					Dependencies: m.Dependencies, Sensitive: m.Sensitive,
-				})
-			}
-		}
+	res, isData := findInState(s, target)
+	if res == nil {
 		return fmt.Errorf("resource %s not found in state", target)
 	}
-	for _, res := range s.Resources {
-		addr := fmt.Sprintf("%s.%s", res.Type, res.Name)
-		if addr == target {
-			fmt.Printf("# %s\n", addr)
-			fmt.Printf("  provider = %s\n", res.Provider)
-			fmt.Printf("  type     = %s\n", res.Type)
-			fmt.Printf("  name     = %s\n", res.Name)
+	if stateJSON {
+		m := maskedResourceState(res)
+		out := stateResourceJSON{
+			Address: m.Address(), Type: m.Type, Name: m.Name, Provider: m.Provider,
+			Inputs:       stringKeyed(m.Inputs),
+			Outputs:      stringKeyed(m.Outputs),
+			Dependencies: m.Dependencies, Sensitive: m.Sensitive,
+		}
+		if isData {
+			out.Mode = "data"
+		}
+		return printJSON(out)
+	}
 
-			if len(res.Inputs) > 0 {
-				fmt.Println("\n  Inputs:")
-				inputs := maskValues(res.Inputs, res.Sensitive)
-				for _, k := range sortedKeys(inputs) {
-					v := inputs[k]
-					fmt.Printf("    %s = %s\n", k, formatValue(v))
-				}
-			}
+	if isData {
+		fmt.Printf("# %s (data source)\n", res.Address())
+	} else {
+		fmt.Printf("# %s\n", res.Address())
+	}
+	fmt.Printf("  provider = %s\n", res.Provider)
+	fmt.Printf("  type     = %s\n", res.Type)
+	fmt.Printf("  name     = %s\n", res.Name)
 
-			if len(res.Outputs) > 0 {
-				fmt.Println("\n  Outputs:")
-				outputs := maskValues(res.Outputs, res.Sensitive)
-				for _, k := range sortedKeys(outputs) {
-					v := outputs[k]
-					fmt.Printf("    %s = %s\n", k, formatValue(v))
-				}
-			}
-
-			if res.InputsHash != "" {
-				fmt.Printf("\n  inputs_hash = %s\n", res.InputsHash)
-			}
-
-			return nil
+	if len(res.Inputs) > 0 {
+		fmt.Println("\n  Inputs:")
+		inputs := maskValues(res.Inputs, res.Sensitive)
+		for _, k := range sortedKeys(inputs) {
+			fmt.Printf("    %s = %s\n", k, formatValue(inputs[k]))
 		}
 	}
 
-	return fmt.Errorf("resource %s not found in state", target)
+	if len(res.Outputs) > 0 {
+		fmt.Println("\n  Outputs:")
+		outputs := maskValues(res.Outputs, res.Sensitive)
+		for _, k := range sortedKeys(outputs) {
+			fmt.Printf("    %s = %s\n", k, formatValue(outputs[k]))
+		}
+	}
+
+	if res.InputsHash != "" && !isData {
+		fmt.Printf("\n  inputs_hash = %s\n", res.InputsHash)
+	}
+
+	return nil
 }
 
 func runStateMv(cmd *cobra.Command, args []string) error {

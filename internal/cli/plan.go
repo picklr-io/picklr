@@ -1,10 +1,13 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/picklr-io/picklr/internal/engine"
 	"github.com/picklr-io/picklr/internal/eval"
@@ -40,6 +43,7 @@ func init() {
 	planCmd.Flags().BoolVar(&planRefresh, "refresh", false, "Refresh state before planning")
 	planCmd.Flags().StringToStringVarP(&planProps, "prop", "D", nil, "Set external properties (format: key=value)")
 	planCmd.Flags().StringSliceVar(&replace, "replace", nil, "Plan a replacement of this resource even if its configuration is unchanged (can be specified multiple times)")
+	planCmd.Flags().BoolVar(&planRefreshOnly, "refresh-only", false, "Show what changed outside Picklr and plan only recording it in state, with no resource changes")
 	planCmd.Flags().BoolVar(&planDestroy, "destroy", false, "Plan destroying every resource in state (or the --target resources and their dependents)")
 	planCmd.Flags().BoolVar(&planDetailed, "detailed-exitcode", false, "Exit 0 when there are no changes, 1 on an error, 2 when there are changes")
 }
@@ -53,7 +57,35 @@ func planExit(plan *ir.Plan) error {
 	return nil
 }
 
-var planDestroy bool
+var planDestroy, planRefreshOnly bool
+
+// refreshOnlyPlan reads every resource and data source in st (a copy is
+// refreshed) and returns a plan that records what was found, printing each
+// result to w.
+func refreshOnlyPlan(ctx context.Context, st *ir.State, registry *provider.Registry, w io.Writer) (*ir.Plan, error) {
+	// Refreshing replaces a resource's inputs and outputs rather than
+	// changing them, so copying each resource keeps st as it was.
+	refreshed := *st
+	refreshed.Resources = make([]*ir.ResourceState, len(st.Resources))
+	for i, r := range st.Resources {
+		c := *r
+		refreshed.Resources[i] = &c
+	}
+	refreshed.Data = append([]*ir.ResourceState(nil), st.Data...)
+	res := refreshAll(ctx, &refreshed, registry, w)
+	serial := st.Serial
+	return &ir.Plan{
+		Metadata: &ir.PlanMetadata{
+			Timestamp:    time.Now().UTC().Format(time.RFC3339),
+			StateLineage: st.Lineage,
+			StateSerial:  &serial,
+		},
+		Summary:        &ir.PlanSummary{},
+		RefreshOnly:    true,
+		RefreshedState: &refreshed,
+		Drifted:        res.changed,
+	}, nil
+}
 
 // destroyConfig is the configuration a destroy plans against: no resources,
 // data sources or outputs, with cfg's provider and backend settings.
@@ -113,6 +145,9 @@ func runPlan(cmd *cobra.Command, args []string) error {
 	if !planJSON {
 		fmt.Println("OK")
 	}
+	if planRefreshOnly && (planDestroy || len(replace) > 0 || len(targets) > 0) {
+		return fmt.Errorf("--refresh-only can't be used with --destroy, --replace or --target")
+	}
 	if planDestroy {
 		if len(replace) > 0 {
 			return fmt.Errorf("--replace can't be used with --destroy")
@@ -138,6 +173,35 @@ func runPlan(cmd *cobra.Command, args []string) error {
 	// Also load providers for resources in state (needed for DELETE planning)
 	if err := loadStateProviders(registry, currentState); err != nil {
 		return err
+	}
+
+	if planRefreshOnly {
+		if err := registry.Configure(ctx, engine.ProviderSettings(cfg, currentState)); err != nil {
+			return err
+		}
+		var w io.Writer = os.Stdout
+		if planJSON {
+			w = io.Discard
+		} else {
+			fmt.Println("\nReading every resource for changes made outside Picklr...")
+		}
+		plan, err := refreshOnlyPlan(ctx, currentState, registry, w)
+		if err != nil {
+			return err
+		}
+		if planJSON {
+			if err := renderPlanJSON(plan, cliOutput()); err != nil {
+				return err
+			}
+		} else if plan.HasChanges() {
+			fmt.Printf("\nApplying this plan records the %d change(s) above in state; it changes no resources.\n", len(plan.Drifted))
+		} else {
+			fmt.Println("\nNo changes. State matches the infrastructure.")
+		}
+		if err := savePlan(plan, !planJSON); err != nil {
+			return err
+		}
+		return planExit(plan)
 	}
 
 	// 3.5 Auto-refresh if requested

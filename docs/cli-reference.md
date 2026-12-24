@@ -55,6 +55,7 @@ picklr plan --replace aws:EC2.Instance.web  # Plan replacing a resource that has
 | `-o, --out <file>` | Save the plan to apply later with `picklr apply <file>` (also with `--json`) |
 | `--replace <address>` | Plan a replacement of the resource even though its configuration is unchanged (repeatable). Resources referencing it are planned again, as for any replacement. Unlike `picklr taint`, nothing is written to state |
 | `--detailed-exitcode` | Exit 0 when there are no changes, 1 on an error and 2 when the plan has changes |
+| `--refresh-only` | Read every resource and data source and show what changed outside Picklr, planning no resource changes. Applying the plan (saved with `-o`, or `apply --refresh-only`) records what was found in state. Exit code 2 with `--detailed-exitcode` when something changed |
 | `--destroy` | Plan destroying every resource in state, or the `--target` resources and what depends on them. Save it with `-o` and run it later with `picklr apply <file>` |
 | `-D key=value` | Set external properties passed to the PKL configuration |
 
@@ -75,6 +76,7 @@ A saved plan was reviewed when it was made (`picklr show saved-plan.json` shows 
 |------|-------------|
 | `--auto-approve` | Skip interactive confirmation |
 | `--refresh` | Refresh state before applying |
+| `--refresh-only` | Show what changed outside Picklr and, once confirmed, record it in state without changing any resource (a reviewed `picklr refresh`) |
 | `--json` | Output results in JSON format |
 | `--on-error <mode>` | Error handling: `fail` (default, stop on first error) or `continue` (apply remaining resources) |
 | `--parallelism <n>` | Run at most n resource operations at once (default 10; `1` runs them one at a time) |

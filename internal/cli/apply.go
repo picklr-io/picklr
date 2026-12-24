@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -11,6 +13,7 @@ import (
 	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/picklr-io/picklr/internal/provider"
+	"github.com/picklr-io/picklr/internal/state"
 	"github.com/spf13/cobra"
 )
 
@@ -37,6 +40,7 @@ func init() {
 	applyCmd.Flags().BoolVar(&applyAutoApprove, "auto-approve", false, "Skip interactive approval of plan before applying")
 	applyCmd.Flags().StringToStringVarP(&applyProperties, "prop", "D", nil, "Set external properties (format: key=value)")
 	applyCmd.Flags().BoolVar(&applyJSON, "json", false, "Output in JSON format")
+	applyCmd.Flags().BoolVar(&applyRefreshOnly, "refresh-only", false, "Record changes made outside Picklr in state, changing no resources")
 	applyCmd.Flags().BoolVar(&applyRefresh, "refresh", false, "Refresh state before applying")
 	applyCmd.Flags().StringSliceVar(&replace, "replace", nil, "Replace this resource even if its configuration is unchanged (can be specified multiple times)")
 	applyCmd.Flags().IntVar(&applyParallelism, "parallelism", 10, "Run at most this many resource operations at once")
@@ -139,6 +143,9 @@ func runApply(cmd *cobra.Command, args []string) error {
 		if err := engine.CheckPlanFresh(plan, currentState); err != nil {
 			return err
 		}
+		if plan.RefreshOnly {
+			return recordRefresh(ctx, stateMgr, plan, currentState)
+		}
 
 		// Load providers referenced by the plan changes
 		providersSeen := make(map[string]bool)
@@ -163,6 +170,41 @@ func runApply(cmd *cobra.Command, args []string) error {
 		}
 		if err := loadStateProviders(registry, currentState); err != nil {
 			return err
+		}
+
+		if applyRefreshOnly {
+			if len(replace) > 0 || len(targets) > 0 {
+				return fmt.Errorf("--refresh-only can't be used with --replace or --target")
+			}
+			if err := registry.Configure(ctx, engine.ProviderSettings(cfg, currentState)); err != nil {
+				return err
+			}
+			var w io.Writer = os.Stdout
+			if applyJSON {
+				w = io.Discard
+			} else {
+				fmt.Println("\nReading every resource for changes made outside Picklr...")
+			}
+			plan, err := refreshOnlyPlan(ctx, currentState, registry, w)
+			if err != nil {
+				return err
+			}
+			if !plan.HasChanges() {
+				if !applyJSON {
+					fmt.Println("\nNo changes. State matches the infrastructure.")
+				}
+				return nil
+			}
+			if !applyAutoApprove && !applyJSON {
+				fmt.Printf("\nRecord these %d change(s) in state? No resources will change. (y/n): ", len(plan.Drifted))
+				var response string
+				fmt.Scanln(&response)
+				if response != "y" && response != "yes" {
+					fmt.Println("Apply cancelled.")
+					return nil
+				}
+			}
+			return recordRefresh(ctx, stateMgr, plan, currentState)
 		}
 
 		// Auto-refresh if requested
@@ -312,5 +354,29 @@ func runApply(cmd *cobra.Command, args []string) error {
 		}
 	}
 
+	return nil
+}
+
+var applyRefreshOnly bool
+
+// recordRefresh writes the state a refresh-only plan found.
+func recordRefresh(ctx context.Context, stateMgr state.Backend, plan *ir.Plan, current *ir.State) error {
+	if plan.RefreshedState == nil {
+		return fmt.Errorf("refresh-only plan has no refreshed state")
+	}
+	if !plan.HasChanges() {
+		if !applyJSON {
+			fmt.Println("No changes. State matches the infrastructure.")
+		}
+		return nil
+	}
+	next := *plan.RefreshedState
+	next.Serial = current.Serial + 1
+	if err := stateMgr.Write(ctx, &next); err != nil {
+		return fmt.Errorf("failed to write state: %w", err)
+	}
+	if !applyJSON {
+		fmt.Printf("\nRefresh recorded: %d change(s) written to state.\n", len(plan.Drifted))
+	}
 	return nil
 }

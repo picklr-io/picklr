@@ -1,13 +1,16 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"reflect"
 
 	"github.com/picklr-io/picklr/internal/engine"
 	"github.com/picklr-io/picklr/internal/eval"
+	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/picklr-io/picklr/internal/provider"
 	"github.com/spf13/cobra"
 )
@@ -64,75 +67,8 @@ func runRefresh(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	fmt.Printf("Refreshing %d resource(s)...\n\n", len(currentState.Resources))
-
-	drifted := 0
-	deleted := 0
-
-	kept := currentState.Resources[:0]
-	for _, res := range currentState.Resources {
-		addr := fmt.Sprintf("%s.%s", res.Type, res.Name)
-		prov, err := registry.Get(res.Provider)
-		if err != nil {
-			fmt.Printf("  %s: SKIP (provider %s not available)\n", addr, res.Provider)
-			kept = append(kept, res)
-			continue
-		}
-
-		d, err := refreshResource(ctx, res, prov)
-		if err != nil {
-			fmt.Printf("  %s: ERROR (%v)\n", addr, err)
-			kept = append(kept, res)
-			continue
-		}
-
-		switch {
-		case d.Deleted:
-			fmt.Printf("  %s%s: DELETED (no longer exists; removed from state, so the next plan recreates it)%s\n", colorize("\033[31m"), addr, colorize("\033[0m"))
-			deleted++
-			continue
-		case len(d.Attributes) > 0:
-			fmt.Printf("  %s%s: DRIFTED (the next plan restores the configuration)%s\n", colorize("\033[33m"), addr, colorize("\033[0m"))
-			for _, a := range d.Attributes {
-				fmt.Printf("      %s: %s -> %s\n", a.Name, formatValue(a.Recorded), formatValue(a.Live))
-			}
-			drifted++
-		case d.Outputs:
-			fmt.Printf("  %s%s: DRIFTED (state updated)%s\n", colorize("\033[33m"), addr, colorize("\033[0m"))
-			drifted++
-		default:
-			fmt.Printf("  %s: OK\n", addr)
-		}
-		kept = append(kept, res)
-	}
-
-	currentState.Resources = kept
-
-	// Data sources are read again with the settings state recorded.
-	reread := 0
-	if len(currentState.Data) > 0 {
-		eng := engine.NewEngine(registry)
-		fmt.Printf("\nReading %d data source(s)...\n\n", len(currentState.Data))
-		for i, d := range currentState.Data {
-			addr := d.Address()
-			read, err := eng.RereadData(ctx, d)
-			if err != nil {
-				fmt.Printf("  %s: ERROR (%v)\n", addr, err)
-				continue
-			}
-			changes := outputChanges(d.Outputs, read.Outputs)
-			if len(changes) == 0 {
-				fmt.Printf("  %s: OK\n", addr)
-				continue
-			}
-			fmt.Printf("  %s%s: CHANGED (state updated; the next plan uses the new values)%s\n", colorize("\033[33m"), addr, colorize("\033[0m"))
-			for _, k := range changes {
-				fmt.Printf("      %s: %s -> %s\n", k, formatValue(d.Outputs[k]), formatValue(read.Outputs[k]))
-			}
-			currentState.Data[i] = read
-			reread++
-		}
-	}
+	res := refreshAll(ctx, currentState, registry, os.Stdout)
+	drifted, deleted, reread := res.drifted, res.deleted, res.reread
 
 	// Write updated state
 	if drifted > 0 || deleted > 0 || reread > 0 {
@@ -177,4 +113,90 @@ func normalizeJSON(v any) any {
 	var out any
 	_ = json.Unmarshal(data, &out)
 	return out
+}
+
+// refreshResult counts what refreshAll found.
+type refreshResult struct {
+	drifted, deleted, reread int
+	// changed lists the addresses that drifted, were deleted or read
+	// something new.
+	changed []string
+}
+
+// refreshAll reads every resource and data source in st from its provider,
+// updating st in place and printing what each one found.
+func refreshAll(ctx context.Context, st *ir.State, registry *provider.Registry, w io.Writer) refreshResult {
+	fmt.Fprintf(w, "Refreshing %d resource(s)...\n\n", len(st.Resources))
+
+	var r refreshResult
+
+	kept := st.Resources[:0]
+	for _, res := range st.Resources {
+		addr := fmt.Sprintf("%s.%s", res.Type, res.Name)
+		prov, err := registry.Get(res.Provider)
+		if err != nil {
+			fmt.Fprintf(w, "  %s: SKIP (provider %s not available)\n", addr, res.Provider)
+			kept = append(kept, res)
+			continue
+		}
+
+		d, err := refreshResource(ctx, res, prov)
+		if err != nil {
+			fmt.Fprintf(w, "  %s: ERROR (%v)\n", addr, err)
+			kept = append(kept, res)
+			continue
+		}
+
+		switch {
+		case d.Deleted:
+			fmt.Fprintf(w, "  %s%s: DELETED (no longer exists; removed from state, so the next plan recreates it)%s\n", colorize("\033[31m"), addr, colorize("\033[0m"))
+			r.deleted++
+			r.changed = append(r.changed, addr)
+			continue
+		case len(d.Attributes) > 0:
+			fmt.Fprintf(w, "  %s%s: DRIFTED (the next plan restores the configuration)%s\n", colorize("\033[33m"), addr, colorize("\033[0m"))
+			for _, a := range d.Attributes {
+				fmt.Fprintf(w, "      %s: %s -> %s\n", a.Name, formatValue(a.Recorded), formatValue(a.Live))
+			}
+			r.drifted++
+			r.changed = append(r.changed, addr)
+		case d.Outputs:
+			fmt.Fprintf(w, "  %s%s: DRIFTED (state updated)%s\n", colorize("\033[33m"), addr, colorize("\033[0m"))
+			r.drifted++
+			r.changed = append(r.changed, addr)
+		default:
+			fmt.Fprintf(w, "  %s: OK\n", addr)
+		}
+		kept = append(kept, res)
+	}
+
+	st.Resources = kept
+
+	// Data sources are read again with the settings state recorded.
+	if len(st.Data) > 0 {
+		eng := engine.NewEngine(registry)
+		fmt.Fprintf(w, "\nReading %d data source(s)...\n\n", len(st.Data))
+		for i, d := range st.Data {
+			addr := d.Address()
+			read, err := eng.RereadData(ctx, d)
+			if err != nil {
+				fmt.Fprintf(w, "  %s: ERROR (%v)\n", addr, err)
+				continue
+			}
+			changes := outputChanges(d.Outputs, read.Outputs)
+			if len(changes) == 0 {
+				fmt.Fprintf(w, "  %s: OK\n", addr)
+				continue
+			}
+			fmt.Fprintf(w, "  %s%s: CHANGED (state updated; the next plan uses the new values)%s\n", colorize("\033[33m"), addr, colorize("\033[0m"))
+			for _, k := range changes {
+				fmt.Fprintf(w, "      %s: %s -> %s\n", k, formatValue(d.Outputs[k]), formatValue(read.Outputs[k]))
+			}
+			st.Data[i] = read
+			r.reread++
+			r.changed = append(r.changed, addr)
+		}
+	}
+
+	return r
 }

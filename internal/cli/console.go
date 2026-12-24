@@ -81,10 +81,13 @@ func runConsole(cmd *cobra.Command, args []string) error {
 			fmt.Println("  state              - Show state summary")
 			fmt.Println("  state.resources    - List all resources in state")
 			fmt.Println("  state.outputs      - Show all state outputs")
-			fmt.Println("  resource <addr>    - Show a specific resource")
+			fmt.Println("  state.data         - List all data sources in state")
+			fmt.Println("  resource <addr>    - Show a specific resource or data source")
+			fmt.Println("  data <addr>        - Show a specific data source")
 			fmt.Println("  output <name>      - Show a specific output")
 			fmt.Println("  config             - Show config summary")
 			fmt.Println("  config.resources   - List all resources in config")
+			fmt.Println("  config.data        - List all data sources in config")
 			fmt.Println("  json <expression>  - Output as JSON")
 			fmt.Println("  exit / quit        - Exit the console")
 
@@ -93,6 +96,7 @@ func runConsole(cmd *cobra.Command, args []string) error {
 			fmt.Printf("Serial:    %d\n", currentState.Serial)
 			fmt.Printf("Lineage:   %s\n", currentState.Lineage)
 			fmt.Printf("Resources: %d\n", len(currentState.Resources))
+			fmt.Printf("Data:      %d\n", len(currentState.Data))
 			fmt.Printf("Outputs:   %d\n", len(currentState.Outputs))
 
 		case "state.resources":
@@ -101,6 +105,15 @@ func runConsole(cmd *cobra.Command, args []string) error {
 			} else {
 				for _, res := range currentState.Resources {
 					fmt.Printf("  %s.%s (provider: %s)\n", res.Type, res.Name, res.Provider)
+				}
+			}
+
+		case "state.data":
+			if len(currentState.Data) == 0 {
+				fmt.Println("No data sources in state.")
+			} else {
+				for _, d := range currentState.Data {
+					fmt.Printf("  %s (provider: %s)\n", d.Address(), d.Provider)
 				}
 			}
 
@@ -113,25 +126,23 @@ func runConsole(cmd *cobra.Command, args []string) error {
 				}
 			}
 
-		case "resource":
+		case "resource", "data":
 			if len(parts) < 2 {
-				fmt.Println("Usage: resource <address>")
+				fmt.Printf("Usage: %s <address>\n", command)
 				continue
 			}
 			addr := parts[1]
-			found := false
-			for _, res := range currentState.Resources {
-				resAddr := fmt.Sprintf("%s.%s", res.Type, res.Name)
-				if resAddr == addr {
-					data, _ := json.MarshalIndent(maskedResourceState(res), "", "  ")
-					fmt.Println(string(data))
-					found = true
-					break
+			res, isData := findInState(currentState, addr)
+			if res == nil || (command == "data" && !isData) {
+				if command == "data" {
+					fmt.Printf("Data source %s not found in state.\n", addr)
+				} else {
+					fmt.Printf("Resource %s not found in state.\n", addr)
 				}
+				continue
 			}
-			if !found {
-				fmt.Printf("Resource %s not found in state.\n", addr)
-			}
+			data, _ := json.MarshalIndent(maskedResourceState(res), "", "  ")
+			fmt.Println(string(data))
 
 		case "output":
 			if len(parts) < 2 {
@@ -150,6 +161,7 @@ func runConsole(cmd *cobra.Command, args []string) error {
 				fmt.Println("No configuration loaded.")
 			} else {
 				fmt.Printf("Resources: %d\n", len(cfg.Resources))
+				fmt.Printf("Data:      %d\n", len(cfg.Data))
 				fmt.Printf("Outputs:   %d\n", len(cfg.Outputs))
 			}
 
@@ -161,6 +173,17 @@ func runConsole(cmd *cobra.Command, args []string) error {
 			} else {
 				for _, res := range cfg.Resources {
 					fmt.Printf("  %s.%s (provider: %s)\n", res.Type, res.Name, res.Provider)
+				}
+			}
+
+		case "config.data":
+			if cfg == nil {
+				fmt.Println("No configuration loaded.")
+			} else if len(cfg.Data) == 0 {
+				fmt.Println("No data sources in config.")
+			} else {
+				for _, d := range cfg.Data {
+					fmt.Printf("  %s.%s (provider: %s)\n", d.Type, d.Name, d.Provider)
 				}
 			}
 
@@ -176,6 +199,9 @@ func runConsole(cmd *cobra.Command, args []string) error {
 				fmt.Println(string(data))
 			case "state.resources":
 				data, _ := json.MarshalIndent(maskedState(currentState).Resources, "", "  ")
+				fmt.Println(string(data))
+			case "state.data":
+				data, _ := json.MarshalIndent(maskedState(currentState).Data, "", "  ")
 				fmt.Println(string(data))
 			case "state.outputs":
 				data, _ := json.MarshalIndent(maskedState(currentState).Outputs, "", "  ")

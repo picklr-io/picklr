@@ -101,13 +101,18 @@ func maskedPlan(plan *ir.Plan) *ir.Plan {
 // maskedResourceState returns a copy of res with its sensitive inputs
 // masked, and outputs of the same name, which providers often echo.
 func maskedResourceState(res *ir.ResourceState) *ir.ResourceState {
-	if len(res.Sensitive) == 0 {
-		return res
-	}
 	c := *res
-	c.Inputs = maskValues(res.Inputs, res.Sensitive)
-	c.Outputs = maskValues(res.Outputs, res.Sensitive)
+	c.Inputs = friendlyMap(maskValues(res.Inputs, res.Sensitive))
+	c.Outputs = friendlyMap(maskValues(res.Outputs, res.Sensitive))
 	return &c
+}
+
+// friendlyMap converts nested Pkl maps in m so it marshals as JSON.
+func friendlyMap(m map[string]any) map[string]any {
+	if m == nil {
+		return nil
+	}
+	return jsonFriendly(m).(map[string]any)
 }
 
 // maskedState returns a copy of s for display, with sensitive inputs masked.
@@ -120,6 +125,12 @@ func maskedState(s *ir.State) *ir.State {
 	c.Resources = make([]*ir.ResourceState, len(s.Resources))
 	for i, r := range s.Resources {
 		c.Resources[i] = maskedResourceState(r)
+	}
+	if s.Data != nil {
+		c.Data = make([]*ir.ResourceState, len(s.Data))
+		for i, d := range s.Data {
+			c.Data[i] = maskedResourceState(d)
+		}
 	}
 	return &c
 }

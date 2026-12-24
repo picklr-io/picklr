@@ -3,7 +3,9 @@ package e2e
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -59,6 +61,21 @@ outputs { ["version"] = settings.output("version") }
 	assert.Contains(t, out, "0 data source(s) changed")
 	out = mustRun(t, dir, "plan")
 	assert.Contains(t, out, "No changes")
+	out = mustRun(t, dir, "show")
+	assert.Contains(t, out, "Data sources: 1")
+	assert.Contains(t, out, "# null_data.settings (data source)")
+	out = mustRun(t, dir, "show", "--json")
+	assert.Contains(t, out, `"Data": [`)
+	console := exec.Command(picklrBin, "--no-color", "console")
+	console.Dir = dir
+	console.Stdin = strings.NewReader("state\nstate.data\ndata null_data.settings\ndata null_resource.app\nresource null_data.settings\nconfig.data\njson state.data\nexit\n")
+	cout, err := console.CombinedOutput()
+	require.NoError(t, err, string(cout))
+	assert.Contains(t, string(cout), "Data:      1")
+	assert.Contains(t, string(cout), "null_data.settings (provider: null)")
+	assert.Contains(t, string(cout), `"version": "1"`)
+	assert.Contains(t, string(cout), "Data source null_resource.app not found in state.")
+	assert.NotContains(t, string(cout), "Resource null_data.settings not found")
 
 	// A new result is a change to what uses it.
 	writeConfig(t, dir, fmt.Sprintf(cfg, "2", "", ""))

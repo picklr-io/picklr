@@ -164,6 +164,10 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 	}
 
 	// 5. Build target set (if targets specified, include their dependencies)
+	targets, err = expandTargets(targets, cfg.Resources, state)
+	if err != nil {
+		return nil, err
+	}
 	var targetSet map[string]bool
 	if len(targets) > 0 {
 		targetSet = make(map[string]bool)

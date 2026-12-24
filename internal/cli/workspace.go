@@ -63,6 +63,23 @@ func init() {
 	workspaceCmd.AddCommand(workspaceDeleteCmd)
 	workspaceCmd.AddCommand(workspaceShowCmd)
 	workspaceDeleteCmd.Flags().BoolVarP(&workspaceDeleteForce, "force", "f", false, "Delete the workspace even if its state still has resources")
+	workspaceListCmd.Flags().BoolVar(&workspaceJSON, "json", false, "Print the workspaces and the current one as JSON")
+	workspaceShowCmd.Flags().BoolVar(&workspaceJSON, "json", false, "Print the current workspace and what selected it as JSON")
+}
+
+// workspaceJSON is workspace list/show --json.
+var workspaceJSON bool
+
+// workspaceSource says what selected the current workspace: "env"
+// (PICKLR_WORKSPACE), "file" (.picklr/workspace) or "default".
+func workspaceSource() string {
+	if envWorkspace() != "" {
+		return "env"
+	}
+	if data, err := os.ReadFile(workspaceFile()); err == nil && strings.TrimSpace(string(data)) != "" {
+		return "file"
+	}
+	return "default"
 }
 
 func picklrDir() string {
@@ -146,6 +163,16 @@ func runWorkspaceList(cmd *cobra.Command, args []string) error {
 	}
 
 	current := currentWorkspace()
+	if workspaceJSON {
+		if workspaces == nil {
+			workspaces = []string{}
+		}
+		return printJSON(struct {
+			Workspaces []string `json:"workspaces"`
+			Current    string   `json:"current"`
+			Source     string   `json:"selected_by"`
+		}{workspaces, current, workspaceSource()})
+	}
 	for _, ws := range workspaces {
 		if ws == current {
 			fmt.Printf("* %s\n", ws)
@@ -290,6 +317,12 @@ func runWorkspaceDelete(cmd *cobra.Command, args []string) (err error) {
 }
 
 func runWorkspaceShow(cmd *cobra.Command, args []string) error {
+	if workspaceJSON {
+		return printJSON(struct {
+			Name   string `json:"name"`
+			Source string `json:"selected_by"`
+		}{currentWorkspace(), workspaceSource()})
+	}
 	fmt.Println(currentWorkspace())
 	if envWorkspace() != "" {
 		fmt.Fprintf(os.Stderr, "(selected by %s)\n", workspaceEnv)

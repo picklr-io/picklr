@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 
 	"github.com/picklr-io/picklr/internal/eval"
@@ -13,6 +14,7 @@ var (
 	targets  []string
 	replace  []string
 	logLevel string
+	chdir    string
 )
 
 var rootCmd = &cobra.Command{
@@ -30,6 +32,13 @@ It provides a clean, deterministic way to manage cloud infrastructure with:
 	SilenceErrors: true,
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		cmd.SilenceUsage = true
+		// --chdir comes first: everything after it, prop files included,
+		// resolves relative paths in the new directory.
+		if chdir != "" {
+			if err := os.Chdir(chdir); err != nil {
+				return fmt.Errorf("--chdir: %w", err)
+			}
+		}
 		logging.Init(logLevel)
 		noColor = resolveColor(os.Getenv, isTerminal(os.Stdout))
 		if err := checkLockFlags(); err != nil {
@@ -49,6 +58,7 @@ func Execute() error {
 
 func init() {
 	eval.PicklrVersion = resolvedVersion()
+	rootCmd.PersistentFlags().StringVar(&chdir, "chdir", "", "Switch to this directory before running the command; main.pkl, .picklr and every relative path are found there")
 	rootCmd.PersistentFlags().BoolVar(&noColor, "no-color", false, "Disable color output (also NO_COLOR; color is on only when output is a terminal, or with FORCE_COLOR)")
 	rootCmd.PersistentFlags().StringSliceVar(&targets, "target", nil, "Restrict operations to specific resources (can be specified multiple times)")
 	rootCmd.PersistentFlags().StringToStringVarP(&propFlags, "prop", "D", nil, "Set an external property read with read(\"prop:<key>\") (format: key=value; repeatable)")

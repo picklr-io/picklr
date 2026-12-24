@@ -145,7 +145,7 @@ func TestRollout_AWS(t *testing.T) {
 	out = mustRun(t, dir, "plan")
 	assert.Contains(t, out, "aws:ECS.TaskDefinition.web will be replaced")
 	assert.Contains(t, out, "aws:ECS.Service.web will be updated in-place")
-	assert.Contains(t, out, `task_definition = "ptr://aws:ECS.TaskDefinition/web/arn" -> "(known after apply)"`)
+	assert.Contains(t, out, `task_definition = "ptr://aws:ECS.TaskDefinition/web/arn" -> (known after apply)`)
 	assert.Contains(t, out, "aws:Lambda.Layer.picklr-rollout-deps will be replaced")
 	assert.Contains(t, out, "aws:Lambda.Function.fn will be updated in-place")
 	out = mustRun(t, dir, "apply", "--auto-approve")

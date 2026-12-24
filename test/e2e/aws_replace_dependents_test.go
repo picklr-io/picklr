@@ -89,7 +89,7 @@ func TestReplaceDependents_AWS(t *testing.T) {
 	assert.Contains(t, out, "aws:EC2.Vpc.main will be replaced")
 	assert.Contains(t, out, "aws:EC2.Subnet.a will be replaced")
 	assert.Contains(t, out, "aws:EC2.SecurityGroup.web will be replaced")
-	assert.Contains(t, out, `vpc_id = "ptr://aws:EC2.Vpc/main/id" -> "(known after apply)"`)
+	assert.Contains(t, out, `vpc_id = "ptr://aws:EC2.Vpc/main/id" -> (known after apply)`)
 	assert.Contains(t, out, "Replace: 3")
 
 	out = mustRun(t, dir, "apply", "--auto-approve")

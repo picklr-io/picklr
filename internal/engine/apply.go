@@ -187,6 +187,11 @@ func (e *Engine) ApplyPlanWithCallback(ctx context.Context, plan *ir.Plan, state
 		}
 		state.SensitiveOutputs = plan.SensitiveOutputs
 	}
+	for _, oc := range plan.OutputChanges {
+		if oc.Action == "delete" {
+			delete(state.Outputs, oc.Name)
+		}
+	}
 
 	if len(errs) > 0 {
 		return state, fmt.Errorf("%d resource(s) failed: %w", len(errs), errors.Join(errs...))

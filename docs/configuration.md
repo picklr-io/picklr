@@ -208,6 +208,8 @@ outputs {
 
 Outputs are saved in the state file and displayed after `picklr apply`.
 
+Plans list the outputs that will change under "Changes to Outputs", with `(known after apply)` for values that depend on resources being created or replaced. A change to outputs alone is still a change: apply records it, and `plan --detailed-exitcode` exits 2.
+
 List secret outputs in `sensitiveOutputs`. Apply, `picklr output`, `show` and `plan --json` print `(sensitive value)` for them; `picklr output <name>` prints the one asked for, so scripts can still read it:
 
 ```pkl

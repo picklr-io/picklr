@@ -365,6 +365,9 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 	if err := checkPlanReferences(plan, cfg, stateMap, targetSet != nil); err != nil {
 		return nil, err
 	}
+	if targetSet == nil {
+		plan.OutputChanges = planOutputChanges(plan, cfg, state)
+	}
 	markSensitive(plan, state)
 	return plan, nil
 }

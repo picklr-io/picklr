@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestApplySavedPlanWithoutPrompt checks that a saved plan applies without
@@ -17,10 +18,11 @@ import "picklr:/null/Resource.pkl" as Null
 
 resources { new Null.Resource { name = "app" } }
 `)
-	// No answer on stdin: a fresh apply is cancelled.
-	out := mustRun(t, dir, "apply")
+	// No answer on stdin: a fresh apply refuses to go on.
+	out, err := run(t, dir, "apply")
+	require.Error(t, err)
 	assert.Contains(t, out, "Do you want to perform these actions?")
-	assert.Contains(t, out, "Apply cancelled.")
+	assert.Contains(t, out, "--auto-approve")
 
 	planFile := filepath.Join(dir, "plan.json")
 	mustRun(t, dir, "plan", "-o", planFile)
@@ -30,6 +32,6 @@ resources { new Null.Resource { name = "app" } }
 	assert.Contains(t, mustRun(t, dir, "state", "list"), "null_resource.app")
 
 	// The same plan again is stale and refused.
-	_, err := run(t, dir, "apply", planFile)
+	_, err = run(t, dir, "apply", planFile)
 	assert.Error(t, err)
 }

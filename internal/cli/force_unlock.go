@@ -35,12 +35,9 @@ func runForceUnlock(cmd *cobra.Command, args []string) error {
 	}
 
 	if !forceUnlockYes {
-		fmt.Printf("Release state lock %s? Only do this if no other picklr command is running. (y/n): ", args[0])
-		var response string
-		fmt.Scanln(&response)
-		if response != "y" && response != "yes" {
-			fmt.Println("Cancelled.")
-			return nil
+		q := fmt.Sprintf("Release state lock %s? Only do this if no other picklr command is running. (y/n): ", args[0])
+		if err := confirm(q, "force-unlock cancelled"); err != nil {
+			return err
 		}
 	}
 	if err := mgr.ForceUnlock(args[0]); err != nil {

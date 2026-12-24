@@ -77,13 +77,15 @@ A saved plan was reviewed when it was made (`picklr show saved-plan.json` shows 
 
 | Flag | Description |
 |------|-------------|
-| `--auto-approve` | Skip interactive confirmation |
+| `--auto-approve` | Skip interactive confirmation (needed with `--json`, unless applying a saved plan) |
 | `--refresh` | Refresh state before applying |
 | `--refresh-only` | Show what changed outside Picklr and, once confirmed, record it in state without changing any resource (a reviewed `picklr refresh`) |
 | `--json` | Output results in JSON format |
 | `--on-error <mode>` | Error handling: `fail` (default, stop on first error) or `continue` (apply remaining resources) |
 | `--parallelism <n>` | Run at most n resource operations at once (default 10; `1` runs them one at a time) |
 | `--replace <address>` | Replace the resource even though its configuration is unchanged (repeatable; addresses, types or patterns as for `plan`; not with a saved plan, where `plan --replace` does it) |
+
+Only `y` or `yes` approves. Any other answer stops with "apply cancelled" and exit code 1, and so does standard input closing before an answer (e.g. in CI without `--auto-approve`), with a message naming `--auto-approve`. The same holds for `destroy` and `force-unlock`.
 
 When `--on-error continue` is set, Picklr will attempt to apply all independent resources even if some fail. Resources that depend on a failed resource are automatically skipped. The partial state is always saved.
 
@@ -99,7 +101,7 @@ picklr destroy --on-error continue
 
 | Flag | Description |
 |------|-------------|
-| `--auto-approve` | Skip interactive confirmation |
+| `--auto-approve` | Skip interactive confirmation (needed with `--json`) |
 | `--json` | Output results in JSON format |
 | `--on-error <mode>` | Error handling: `fail` (default) or `continue` |
 | `--parallelism <n>` | Run at most n deletions at once (default 10) |

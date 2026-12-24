@@ -95,6 +95,13 @@ func runApply(cmd *cobra.Command, args []string) error {
 	}
 	eng.Parallelism = applyParallelism
 	eng.Replace = replace
+	// A saved plan was approved when it was made; anything else needs a
+	// prompt, which JSON output can't carry.
+	if savedPlan == nil {
+		if err := requireApprovalFlag("apply", applyJSON, applyAutoApprove); err != nil {
+			return err
+		}
+	}
 	if savedPlan != nil && len(replace) > 0 {
 		return fmt.Errorf("--replace can't be used with a saved plan: pass it to plan instead")
 	}
@@ -199,13 +206,10 @@ func runApply(cmd *cobra.Command, args []string) error {
 				}
 				return nil
 			}
-			if !applyAutoApprove && !applyJSON {
-				fmt.Printf("\nRecord these %d change(s) in state? No resources will change. (y/n): ", len(plan.Drifted))
-				var response string
-				fmt.Scanln(&response)
-				if response != "y" && response != "yes" {
-					fmt.Println("Apply cancelled.")
-					return nil
+			if !applyAutoApprove {
+				q := fmt.Sprintf("\nRecord these %d change(s) in state? No resources will change. (y/n): ", len(plan.Drifted))
+				if err := confirm(q, "apply cancelled"); err != nil {
+					return err
 				}
 			}
 			return recordRefresh(ctx, stateMgr, plan, currentState)
@@ -272,13 +276,9 @@ func runApply(cmd *cobra.Command, args []string) error {
 	}
 
 	// A saved plan was reviewed when it was made: it runs without asking.
-	if !applyAutoApprove && !applyJSON && savedPlan == nil {
-		fmt.Print("\nDo you want to perform these actions? (y/n): ")
-		var response string
-		fmt.Scanln(&response)
-		if response != "y" && response != "yes" {
-			fmt.Println("Apply cancelled.")
-			return nil
+	if !applyAutoApprove && savedPlan == nil {
+		if err := confirm("\nDo you want to perform these actions? (y/n): ", "apply cancelled"); err != nil {
+			return err
 		}
 	}
 

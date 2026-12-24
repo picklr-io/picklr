@@ -59,6 +59,10 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 		}
 	}
 
+	if err := requireApprovalFlag("destroy", destroyJSON, destroyAutoApprove); err != nil {
+		return err
+	}
+
 	ctx := cmd.Context()
 
 	// 1. Initialize components
@@ -153,13 +157,9 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 	}
 
 	// 6. Confirm
-	if !destroyAutoApprove && !destroyJSON {
-		fmt.Print("\nDo you really want to destroy all resources? (y/n): ")
-		var response string
-		fmt.Scanln(&response)
-		if response != "y" && response != "yes" {
-			fmt.Println("Destroy cancelled.")
-			return nil
+	if !destroyAutoApprove {
+		if err := confirm("\nDo you really want to destroy all resources? (y/n): ", "destroy cancelled"); err != nil {
+			return err
 		}
 	}
 

@@ -25,6 +25,11 @@ type Engine struct {
 	// Parallelism caps concurrent resource operations during apply; 0 means
 	// the default (10).
 	Parallelism int
+	// Checkpoint, when set, is called with a copy of the state after each
+	// change an apply completes, so it can be saved before the run ends.
+	// Calls are made one at a time, newest state last; an error is logged
+	// and the apply goes on.
+	Checkpoint func(*ir.State) error
 }
 
 func NewEngine(registry *provider.Registry) *Engine {

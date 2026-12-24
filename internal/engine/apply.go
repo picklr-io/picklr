@@ -40,9 +40,38 @@ func (e *Engine) ApplyPlanWithCallback(ctx context.Context, plan *ir.Plan, state
 	var mu sync.Mutex
 	var errs []error
 
+	var (
+		checkpointMu            sync.Mutex
+		checkpointSeq, savedSeq int
+		checkpointFailed        bool
+	)
+	// checkpoint hands a copy of the state to e.Checkpoint, skipping a copy
+	// older than one already saved.
+	checkpoint := func() {
+		if e.Checkpoint == nil {
+			return
+		}
+		mu.Lock()
+		checkpointSeq++
+		seq, snapshot := checkpointSeq, state.Clone()
+		mu.Unlock()
+		checkpointMu.Lock()
+		defer checkpointMu.Unlock()
+		if seq <= savedSeq {
+			return
+		}
+		savedSeq = seq
+		if err := e.Checkpoint(snapshot); err != nil && !checkpointFailed {
+			checkpointFailed = true
+			logging.Logger().Warn("failed to save state during apply; it is saved when the apply ends", "error", err)
+		}
+	}
 	emit := func(event ApplyEvent) {
 		if callback != nil {
 			callback(event)
+		}
+		if event.Status == "completed" {
+			checkpoint()
 		}
 	}
 

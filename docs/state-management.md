@@ -188,6 +188,8 @@ The key must be provided on every operation. If the key is missing when reading 
 
 Encrypted state files are prefixed with `# PICKLR_ENCRYPTED_STATE` and the content is base64-encoded.
 
+Saved plans (`picklr plan -o plan.json`) are encrypted the same way while the key is set, because they keep the real values of sensitive properties for `apply`. `apply`, `show` and `policy-check` decrypt them with the key, and refuse an encrypted plan without one. A plan saved with `plan --json > plan.json` is the masked plan and is never encrypted.
+
 ### Key Management
 
 - Use a 32-byte key for AES-256 (shorter keys are zero-padded)

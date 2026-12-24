@@ -169,6 +169,9 @@ func runPolicyCheck(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("failed to read plan file: %w", err)
 	}
+	if planData, err = decodePlanFile(planFile, planData); err != nil {
+		return err
+	}
 
 	var plan ir.Plan
 	if err := json.Unmarshal(planData, &plan); err != nil {

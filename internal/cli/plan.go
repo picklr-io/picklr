@@ -305,9 +305,9 @@ func savePlan(plan *ir.Plan, announce bool) error {
 	if planOutFile == "" {
 		return nil
 	}
-	data, err := marshalVersioned(plan)
+	data, err := encodePlanFile(plan)
 	if err != nil {
-		return fmt.Errorf("failed to marshal plan: %w", err)
+		return err
 	}
 	if err := state.WritePrivateFile(planOutFile, data); err != nil {
 		return fmt.Errorf("failed to write plan to %s: %w", planOutFile, err)

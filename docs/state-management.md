@@ -210,6 +210,8 @@ Files written by Picklr before v0.58 start with `# PICKLR_ENCRYPTED_STATE` alone
 
   Leave `PICKLR_STATE_ENCRYPTION_KEY_OLD` unset to encrypt state that is plain text so far. Pass `--decrypt` (with only the old key set) to turn encryption off. Saved plans aren't rewritten: save them again to use the new key.
 
+  `--all-workspaces` rekeys every workspace the backend holds, each under its own lock. Workspaces whose state the new key already opens are skipped, so an interrupted rotation can simply be run again.
+
 ## State Backups
 
 Before a command first writes state (apply, destroy, refresh, import, taint,

@@ -96,3 +96,37 @@ func TestStateRekey(t *testing.T) {
 	}
 	assert.Equal(t, listed, serial(nil))
 }
+
+// TestStateRekeyAllWorkspaces checks that --all-workspaces rekeys every
+// workspace, and that running it again skips what is done.
+func TestStateRekeyAllWorkspaces(t *testing.T) {
+	dir := t.TempDir()
+	keyA := []string{"PICKLR_STATE_ENCRYPTION_KEY=key-a"}
+	_, err := runEnv(t, dir, keyA, "init")
+	require.NoError(t, err)
+	writeConfig(t, dir, fmt.Sprintf(nullConfig, "v1"))
+	for _, ws := range []string{"default", "staging", "prod"} {
+		env := append([]string{"PICKLR_WORKSPACE=" + ws}, keyA...)
+		if ws != "default" {
+			out, err := runEnv(t, dir, keyA, "workspace", "new", ws)
+			require.NoError(t, err, out)
+		}
+		out, err := runEnv(t, dir, env, "apply", "--auto-approve")
+		require.NoError(t, err, out)
+	}
+
+	rekey := []string{"PICKLR_STATE_ENCRYPTION_KEY_OLD=key-a", "PICKLR_STATE_ENCRYPTION_KEY=key-b"}
+	out, err := runEnv(t, dir, rekey, "state", "rekey", "--all-workspaces", "--auto-approve")
+	require.NoError(t, err, out)
+	assert.NotContains(t, out, "Warning")
+	for _, ws := range []string{"default", "staging", "prod"} {
+		assert.Contains(t, out, fmt.Sprintf("Workspace %q: wrote state", ws))
+		out, err := runEnv(t, dir, []string{"PICKLR_WORKSPACE=" + ws, "PICKLR_STATE_ENCRYPTION_KEY=key-b"}, "plan")
+		require.NoError(t, err, out)
+		assert.Contains(t, out, "No changes", ws)
+	}
+
+	out, err = runEnv(t, dir, rekey, "state", "rekey", "--all-workspaces", "--auto-approve")
+	require.NoError(t, err, out)
+	assert.Equal(t, 3, strings.Count(out, "already written with the new key"), out)
+}

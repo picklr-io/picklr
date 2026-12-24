@@ -308,7 +308,7 @@ version control unless you commit state on purpose.
 
 ### Local Locking
 
-Local state uses file-based locking (`.picklr/state.pkl.lock`). The lock file holds a lock ID, the process and host that took it, and a timestamp. Locks older than 10 minutes are considered stale and automatically cleared.
+Local state uses file-based locking (`.picklr/state.pkl.lock`). The lock file holds a lock ID, the process and host that took it, and a timestamp. A lock is cleared automatically only when the process that took it ran on the same host and has exited (for example after a crash or `kill -9`); a lock whose holder is still running is never taken over, however long the run takes. A lock taken on another host (a shared or network directory) stays until `picklr force-unlock <id>`. Lock files written by versions before 0.63, which don't record the host, are cleared once they are over a day old.
 
 ### Remote Locking
 

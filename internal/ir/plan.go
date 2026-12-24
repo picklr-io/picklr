@@ -26,6 +26,12 @@ type Plan struct {
 	// Data holds what each data source read while planning; apply records
 	// it in state.
 	Data []*DataRead `pkl:"data" json:"data,omitempty"`
+	// RefreshOnly marks a plan that changes no resources: applying it
+	// records RefreshedState, what reading every resource found.
+	RefreshOnly    bool   `pkl:"refreshOnly" json:"refresh_only,omitempty"`
+	RefreshedState *State `pkl:"refreshedState" json:"refreshed_state,omitempty"`
+	// Drifted lists the addresses a refresh-only plan found changed.
+	Drifted []string `pkl:"drifted" json:"drifted,omitempty"`
 }
 
 // DataRead is a data source and what reading it found.
@@ -44,7 +50,7 @@ type ProtectChange struct {
 // HasChanges reports whether applying the plan changes anything,
 // including state-only changes such as moves.
 func (p *Plan) HasChanges() bool {
-	return len(p.Changes) > 0 || len(p.Moves) > 0 || len(p.Forget) > 0 || len(p.Imports) > 0 || len(p.OutputChanges) > 0 || len(p.Protect) > 0
+	return len(p.Changes) > 0 || len(p.Moves) > 0 || len(p.Forget) > 0 || len(p.Imports) > 0 || len(p.OutputChanges) > 0 || len(p.Protect) > 0 || len(p.Drifted) > 0
 }
 
 type PlanMetadata struct {

@@ -49,6 +49,7 @@ func maskedPlan(plan *ir.Plan) *ir.Plan {
 	}
 	c := *plan
 	c.Outputs = maskValues(plan.Outputs, plan.SensitiveOutputs)
+	c.RefreshedState = maskedState(plan.RefreshedState)
 	c.OutputChanges = make([]*ir.OutputChange, len(plan.OutputChanges))
 	for i, oc := range plan.OutputChanges {
 		m := *oc

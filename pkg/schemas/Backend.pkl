@@ -56,6 +56,10 @@ class S3 extends Backend {
   /// Ask S3 to encrypt the object at rest (SSE-S3).
   encrypt: Boolean = false
 
+  /// KMS key (ID, ARN or alias) to encrypt the state at rest with (SSE-KMS).
+  /// Setting it implies `encrypt`.
+  kmsKeyId: String?
+
   /// Named profile from the shared AWS config.
   profile: String?
 
@@ -70,6 +74,7 @@ class S3 extends Backend {
     ["encrypt"] = encrypt.toString()
     when (dynamodbTable != null) { ["dynamodb_table"] = dynamodbTable }
     when (useLockfile) { ["use_lockfile"] = "true" }
+    when (kmsKeyId != null) { ["kms_key_id"] = kmsKeyId }
     when (profile != null) { ["profile"] = profile }
     when (endpoint != null) { ["endpoint"] = endpoint }
   }

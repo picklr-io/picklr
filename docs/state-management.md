@@ -102,6 +102,7 @@ backend = new Backend.S3 {
 | `dynamodbTable` | No | — | DynamoDB table for state locking |
 | `useLockfile` | No | `false` | Lock with a `<key>.lock` object instead of (or as well as) DynamoDB |
 | `encrypt` | No | `false` | Enable S3 server-side encryption (SSE-S3) |
+| `kmsKeyId` | No | | KMS key ID, ARN or alias to encrypt the state and lock objects with (SSE-KMS); implies `encrypt` |
 | `profile` | No | — | Named profile from the shared AWS config |
 | `endpoint` | No | — | Custom S3 and DynamoDB endpoint (e.g. an emulator) |
 
@@ -120,6 +121,8 @@ backend = new Backend.S3 {
 ```
 
 When both `useLockfile` and `dynamodbTable` are set, both locks are taken, which helps while moving from one to the other.
+
+With `kmsKeyId` set, the state object and the lock object are written with `ServerSideEncryption: aws:kms` and that key, so a bucket policy that requires SSE-KMS accepts them. The role needs `kms:GenerateDataKey` and `kms:Decrypt` on the key. This is encryption at rest by S3, and can be combined with Picklr's client-side encryption below.
 
 ### DynamoDB Locking
 

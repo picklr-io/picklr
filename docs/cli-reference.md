@@ -270,6 +270,14 @@ Policies are defined in a JSON file with rules that can:
 - Require property values (`property_equals`, `property_not_equals`)
 - Require properties to be set (`require_property`)
 
+### `picklr version`
+
+Print the version and platform. With `--json`, print `version`, `commit` and `modified` (from the Go build's VCS stamp, when present), `go_version`, `platform` and the built-in `providers`, for scripts:
+
+```bash
+picklr version --json | jq -r .version
+```
+
 ### `picklr migrate terraform`
 
 Migrate from Terraform to Picklr.

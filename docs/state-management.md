@@ -274,6 +274,10 @@ Local state uses file-based locking (`.picklr/state.pkl.lock`). The lock file ho
 
 The S3 backend locks with a lock object (`useLockfile`) or a DynamoDB table (`dynamodbTable`; see above). With neither, no locking is performed — this is safe for single-operator use but not recommended for teams. The GCS backend always locks with a lock object, and the HTTP backend locks when `lockAddress` is set.
 
+### Conditional Writes
+
+The S3 and GCS backends also make every write conditional on the state the command read: S3 with `If-Match` on the object's ETag (`If-None-Match: *` when there was no state yet), GCS with `ifGenerationMatch`. If another process replaced the state in between, which can only happen without locking or with `--lock=false`, the write is refused with "state was changed by another process since this command read it" and nothing is overwritten. Run the command again to plan against the new state.
+
 ### Waiting for a lock
 
 By default a command that finds state locked fails at once. In CI, where pipelines can overlap, pass `--lock-timeout` (e.g. `--lock-timeout 5m`): the command retries every second until the lock is free or the time is up.

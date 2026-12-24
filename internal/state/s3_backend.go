@@ -36,6 +36,10 @@ type s3Backend struct {
 
 	lockFileInfo *httpLockInfo
 	lockFileETag string
+
+	// read is the ETag of the state object this process last read or
+	// wrote; writes are conditional on it.
+	read readVersion
 }
 
 func newS3Backend(config map[string]string, evaluator *eval.Evaluator) (Backend, error) {
@@ -128,10 +132,12 @@ func (b *s3Backend) ReadRaw(ctx context.Context) ([]byte, error) {
 	if err != nil {
 		var nsk *s3types.NoSuchKey
 		if errors.As(err, &nsk) {
+			b.read.set("", true)
 			return nil, nil
 		}
 		// Also handle 404 via the error message for S3 API variations
 		if strings.Contains(err.Error(), "NoSuchKey") || strings.Contains(err.Error(), "404") {
+			b.read.set("", true)
 			return nil, nil
 		}
 		return nil, fmt.Errorf("failed to read state from s3://%s/%s: %w", b.bucket, b.key, err)
@@ -142,6 +148,7 @@ func (b *s3Backend) ReadRaw(ctx context.Context) ([]byte, error) {
 	if _, err := buf.ReadFrom(result.Body); err != nil {
 		return nil, fmt.Errorf("failed to read S3 object body: %w", err)
 	}
+	b.read.set(aws.ToString(result.ETag), false)
 	return buf.Bytes(), nil
 }
 
@@ -159,11 +166,24 @@ func (b *s3Backend) Write(ctx context.Context, state *ir.State) error {
 	if b.encrypt {
 		input.ServerSideEncryption = s3types.ServerSideEncryptionAes256
 	}
-
-	if _, err := b.s3Client.PutObject(ctx, input); err != nil {
-		return fmt.Errorf("failed to write state to s3://%s/%s: %w", b.bucket, b.key, err)
+	// Replace only the state this process read (or create it only if there
+	// was none), so a concurrent writer's state isn't silently overwritten.
+	if known, missing, etag := b.read.get(); known {
+		if missing {
+			input.IfNoneMatch = aws.String("*")
+		} else if etag != "" {
+			input.IfMatch = aws.String(etag)
+		}
 	}
 
+	out, err := b.s3Client.PutObject(ctx, input)
+	if err != nil {
+		if isPreconditionFailed(err) {
+			return stateChangedError(fmt.Sprintf("s3://%s/%s", b.bucket, b.key))
+		}
+		return fmt.Errorf("failed to write state to s3://%s/%s: %w", b.bucket, b.key, err)
+	}
+	b.read.set(aws.ToString(out.ETag), false)
 	return nil
 }
 

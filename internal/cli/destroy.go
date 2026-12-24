@@ -14,6 +14,7 @@ import (
 )
 
 var (
+	destroyParallelism int
 	destroyAutoApprove bool
 	destroyJSON        bool
 	destroyOnError     string
@@ -32,6 +33,7 @@ tracked in the state file.`,
 func init() {
 	destroyCmd.Flags().BoolVar(&destroyAutoApprove, "auto-approve", false, "Skip interactive approval before destroying")
 	destroyCmd.Flags().BoolVar(&destroyJSON, "json", false, "Output in JSON format")
+	destroyCmd.Flags().IntVar(&destroyParallelism, "parallelism", 10, "Run at most this many resource operations at once")
 	destroyCmd.Flags().StringVar(&destroyOnError, "on-error", "fail", "Error handling mode: 'fail' (stop on first error) or 'continue' (apply remaining resources)")
 }
 
@@ -68,6 +70,10 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 	registry := provider.NewRegistry()
 	eng := engine.NewEngine(registry)
 	eng.ContinueOnError = destroyOnError == "continue"
+	if destroyParallelism < 1 {
+		return fmt.Errorf("--parallelism must be at least 1")
+	}
+	eng.Parallelism = destroyParallelism
 
 	// 2. Lock state
 	if err := lockState(stateMgr); err != nil {

@@ -245,7 +245,11 @@ func (e *Engine) applyParallel(ctx context.Context, changes []*ir.ResourceChange
 	completedCond := sync.NewCond(&completedMu)
 	var firstErr error
 	var allErrs []error
-	sem := make(chan struct{}, defaultParallelism)
+	parallelism := e.Parallelism
+	if parallelism < 1 {
+		parallelism = defaultParallelism
+	}
+	sem := make(chan struct{}, parallelism)
 
 	var wg sync.WaitGroup
 

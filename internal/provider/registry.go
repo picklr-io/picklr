@@ -55,6 +55,14 @@ func (r *Registry) LoadProvider(name string) error {
 	return nil
 }
 
+// Register adds a provider under name, replacing any loaded one. Tests use
+// it to plug in fakes.
+func (r *Registry) Register(name string, p provider.ProviderServer) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.providers[name] = p
+}
+
 // Get returns a registered provider.
 func (r *Registry) Get(name string) (provider.ProviderServer, error) {
 	r.mu.RLock()

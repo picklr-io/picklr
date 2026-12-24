@@ -73,6 +73,7 @@ picklr apply saved-plan.json    # Apply a previously saved plan
 | `--refresh` | Refresh state before applying |
 | `--json` | Output results in JSON format |
 | `--on-error <mode>` | Error handling: `fail` (default, stop on first error) or `continue` (apply remaining resources) |
+| `--parallelism <n>` | Run at most n resource operations at once (default 10; `1` runs them one at a time) |
 | `--replace <address>` | Replace the resource even though its configuration is unchanged (repeatable; not with a saved plan, where `plan --replace` does it) |
 | `-D key=value` | Set external properties |
 
@@ -93,6 +94,7 @@ picklr destroy --on-error continue
 | `--auto-approve` | Skip interactive confirmation |
 | `--json` | Output results in JSON format |
 | `--on-error <mode>` | Error handling: `fail` (default) or `continue` |
+| `--parallelism <n>` | Run at most n deletions at once (default 10) |
 
 ### `picklr fmt [path]`
 

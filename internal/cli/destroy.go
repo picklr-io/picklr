@@ -182,8 +182,11 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	newState, err := eng.ApplyPlanWithCallback(ctx, plan, currentState, callback)
+	newState, err := eng.ApplyPlanWithCallback(ctx, plan, currentState, auditCallback(plan, callback))
 	if err != nil {
+		// The resources that were changed are in currentState: a new serial
+		// marks plans saved before this run stale, so they can't redo them.
+		currentState.Serial++
 		_ = stateMgr.Write(ctx, currentState)
 		return fmt.Errorf("destroy failed: %w", err)
 	}

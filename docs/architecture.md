@@ -166,11 +166,16 @@ Each service file implements `apply<Resource>()` and optionally `plan<Resource>(
 
 ## Audit Logging
 
-Operations are logged to `.picklr/audit.log` in JSONL format:
+Every command that changes state appends one JSON line to `.picklr/audit.log`: apply (including `--refresh-only`), destroy, refresh, import, taint/untaint, `state mv`/`rm`/`push`/`migrate`, `migrate-from-terraform`, `workspace delete` and `force-unlock`. Read-only commands and `--dry-run` runs write nothing.
 
 ```json
-{"operation":"apply","timestamp":"...","changes":[...],"summary":{...}}
+{"timestamp":"2026-12-24T13:54:18Z","operation":"apply","user":"ci","workspace":"default","serial":4,
+ "changes":[{"address":"null_resource.db","action":"CREATE"},{"address":"null_resource.app","action":"CREATE","failed":true}],
+ "summary":{"create":2,"update":0,"delete":0,"replace":0,"read":0},
+ "error":"apply failed: ..."}
 ```
+
+`operation` is the command path with dots (`state.rm`). `serial` is the serial of the last state the command wrote, so an entry can be matched to a state version. Apply and destroy list each resource they completed or failed in `changes`, with the planned counts in `summary`. A command that fails after changing state is logged with its `error`. `user` is `$USER`, `$USERNAME` or the OS account.
 
 ## Structured Logging
 

@@ -212,6 +212,10 @@ All ANSI color goes through `colorize` (`internal/cli/helpers.go`); root's `Pers
 
 `apply`, `destroy` and `force-unlock` ask through `confirm` (`internal/cli/confirm.go`): only y/yes goes on; a declined prompt is an error (exit 1), and closed stdin returns `errNoAnswer` naming `--auto-approve`. `--json` needs `--auto-approve` (`requireApprovalFlag`), except when applying a saved plan.
 
+## Audit log
+
+`openState` wraps every backend in `auditedBackend` (`internal/cli/audit.go`), whose `Write` starts the running command's `pendingAudit` entry (`noteAudit`; operation from root's `PersistentPreRunE`, e.g. `state.rm`) and records the serial; `Execute` writes it with `finishAudit`, adding the error if the command failed. Apply and destroy wrap their callbacks in `auditCallback` for per-resource changes; commands that change state without writing it (`workspace delete`, `force-unlock`) call `noteAudit` themselves. A failed apply or destroy bumps the serial of the partial state it writes, so earlier saved plans are stale.
+
 ## State locking
 
 Commands that change state call `lockState` (`internal/cli/lock.go`), which retries for `--lock-timeout` and returns the release function; defer that, never `Backend.Unlock` directly, because with `--lock=false` nothing is taken and a lock another process holds must be left alone.

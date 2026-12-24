@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/logging"
@@ -32,6 +33,7 @@ It provides a clean, deterministic way to manage cloud infrastructure with:
 	SilenceErrors: true,
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		cmd.SilenceUsage = true
+		auditOperation = strings.ReplaceAll(strings.TrimPrefix(cmd.CommandPath(), cmd.Root().Name()+" "), " ", ".")
 		// --chdir comes first: everything after it, prop files included,
 		// resolves relative paths in the new directory.
 		if chdir != "" {
@@ -53,7 +55,9 @@ It provides a clean, deterministic way to manage cloud infrastructure with:
 
 // Execute runs the root command
 func Execute() error {
-	return rootCmd.Execute()
+	err := rootCmd.Execute()
+	finishAudit(err)
+	return err
 }
 
 func init() {

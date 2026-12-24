@@ -336,9 +336,12 @@ func runApply(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	newState, err := eng.ApplyPlanWithCallback(ctx, plan, currentState, callback)
+	newState, err := eng.ApplyPlanWithCallback(ctx, plan, currentState, auditCallback(plan, callback))
 	if err != nil {
 		// Write partial state on failure so successful changes aren't lost
+		// The resources that were changed are in currentState: a new serial
+		// marks plans saved before this run stale, so they can't redo them.
+		currentState.Serial++
 		_ = stateMgr.Write(ctx, currentState)
 		return fmt.Errorf("apply failed: %w", err)
 	}
@@ -347,23 +350,6 @@ func runApply(cmd *cobra.Command, args []string) error {
 	if err := stateMgr.Write(ctx, newState); err != nil {
 		return fmt.Errorf("failed to write state: %w", err)
 	}
-
-	// 7. Audit log
-	auditChanges := make([]AuditChange, 0, len(plan.Changes))
-	for _, c := range plan.Changes {
-		auditChanges = append(auditChanges, AuditChange{Address: c.Address, Action: c.Action})
-	}
-	_ = writeAuditLog(AuditEntry{
-		Operation: "apply",
-		Changes:   auditChanges,
-		Summary: map[string]int{
-			"create":  plan.Summary.Create,
-			"update":  plan.Summary.Update,
-			"delete":  plan.Summary.Delete,
-			"replace": plan.Summary.Replace,
-			"read":    plan.Summary.Read,
-		},
-	})
 
 	if applyJSON {
 		return renderApplyResultJSON(plan, newState, cliOutput())

@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/picklr-io/picklr/internal/logging"
 	"github.com/picklr-io/picklr/pkg/plugin"
+	pb "github.com/picklr-io/picklr/pkg/proto/provider"
 )
 
 // PluginPathEnv lists extra directories (separated like PATH) searched for
@@ -29,34 +31,64 @@ func PluginDirs(dir string) []string {
 	return dirs
 }
 
-// loadPlugin starts the plugin for provider name. It returns an error
-// naming where it looked when there is none.
+// loadPlugin starts the plugin for provider name and registers it.
 func (r *Registry) loadPlugin(name string) error {
-	dirs := PluginDirs(".") // --chdir has made the project directory current
-	var err error
-	path := plugin.Discover(name, dirs)
-	if path == "" {
-		return fmt.Errorf("unknown provider: %s (not compiled in, and no %s plugin in %s or on PATH)",
-			name, plugin.ExecutableName(name), strings.Join(dirs, ", "))
-	}
-	recorded := false
-	if os.Getenv(PluginLockEnv) != "off" {
-		if recorded, err = checkLock(".", name, path); err != nil {
-			return err
-		}
-	}
-	if recorded {
-		fmt.Fprintf(os.Stderr, "Recorded the checksum of provider plugin %s in %s.\n", path, LockFile)
-	}
-	logging.Logger().Debug("starting provider plugin", "provider", name, "path", path)
-	c, err := plugin.Start(path, pluginOutput{name: name})
+	c, path, err := startPlugin(name)
 	if err != nil {
-		return fmt.Errorf("starting provider plugin %s: %w", path, err)
+		return err
 	}
 	r.providers[name] = c.Provider
 	r.plugins[name] = c
 	r.pluginPaths[name] = path
 	return nil
+}
+
+// startPlugin finds the plugin for provider name, checks it against the
+// lock file and starts it. It returns an error naming where it looked when
+// there is none.
+func startPlugin(name string) (*plugin.Client, string, error) {
+	dirs := PluginDirs(".") // --chdir has made the project directory current
+	path := plugin.Discover(name, dirs)
+	if path == "" {
+		return nil, "", fmt.Errorf("unknown provider: %s (not compiled in, and no %s plugin in %s or on PATH)",
+			name, plugin.ExecutableName(name), strings.Join(dirs, ", "))
+	}
+	if os.Getenv(PluginLockEnv) != "off" {
+		recorded, err := checkLock(".", name, path)
+		if err != nil {
+			return nil, "", err
+		}
+		if recorded {
+			fmt.Fprintf(os.Stderr, "Recorded the checksum of provider plugin %s in %s.\n", path, LockFile)
+		}
+	}
+	logging.Logger().Debug("starting provider plugin", "provider", name, "path", path)
+	c, err := plugin.Start(path, pluginOutput{name: name})
+	if err != nil {
+		return nil, "", fmt.Errorf("starting provider plugin %s: %w", path, err)
+	}
+	return c, path, nil
+}
+
+// PluginSchema returns the Pkl schema the plugin for provider name serves,
+// starting the plugin for the call. Compiled-in providers have no plugin
+// schema: their schemas are embedded under picklr:/.
+func PluginSchema(name string) (string, error) {
+	for _, b := range Builtin() {
+		if b == name {
+			return "", fmt.Errorf("provider %s is compiled in: import its schemas from picklr:/%s/", name, name)
+		}
+	}
+	c, _, err := startPlugin(name)
+	if err != nil {
+		return "", err
+	}
+	defer c.Kill()
+	resp, err := c.Provider.GetSchema(context.Background(), &pb.GetSchemaRequest{})
+	if err != nil {
+		return "", fmt.Errorf("provider plugin %s: GetSchema: %w", name, err)
+	}
+	return resp.GetPklSchema(), nil
 }
 
 // PluginPath returns the executable a loaded provider runs from, or "" for

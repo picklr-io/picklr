@@ -221,3 +221,36 @@ func TestProviderPluginLock(t *testing.T) {
 	require.Error(t, err)
 	mustP("providers", "lock", "file")
 }
+
+// A configuration can import a plugin's schema from the plugin itself, as
+// picklr:/plugins/<name>.pkl.
+func TestProviderPluginSchema(t *testing.T) {
+	dir := t.TempDir()
+	writeConfig(t, dir, `amends "picklr:/Config.pkl"
+import "picklr:/plugins/file.pkl" as File
+
+resources {
+  new File.File { name = "note"; path = "note.txt"; content = "from the plugin's schema" }
+}
+`)
+	env := []string{"PICKLR_PLUGIN_PATH=" + pluginDir}
+	for _, args := range [][]string{{"init"}, {"validate"}, {"apply", "--auto-approve"}} {
+		out, err := runEnv(t, dir, env, args...)
+		require.NoError(t, err, "picklr %s:\n%s", strings.Join(args, " "), out)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "note.txt"))
+	require.NoError(t, err)
+	assert.Equal(t, "from the plugin's schema", string(data))
+
+	out, err := run(t, dir, "validate")
+	require.Error(t, err, "without the plugin its schema can't be found:\n%s", out)
+	assert.Contains(t, out, "picklr-provider-file")
+
+	writeConfig(t, dir, `amends "picklr:/Config.pkl"
+import "picklr:/plugins/aws.pkl" as Aws
+outputs { ["x"] = Aws.output }
+`)
+	out, err = runEnv(t, dir, env, "validate")
+	require.Error(t, err)
+	assert.Contains(t, out, "compiled in", out)
+}

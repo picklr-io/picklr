@@ -1,4 +1,4 @@
-// Uses a provider plugin: build provider/main.go as picklr-provider-file
+// Uses a provider plugin: build main.go as picklr-provider-file
 // (see its doc comment) before running picklr here.
 amends "../../pkg/schemas/Config.pkl"
 

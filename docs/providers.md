@@ -594,6 +594,16 @@ func main() {
 }
 ```
 
+A plugin can serve its own Pkl schema from `GetSchema` (`pkl_schema`), which
+configurations then import as `picklr:/plugins/<name>.pkl`; Picklr starts the
+plugin to fetch it, checking it against the lock file like any other use:
+
+```pkl
+import "picklr:/plugins/file.pkl" as File
+```
+
+The schema should import Picklr's base classes as `picklr:/Resource.pkl`.
+
 Resource classes for the plugin are ordinary Pkl classes extending
 `Resource.Resource` (or `Resource.Data` for data sources) that set `provider` to
 the plugin's name and `resourceType` to the type it handles. Settings go in the
@@ -614,8 +624,10 @@ resources {
 manages local files, with drift detection, import and a data source:
 
 ```bash
-go build -o .picklr/plugins/picklr-provider-file ./examples/plugin-file/provider
+go build -o .picklr/plugins/picklr-provider-file ./examples/plugin-file
 ```
+
+It embeds `File.pkl` and serves it from `GetSchema`.
 
 ## Adding a New Provider
 

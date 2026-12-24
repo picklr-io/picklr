@@ -201,6 +201,19 @@ backend = new Backend.Http {
 
 Picklr GETs the state from `address` and writes it with `updateMethod` (POST by default). When `lockAddress` is set, it sends `lockMethod` (LOCK) with a JSON lock description before changing state and `unlockMethod` (UNLOCK) to `unlockAddress` (default: `lockAddress`) afterwards; writes made under a lock carry `?ID=<lock id>`. A 423 or 409 answer to LOCK means someone else holds the lock. Basic auth comes from `username`/`password` or `PICKLR_HTTP_USERNAME`/`PICKLR_HTTP_PASSWORD`.
 
+Servers that want a token or another header get it from `headers`, or from `PICKLR_HTTP_HEADER_<NAME>` environment variables, which keep tokens out of `main.pkl` (`_` in the name becomes `-`, so `PICKLR_HTTP_HEADER_X_API_KEY` sends `X-Api-Key`; a header set in `headers` wins):
+
+```pkl
+backend = new Backend.Http {
+  address = "https://gitlab.example.com/api/v4/projects/42/terraform/state/app"
+  headers { ["X-Team"] = "infra" }
+}
+```
+
+```bash
+export PICKLR_HTTP_HEADER_AUTHORIZATION="Bearer $STATE_TOKEN"
+```
+
 This is the protocol of Terraform's http backend, but the state is Pkl text, so the server must store the body as it receives it.
 
 ## File permissions

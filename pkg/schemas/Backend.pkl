@@ -151,6 +151,12 @@ class Http extends Backend {
   /// variable over writing it here.
   password: String?
 
+  /// Headers sent with every request, e.g. `["Authorization"] = "Bearer ..."`.
+  /// `PICKLR_HTTP_HEADER_<NAME>` environment variables add more (`_` becomes
+  /// `-`, so `PICKLR_HTTP_HEADER_X_API_KEY` sends `X-Api-Key`); a header set
+  /// here wins. Prefer the environment for tokens.
+  headers: Mapping<String(!isEmpty), String> = new {}
+
   hidden fixed settings = new {
     ["type"] = "http"
     ["address"] = address
@@ -161,5 +167,6 @@ class Http extends Backend {
     when (unlockAddress != null) { ["unlock_address"] = unlockAddress }
     when (username != null) { ["username"] = username }
     when (password != null) { ["password"] = password }
+    for (name, value in headers) { ["header:\(name)"] = value }
   }
 }

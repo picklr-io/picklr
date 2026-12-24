@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/picklr-io/picklr/internal/eval"
@@ -28,6 +29,7 @@ type httpBackend struct {
 	unlockMethod  string
 	username      string
 	password      string
+	headers       http.Header
 
 	evaluator *eval.Evaluator
 	client    *http.Client
@@ -63,6 +65,7 @@ func newHTTPBackend(config map[string]string, evaluator *eval.Evaluator) (Backen
 		unlockMethod:  orDefault(config["unlock_method"], "UNLOCK"),
 		username:      orDefault(config["username"], os.Getenv("PICKLR_HTTP_USERNAME")),
 		password:      orDefault(config["password"], os.Getenv("PICKLR_HTTP_PASSWORD")),
+		headers:       httpHeaders(config, os.Environ()),
 		evaluator:     evaluator,
 		client:        &http.Client{Timeout: 30 * time.Second},
 	}
@@ -84,6 +87,9 @@ func (b *httpBackend) do(ctx context.Context, method, address string, body []byt
 	req, err := http.NewRequestWithContext(ctx, method, address, reader)
 	if err != nil {
 		return nil, err
+	}
+	for name, values := range b.headers {
+		req.Header[name] = values
 	}
 	if b.username != "" || b.password != "" {
 		req.SetBasicAuth(b.username, b.password)
@@ -237,4 +243,28 @@ func (b *httpBackend) UnlockedReason() string {
 		return ""
 	}
 	return "the http backend has no lockAddress, so two commands can change state at the same time: set lockAddress in Backend.Http"
+}
+
+// httpHeaderEnvPrefix starts environment variables that add a header to
+// every HTTP backend request.
+const httpHeaderEnvPrefix = "PICKLR_HTTP_HEADER_"
+
+// httpHeaders collects the headers to send: PICKLR_HTTP_HEADER_<NAME>
+// variables from env (NAME's underscores become dashes), then the
+// configuration's header:<Name> settings, which win.
+func httpHeaders(config map[string]string, env []string) http.Header {
+	headers := http.Header{}
+	for _, kv := range env {
+		name, value, ok := strings.Cut(kv, "=")
+		if !ok || !strings.HasPrefix(name, httpHeaderEnvPrefix) || len(name) == len(httpHeaderEnvPrefix) {
+			continue
+		}
+		headers.Set(strings.ReplaceAll(strings.TrimPrefix(name, httpHeaderEnvPrefix), "_", "-"), value)
+	}
+	for key, value := range config {
+		if name, ok := strings.CutPrefix(key, "header:"); ok && name != "" {
+			headers.Set(name, value)
+		}
+	}
+	return headers
 }

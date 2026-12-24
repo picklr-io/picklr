@@ -47,10 +47,13 @@ var stateMvCmd = &cobra.Command{
 }
 
 var stateRmCmd = &cobra.Command{
-	Use:   "rm <address>",
-	Short: "Remove a resource from state (does not destroy)",
-	Args:  cobra.ExactArgs(1),
-	RunE:  runStateRm,
+	Use:   "rm <address>...",
+	Short: "Remove resources from state (does not destroy)",
+	Long: `Forgets resources (they are not destroyed) or data source reads. Each
+argument is an exact address, a resource type or a glob pattern, and must
+match something in state, or nothing is removed.`,
+	Args: cobra.MinimumNArgs(1),
+	RunE: runStateRm,
 }
 
 func init() {
@@ -59,6 +62,8 @@ func init() {
 	stateCmd.AddCommand(stateMvCmd)
 	stateCmd.AddCommand(stateRmCmd)
 	stateListCmd.Flags().BoolVar(&stateJSON, "json", false, "Output in JSON format")
+	stateMvCmd.Flags().BoolVar(&stateDryRun, "dry-run", false, "Print what would change without writing state")
+	stateRmCmd.Flags().BoolVar(&stateDryRun, "dry-run", false, "Print what would change without writing state")
 	stateListCmd.Flags().StringVar(&stateListID, "id", "", "List only the resource whose id output is this value")
 	stateShowCmd.Flags().BoolVar(&stateJSON, "json", false, "Output in JSON format")
 }
@@ -257,17 +262,23 @@ func runStateShow(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
+// stateDryRun makes state mv and state rm print what they would change
+// without writing state.
+var stateDryRun bool
+
 func runStateMv(cmd *cobra.Command, args []string) error {
 	mgr, err := loadStateMgr(cmd.Context())
 	if err != nil {
 		return err
 	}
 
-	unlock, err := lockState(mgr)
-	if err != nil {
-		return err
+	if !stateDryRun {
+		unlock, err := lockState(mgr)
+		if err != nil {
+			return err
+		}
+		defer unlock()
 	}
-	defer unlock()
 
 	s, err := mgr.Read(cmd.Context())
 	if err != nil {
@@ -281,6 +292,11 @@ func runStateMv(cmd *cobra.Command, args []string) error {
 	}
 	if !found {
 		return fmt.Errorf("resource %s not found in state", src)
+	}
+
+	if stateDryRun {
+		fmt.Printf("Would move %s to %s (dry run: state not changed)\n", src, dst)
+		return nil
 	}
 
 	s.Serial++
@@ -298,46 +314,74 @@ func runStateRm(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	unlock, err := lockState(mgr)
-	if err != nil {
-		return err
+	if !stateDryRun {
+		unlock, err := lockState(mgr)
+		if err != nil {
+			return err
+		}
+		defer unlock()
 	}
-	defer unlock()
 
 	s, err := mgr.Read(cmd.Context())
 	if err != nil {
 		return fmt.Errorf("failed to read state: %w", err)
 	}
 
-	target := args[0]
-	_, isData := findInState(s, target)
-	found := false
-	drop := func(list []*ir.ResourceState) []*ir.ResourceState {
+	// Every address or pattern must select something before anything is
+	// removed: all or nothing.
+	selected := func(res *ir.ResourceState) bool {
+		for _, p := range args {
+			if ir.MatchAddress(p, res.Type, res.Name) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, p := range args {
+		matched := false
+		for _, res := range append(append([]*ir.ResourceState(nil), s.Resources...), s.Data...) {
+			if ir.MatchAddress(p, res.Type, res.Name) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return fmt.Errorf("resource or data source %s not found in state", p)
+		}
+	}
+
+	var removed, removedData []string
+	drop := func(list []*ir.ResourceState, names *[]string) []*ir.ResourceState {
 		kept := make([]*ir.ResourceState, 0, len(list))
 		for _, res := range list {
-			if res.Address() == target {
-				found = true
+			if selected(res) {
+				*names = append(*names, res.Address())
 				continue
 			}
 			kept = append(kept, res)
 		}
 		return kept
 	}
-	s.Resources = drop(s.Resources)
-	s.Data = drop(s.Data)
-	if !found {
-		return fmt.Errorf("resource or data source %s not found in state", target)
-	}
+	s.Resources = drop(s.Resources, &removed)
+	s.Data = drop(s.Data, &removedData)
 
-	s.Serial++
-	if err := mgr.Write(cmd.Context(), s); err != nil {
-		return fmt.Errorf("failed to write state: %w", err)
-	}
-
-	if isData {
-		fmt.Printf("Removed data source %s from state (the next plan reads it again)\n", target)
+	verb := "Removed"
+	if stateDryRun {
+		verb = "Would remove"
 	} else {
-		fmt.Printf("Removed %s from state (resource was NOT destroyed)\n", target)
+		s.Serial++
+		if err := mgr.Write(cmd.Context(), s); err != nil {
+			return fmt.Errorf("failed to write state: %w", err)
+		}
+	}
+	for _, addr := range removed {
+		fmt.Printf("%s %s from state (resource was NOT destroyed)\n", verb, addr)
+	}
+	for _, addr := range removedData {
+		fmt.Printf("%s data source %s from state (the next plan reads it again)\n", verb, addr)
+	}
+	if stateDryRun {
+		fmt.Println("Dry run: state not changed.")
 	}
 	return nil
 }

@@ -68,6 +68,9 @@ func runRefresh(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
+	if err := checkRefreshTargets(currentState); err != nil {
+		return err
+	}
 	res := refreshAll(ctx, currentState, registry, os.Stdout)
 	drifted, deleted, reread := res.drifted, res.deleted, res.reread
 
@@ -127,12 +130,27 @@ type refreshResult struct {
 // refreshAll reads every resource and data source in st from its provider,
 // updating st in place and printing what each one found.
 func refreshAll(ctx context.Context, st *ir.State, registry *provider.Registry, w io.Writer) refreshResult {
-	fmt.Fprintf(w, "Refreshing %d resource(s)...\n\n", len(st.Resources))
+	selected := refreshSelection(st)
+	count := 0
+	for _, res := range st.Resources {
+		if selected(res) {
+			count++
+		}
+	}
+	if count < len(st.Resources) {
+		fmt.Fprintf(w, "Refreshing %d of %d resource(s) (--target)...\n\n", count, len(st.Resources))
+	} else {
+		fmt.Fprintf(w, "Refreshing %d resource(s)...\n\n", len(st.Resources))
+	}
 
 	var r refreshResult
 
 	kept := st.Resources[:0]
 	for _, res := range st.Resources {
+		if !selected(res) {
+			kept = append(kept, res)
+			continue
+		}
 		addr := fmt.Sprintf("%s.%s", res.Type, res.Name)
 		prov, err := registry.Get(res.Provider)
 		if err != nil {
@@ -200,4 +218,56 @@ func refreshAll(ctx context.Context, st *ir.State, registry *provider.Registry, 
 	}
 
 	return r
+}
+
+// refreshSelection says which resources in st a refresh reads: all of them
+// without --target, otherwise those a target selects (ir.MatchAddress) and
+// what they depend on, as state records it.
+func refreshSelection(st *ir.State) func(*ir.ResourceState) bool {
+	if len(targets) == 0 {
+		return func(*ir.ResourceState) bool { return true }
+	}
+	byAddr := make(map[string]*ir.ResourceState, len(st.Resources))
+	for _, r := range st.Resources {
+		byAddr[r.Address()] = r
+	}
+	chosen := map[string]bool{}
+	var visit func(addr string)
+	visit = func(addr string) {
+		if chosen[addr] {
+			return
+		}
+		chosen[addr] = true
+		if r, ok := byAddr[addr]; ok {
+			for _, dep := range r.Dependencies {
+				visit(dep)
+			}
+		}
+	}
+	for _, r := range st.Resources {
+		for _, t := range targets {
+			if ir.MatchAddress(t, r.Type, r.Name) {
+				visit(r.Address())
+			}
+		}
+	}
+	return func(r *ir.ResourceState) bool { return chosen[r.Address()] }
+}
+
+// checkRefreshTargets fails when a --target selects nothing in state, for
+// commands that only refresh (a plan's targets may name new resources).
+func checkRefreshTargets(st *ir.State) error {
+	for _, t := range targets {
+		found := false
+		for _, r := range st.Resources {
+			if ir.MatchAddress(t, r.Type, r.Name) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return fmt.Errorf("target %q matches no resource in state", t)
+		}
+	}
+	return nil
 }

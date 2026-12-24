@@ -400,7 +400,12 @@ func refreshStateInPlace(ctx context.Context, st *ir.State, registry *provider.R
 	// Resources that no longer exist leave the state, so the plan recreates them.
 	kept := st.Resources[:0]
 	defer func() { st.Resources = kept }()
+	selected := refreshSelection(st)
 	for _, res := range st.Resources {
+		if !selected(res) {
+			kept = append(kept, res)
+			continue
+		}
 		prov, err := registry.Get(res.Provider)
 		if err != nil {
 			kept = append(kept, res)

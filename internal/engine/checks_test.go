@@ -71,3 +71,10 @@ func TestTestPostconditions(t *testing.T) {
 	assert.ErrorContains(t, testPostconditions("null_resource.a", res, rs), `status: "down" is not "up"`)
 	assert.NoError(t, testPostconditions("null_resource.a", &ir.Resource{}, rs))
 }
+
+func TestSensitiveAttributePaths(t *testing.T) {
+	assert.True(t, sensitiveAttribute([]string{"outputs.pw"}, `outputs["pw"]`))
+	assert.True(t, sensitiveAttribute([]string{`outputs["pw"]`}, "outputs.pw.inner"))
+	assert.True(t, sensitiveAttribute([]string{`outputs["a.b"]`}, `outputs["a.b"]`))
+	assert.False(t, sensitiveAttribute([]string{"outputs.pw"}, "outputs.pwd"))
+}

@@ -434,6 +434,12 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 	}
 
 	if len(dataRead) > 0 && cfg.Outputs != nil {
+		for _, name := range sensitiveDataKeys(normalizeValue(cfg.Outputs), dataRead) {
+			if !slices.Contains(cfg.SensitiveOutputs, name) {
+				cfg.SensitiveOutputs = append(cfg.SensitiveOutputs, name)
+			}
+		}
+		plan.SensitiveOutputs = cfg.SensitiveOutputs
 		outputs, err := substituteData(normalizeValue(cfg.Outputs), dataRead)
 		if err != nil {
 			return nil, fmt.Errorf("outputs: %w", err)

@@ -154,6 +154,7 @@ resources {
 - `outputValue("vpc_id")` is short for `output("outputs[\"vpc_id\"]")`. The data source also has `serial`, `lineage` and `workspace`.
 - `defaults` supplies outputs the other state doesn't have yet, so this configuration can plan before the other one exists. The state's own outputs win.
 - The other state is read like any data source, every plan, without taking its lock or writing it.
+- The other configuration's `sensitiveOutputs` stay sensitive: they are masked wherever the data source is shown, a resource property that uses one is masked in plans and `state show` (as if listed in `sensitiveProperties`), and an output that uses one becomes a sensitive output. Any data source attribute marked sensitive works the same way.
 
 ## Lifecycle Rules
 

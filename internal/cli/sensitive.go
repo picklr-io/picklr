@@ -1,6 +1,12 @@
 package cli
 
-import "github.com/picklr-io/picklr/internal/ir"
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/picklr-io/picklr/internal/ir"
+)
 
 // sensitiveValue is printed in place of a sensitive value.
 const sensitiveValue = "(sensitive value)"
@@ -10,14 +16,30 @@ const sensitiveValue = "(sensitive value)"
 func maskValues(values map[string]any, keys []string) map[string]any {
 	var masked map[string]any
 	for _, k := range keys {
-		if v, ok := values[k]; !ok || v == nil {
+		v, ok := values[k]
+		if !ok {
+			// A path such as outputs.password masks a value inside a map.
+			if top, rest, nested := splitPath(k); nested {
+				src := values
+				if masked != nil {
+					src = masked
+				}
+				if inner, isMap := jsonFriendly(src[top]).(map[string]any); isMap {
+					if m := maskValues(inner, []string{rest}); !sameMap(m, inner) {
+						if masked == nil {
+							masked = copyMap(values)
+						}
+						masked[top] = m
+					}
+				}
+			}
+			continue
+		}
+		if v == nil {
 			continue
 		}
 		if masked == nil {
-			masked = make(map[string]any, len(values))
-			for kk, vv := range values {
-				masked[kk] = vv
-			}
+			masked = copyMap(values)
 		}
 		masked[k] = sensitiveValue
 	}
@@ -62,6 +84,17 @@ func maskedPlan(plan *ir.Plan) *ir.Plan {
 			}
 		}
 		c.OutputChanges[i] = &m
+	}
+	if plan.Data != nil {
+		c.Data = make([]*ir.DataRead, len(plan.Data))
+		for i, d := range plan.Data {
+			md := *d
+			if d.Resource != nil {
+				md.Outputs = maskValues(d.Outputs, d.Resource.SensitiveProperties)
+				md.Resource = maskResource(d.Resource, nil)
+			}
+			c.Data[i] = &md
+		}
 	}
 	c.Imports = make([]*ir.PlannedImport, len(plan.Imports))
 	for i, imp := range plan.Imports {
@@ -144,4 +177,34 @@ func isSensitive(keys []string, key string) bool {
 		}
 	}
 	return false
+}
+
+func copyMap(values map[string]any) map[string]any {
+	c := make(map[string]any, len(values))
+	for k, v := range values {
+		c[k] = v
+	}
+	return c
+}
+
+// sameMap reports whether a and b are the same map (not just equal).
+func sameMap(a, b map[string]any) bool {
+	return fmt.Sprintf("%p", a) == fmt.Sprintf("%p", b)
+}
+
+// splitPath splits an attribute path at its first step: "outputs.pw" and
+// `outputs["p.w"]` give "outputs" and the rest ("pw", "p.w").
+func splitPath(path string) (top, rest string, ok bool) {
+	if i := strings.IndexAny(path, ".["); i > 0 {
+		top, rest = path[:i], path[i:]
+		switch {
+		case strings.HasPrefix(rest, "."):
+			return top, rest[1:], true
+		case strings.HasPrefix(rest, `["`) && strings.HasSuffix(rest, `"]`):
+			if unq, err := strconv.Unquote(rest[1 : len(rest)-1]); err == nil {
+				return top, unq, true
+			}
+		}
+	}
+	return "", "", false
 }

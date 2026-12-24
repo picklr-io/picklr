@@ -70,6 +70,10 @@ func (e *Engine) ApplyPlanWithCallback(ctx context.Context, plan *ir.Plan, state
 		}
 	}
 
+	for _, addr := range plan.Forget {
+		ForgetResource(state, addr)
+	}
+
 	// Build a lookup map for existing resources in state by address
 	stateIndex := make(map[string]int)
 	for i, res := range state.Resources {

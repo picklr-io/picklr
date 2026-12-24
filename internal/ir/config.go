@@ -10,6 +10,8 @@ type Config struct {
 	StateBackend map[string]string `pkl:"stateBackend"`
 	// Moved lists resources the configuration now names differently.
 	Moved []*Move `pkl:"moved"`
+	// Removed lists addresses to drop from state without destroying them.
+	Removed []string `pkl:"removed"`
 }
 
 // Move records that the resource at From is now configured at To.

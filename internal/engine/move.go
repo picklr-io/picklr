@@ -83,3 +83,15 @@ func renameRefs(v any, oldRef, newRef string) any {
 	}
 	return v
 }
+
+// ForgetResource drops the resource at addr from state, leaving the real
+// resource alone, and reports whether it was there.
+func ForgetResource(state *ir.State, addr string) bool {
+	for i, r := range state.Resources {
+		if r.Address() == addr {
+			state.Resources = append(state.Resources[:i], state.Resources[i+1:]...)
+			return true
+		}
+	}
+	return false
+}

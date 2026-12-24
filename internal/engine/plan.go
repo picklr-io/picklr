@@ -105,6 +105,16 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 		}
 	}
 
+	// 2.6 Removed entries drop resources from state without destroying them.
+	for _, addr := range cfg.Removed {
+		if _, ok := dag.nodes[addr]; ok {
+			return nil, fmt.Errorf("removed %s, which is still in the configuration", addr)
+		}
+		if ForgetResource(state, addr) {
+			plan.Forget = append(plan.Forget, addr)
+		}
+	}
+
 	// 3. Build state map for quick lookup
 	stateMap := make(map[string]*ir.ResourceState)
 	for _, res := range state.Resources {

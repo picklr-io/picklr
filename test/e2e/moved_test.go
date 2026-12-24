@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -64,4 +65,40 @@ func TestMoved(t *testing.T) {
 	out, err := run(t, dir, "plan")
 	require.Error(t, err)
 	assert.Contains(t, out, "isn't in the configuration")
+}
+
+// TestRemoved stops managing a resource with a removed entry: it is
+// dropped from state without being destroyed.
+func TestRemoved(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	both := `amends "picklr:/Config.pkl"
+import "picklr:/null/Resource.pkl" as Null
+
+resources {
+  new Null.Resource { name = "keep"; triggers { ["v"] = "1" } }
+  %s
+}
+%s
+`
+	writeConfig(t, dir, fmt.Sprintf(both, `new Null.Resource { name = "legacy"; triggers { ["v"] = "1" } }`, ""))
+	mustRun(t, dir, "apply", "--auto-approve")
+
+	writeConfig(t, dir, fmt.Sprintf(both, `new Null.Resource { name = "legacy"; triggers { ["v"] = "1" } }`, `removed { "null_resource.legacy" }`))
+	out, err := run(t, dir, "plan")
+	require.Error(t, err)
+	assert.Contains(t, out, "still in the configuration")
+
+	writeConfig(t, dir, fmt.Sprintf(both, "", `removed { "null_resource.legacy" }`))
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "# null_resource.legacy will be removed from state (it is not destroyed)")
+	assert.Contains(t, out, "Forget:  1")
+	assert.Contains(t, out, "Delete:  0")
+	out = mustRun(t, dir, "apply", "--auto-approve")
+	assert.NotContains(t, out, "Destroying")
+	out = mustRun(t, dir, "state", "list")
+	assert.NotContains(t, out, "legacy")
+	assert.Contains(t, out, "null_resource.keep")
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "No changes", "the entry is a no-op once applied")
 }

@@ -230,3 +230,11 @@ func responseDetail(resp *http.Response) string {
 	}
 	return ""
 }
+
+// UnlockedReason says the state isn't locked without a lock address.
+func (b *httpBackend) UnlockedReason() string {
+	if b.lockAddress != "" {
+		return ""
+	}
+	return "the http backend has no lockAddress, so two commands can change state at the same time: set lockAddress in Backend.Http"
+}

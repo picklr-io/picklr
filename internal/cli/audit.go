@@ -72,6 +72,8 @@ type auditedBackend struct {
 	state.Backend
 }
 
+func (b auditedBackend) Unwrap() state.Backend { return b.Backend }
+
 func (b auditedBackend) Write(ctx context.Context, st *ir.State) error {
 	if err := b.Backend.Write(ctx, st); err != nil {
 		logging.Logger().Debug("state write failed", "serial", st.Serial, "error", err)

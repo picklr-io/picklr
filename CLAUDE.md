@@ -244,7 +244,7 @@ Files that can hold secrets (state via `state.Manager`, backups, `plan -o`, `ini
 
 ## State locking
 
-Commands that change state call `lockState` (`internal/cli/lock.go`), which retries for `--lock-timeout` and returns the release function; defer that, never `Backend.Unlock` directly, because with `--lock=false` nothing is taken and a lock another process holds must be left alone.
+Commands that change state call `lockState` (`internal/cli/lock.go`), which retries for `--lock-timeout` and returns the release function; it warns once (`warnUnlocked`, via `state.UnlockedReason`, which looks through wrappers' `Unwrap`) when the backend has no locking configured (S3 without `useLockfile`/`dynamodbTable`, HTTP without `lockAddress`); defer that, never `Backend.Unlock` directly, because with `--lock=false` nothing is taken and a lock another process holds must be left alone.
 
 ## External properties
 

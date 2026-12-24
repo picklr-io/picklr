@@ -61,6 +61,7 @@ func TestRemoteState_S3Lockfile(t *testing.T) {
 	writeConfig(t, dir, fmt.Sprintf(s3LockfileConfig, endpoint, "1"))
 	out := mustRun(t, dir, "apply", "--auto-approve")
 	assert.Contains(t, out, "1 added")
+	assert.NotContains(t, out, "Warning", "locked state needs no warning")
 	assert.False(t, lockExists(), "the lock object is removed after apply")
 
 	// A lock object someone else holds stops apply.
@@ -91,4 +92,42 @@ func TestRemoteState_S3Lockfile(t *testing.T) {
 	out = mustRun(t, dir, "destroy", "--auto-approve")
 	assert.Contains(t, out, "1 resources destroyed")
 	assert.False(t, lockExists())
+}
+
+// TestRemoteState_UnlockedWarning checks that a backend without locking
+// says so once per command, and that --lock=false doesn't add to it.
+func TestRemoteState_UnlockedWarning(t *testing.T) {
+	endpoint := os.Getenv(awsEndpointEnv)
+	if endpoint == "" {
+		t.Skipf("set %s to an AWS emulator endpoint to run", awsEndpointEnv)
+	}
+	resetEmulator(t, endpoint)
+	t.Setenv("AWS_ACCESS_KEY_ID", "test")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "test")
+	ctx := context.Background()
+	cfg, err := config.LoadDefaultConfig(ctx,
+		config.WithRegion("us-east-1"),
+		config.WithBaseEndpoint(endpoint),
+		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider("test", "test", "")),
+	)
+	require.NoError(t, err)
+	_, err = s3.NewFromConfig(cfg, func(o *s3.Options) { o.UsePathStyle = true }).
+		CreateBucket(ctx, &s3.CreateBucketInput{Bucket: aws.String("picklr-lockfile")})
+	require.NoError(t, err)
+
+	dir := t.TempDir()
+	unlocked := strings.Replace(s3LockfileConfig, "  useLockfile = true\n", "", 1)
+	writeConfig(t, dir, fmt.Sprintf(unlocked, endpoint, "1"))
+	out := mustRun(t, dir, "apply", "--auto-approve")
+	assert.Equal(t, 1, strings.Count(out, "Warning: the s3 backend has no locking configured"), out)
+	assert.Contains(t, out, "set useLockfile = true")
+
+	writeConfig(t, dir, fmt.Sprintf(unlocked, endpoint, "2"))
+	out = mustRun(t, dir, "apply", "--auto-approve", "--lock=false")
+	assert.NotContains(t, out, "no locking configured")
+	assert.Contains(t, out, "--lock=false")
+
+	// Commands that don't take the lock don't warn.
+	out = mustRun(t, dir, "state", "list")
+	assert.NotContains(t, out, "Warning")
 }

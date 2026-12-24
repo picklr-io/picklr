@@ -109,6 +109,8 @@ type backedUpBackend struct {
 	evaluator *eval.Evaluator
 }
 
+func (b backedUpBackend) Unwrap() state.Backend { return b.Backend }
+
 func (b backedUpBackend) Write(ctx context.Context, st *ir.State) error {
 	b.backup(ctx)
 	return b.Backend.Write(ctx, st)

@@ -33,6 +33,9 @@ class Cluster extends Resource.Resource {
   /// Tags.
   tags: Mapping<String, String>?
 
+  /// Masked wherever Picklr prints it.
+  sensitiveProperties = new Listing { "master_user_password" }
+
   properties = new Mapping {
     ["cluster_identifier"] = clusterIdentifier
     ["db_name"] = dbName

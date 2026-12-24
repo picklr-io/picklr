@@ -39,6 +39,9 @@ class Instance extends Resource.Resource {
   /// Tags for the instance.
   tags: Mapping<String, String>?
 
+  /// Masked wherever Picklr prints it.
+  sensitiveProperties = new Listing { "master_user_password" }
+
   properties = new {
     ["identifier"] = identifier
     ["engine"] = engine
@@ -115,6 +118,9 @@ class DBCluster extends Resource.Resource {
 
   /// A mapping of tags to assign to the resource.
   tags: Mapping<String, String>?
+
+  /// Masked wherever Picklr prints it.
+  sensitiveProperties = new Listing { "master_user_password" }
 
   properties = new {
     ["identifier"] = identifier

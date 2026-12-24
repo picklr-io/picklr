@@ -15,12 +15,15 @@ type Plan struct {
 	// Forget lists resources apply drops from state without destroying
 	// them (removed entries).
 	Forget []string `pkl:"forget" json:"forget,omitempty"`
+	// Imports are resources apply imports into state before applying the
+	// changes; the changes were planned against the imported state.
+	Imports []*PlannedImport `pkl:"imports" json:"imports,omitempty"`
 }
 
 // HasChanges reports whether applying the plan changes anything,
 // including state-only changes such as moves.
 func (p *Plan) HasChanges() bool {
-	return len(p.Changes) > 0 || len(p.Moves) > 0 || len(p.Forget) > 0
+	return len(p.Changes) > 0 || len(p.Moves) > 0 || len(p.Forget) > 0 || len(p.Imports) > 0
 }
 
 type PlanMetadata struct {
@@ -55,4 +58,16 @@ type PlanSummary struct {
 	Delete  int `pkl:"delete" json:"delete"`
 	Replace int `pkl:"replace" json:"replace"`
 	NoOp    int `pkl:"noop" json:"noop"`
+}
+
+// PlannedImport is an imports entry a plan will make: the resource as
+// configured, and the cloud ID to import it by.
+type PlannedImport struct {
+	ID       string    `pkl:"id" json:"id"`
+	Resource *Resource `pkl:"resource" json:"resource"`
+}
+
+// Address returns the imported resource's address.
+func (i *PlannedImport) Address() string {
+	return i.Resource.Type + "." + i.Resource.Name
 }

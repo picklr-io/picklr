@@ -90,3 +90,44 @@ func s3Client(t *testing.T, endpoint string) *s3.Client {
 	require.NoError(t, err)
 	return s3.NewFromConfig(cfg, func(o *s3.Options) { o.UsePathStyle = true })
 }
+
+// TestImportEntries_AWS imports a bucket through an imports entry: the
+// plan shows the import and the in-place update its missing tags need.
+func TestImportEntries_AWS(t *testing.T) {
+	endpoint := os.Getenv(awsEndpointEnv)
+	if endpoint == "" {
+		t.Skipf("set %s to an AWS emulator endpoint to run", awsEndpointEnv)
+	}
+	t.Setenv("PICKLR_STRICT_DECODE", "1")
+	resetEmulator(t, endpoint)
+	s3c := s3Client(t, endpoint)
+	_, err := s3c.CreateBucket(context.Background(), &s3.CreateBucketInput{Bucket: aws.String("picklr-import-entry")})
+	require.NoError(t, err)
+
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	writeConfig(t, dir, fmt.Sprintf(`amends "picklr:/Config.pkl"
+import "picklr:/aws/S3.pkl"
+
+aws {
+  region = "us-east-1"
+  endpoint = "%[1]s"
+  accessKey = "test"
+  secretKey = "test"
+  buckets {
+    new S3.Bucket { name = "entry"; bucket = "picklr-import-entry"; tags { ["team"] = "data" } }
+  }
+}
+imports { new { to = "aws:S3.Bucket.entry"; id = "picklr-import-entry" } }
+`, endpoint))
+	out := mustRun(t, dir, "plan")
+	assert.Contains(t, out, "aws:S3.Bucket.entry will be imported")
+	assert.Contains(t, out, "aws:S3.Bucket.entry will be updated in-place")
+	mustRun(t, dir, "apply", "--auto-approve")
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "No changes")
+	tags, err := s3c.GetBucketTagging(context.Background(), &s3.GetBucketTaggingInput{Bucket: aws.String("picklr-import-entry")})
+	require.NoError(t, err)
+	require.Len(t, tags.TagSet, 1)
+	mustRun(t, dir, "destroy", "--auto-approve")
+}

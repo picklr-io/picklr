@@ -49,6 +49,10 @@ func maskedPlan(plan *ir.Plan) *ir.Plan {
 	}
 	c := *plan
 	c.Outputs = maskValues(plan.Outputs, plan.SensitiveOutputs)
+	c.Imports = make([]*ir.PlannedImport, len(plan.Imports))
+	for i, imp := range plan.Imports {
+		c.Imports[i] = &ir.PlannedImport{ID: imp.ID, Resource: maskResource(imp.Resource, nil)}
+	}
 	c.Changes = make([]*ir.ResourceChange, len(plan.Changes))
 	for i, ch := range plan.Changes {
 		var flagged []string

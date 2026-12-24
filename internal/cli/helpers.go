@@ -53,6 +53,9 @@ func renderPlanChanges(plan *ir.Plan) {
 	for _, addr := range plan.Forget {
 		fmt.Printf("\n  # %s will be removed from state (it is not destroyed)\n", addr)
 	}
+	for _, imp := range plan.Imports {
+		fmt.Printf("\n  # %s will be imported (id: %s)\n", imp.Address(), imp.ID)
+	}
 	for _, change := range plan.Changes {
 		symbol := "~"
 		color := colorize("\033[33m")
@@ -255,6 +258,9 @@ func renderPlanSummary(plan *ir.Plan) {
 	}
 	if len(plan.Forget) > 0 {
 		fmt.Printf("  Forget:  %d\n", len(plan.Forget))
+	}
+	if len(plan.Imports) > 0 {
+		fmt.Printf("  Import:  %d\n", len(plan.Imports))
 	}
 }
 

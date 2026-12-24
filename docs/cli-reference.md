@@ -168,6 +168,8 @@ picklr import docker_container.web 3f2a9c...
 
 Declare the resource in `main.pkl` first. The ID is the value of the attribute Picklr identifies the resource by: a bucket's name, a queue's URL, a topic's ARN, an EC2 resource's ID. Import looks the resource up with the provider settings from `main.pkl` and fails if it doesn't exist; types Picklr can't look up by a single ID (WAF resources, for example) can't be imported.
 
+An `imports` entry in the configuration does the same through `plan` and `apply`, so the import can be reviewed first (see the configuration guide).
+
 Import records the configured settings, with the live values Picklr can read for drift laid over them, so the next `plan` updates in place whatever differs (a missing tag, say) rather than replacing the resource. Settings Picklr can't read are assumed to match the configuration. Import records only the identifying attribute as output: other outputs the provider reports when it creates a resource (an ARN, for example) aren't recorded.
 
 ### `picklr force-unlock <lock-id>`

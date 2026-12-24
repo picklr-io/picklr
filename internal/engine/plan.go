@@ -122,6 +122,29 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 		}
 	}
 
+	// 2.7 Imports entries: look up resources not yet in state and plan
+	// against what was found, as apply will import them first.
+	for _, imp := range cfg.Imports {
+		if _, ok := dag.nodes[imp.To]; !ok {
+			return nil, fmt.Errorf("import %s, which isn't in the configuration", imp.To)
+		}
+		if stateHas(state, imp.To) {
+			continue
+		}
+		var res *ir.Resource
+		for _, r := range cfg.Resources {
+			if resourceAddr(r) == imp.To {
+				res = r
+			}
+		}
+		imported, err := e.ImportResource(ctx, res, imp.ID)
+		if err != nil {
+			return nil, fmt.Errorf("import %s: %w", imp.To, err)
+		}
+		state.Resources = append(state.Resources, imported)
+		plan.Imports = append(plan.Imports, &ir.PlannedImport{ID: imp.ID, Resource: res})
+	}
+
 	// 3. Build state map for quick lookup
 	stateMap := make(map[string]*ir.ResourceState)
 	for _, res := range state.Resources {

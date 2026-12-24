@@ -171,6 +171,26 @@ removed { "aws:S3.Bucket.legacy" }
 
 Apply drops it from state and leaves the real resource alone. An address that is still configured is an error, and one that isn't in state is skipped, so the entry can stay until every workspace has applied it. `picklr state rm` does the same by hand.
 
+## Importing existing resources
+
+To manage a resource that already exists, declare it and add an `imports` entry with its ID (the value of the attribute Picklr identifies it by: a bucket's name, a queue's URL, an EC2 resource's ID):
+
+```pkl
+imports {
+  new { to = "aws:S3.Bucket.logs"; id = "my-existing-logs-bucket" }
+}
+```
+
+```
+  # aws:S3.Bucket.logs will be imported (id: my-existing-logs-bucket)
+
+  # aws:S3.Bucket.logs will be updated in-place
+  ...
+  Import:  1
+```
+
+The plan looks the resource up and plans against what it found, so it shows the import and any in-place update that brings the resource in line with the configuration, instead of creating it. Apply imports it before making the changes. Once imported, the entry is a no-op and can stay. This is the reviewable alternative to `picklr import`.
+
 ## Outputs
 
 Outputs expose values from your infrastructure for use by other tools or configurations:

@@ -79,3 +79,13 @@ func (e *Engine) ImportResource(ctx context.Context, res *ir.Resource, id string
 		Sensitive:    res.SensitiveProperties,
 	}, nil
 }
+
+// stateHas reports whether state holds the resource at addr.
+func stateHas(state *ir.State, addr string) bool {
+	for _, r := range state.Resources {
+		if r.Address() == addr {
+			return true
+		}
+	}
+	return false
+}

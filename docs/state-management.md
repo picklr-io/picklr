@@ -103,6 +103,9 @@ backend = new Backend.S3 {
 | `useLockfile` | No | `false` | Lock with a `<key>.lock` object instead of (or as well as) DynamoDB |
 | `encrypt` | No | `false` | Enable S3 server-side encryption (SSE-S3) |
 | `kmsKeyId` | No | | KMS key ID, ARN or alias to encrypt the state and lock objects with (SSE-KMS); implies `encrypt` |
+| `roleArn` | No | | IAM role to assume for S3 and DynamoDB calls |
+| `externalId` | No | | External ID the role's trust policy requires |
+| `sessionName` | No | `picklr` | Session name for the assumed role |
 | `profile` | No | — | Named profile from the shared AWS config |
 | `endpoint` | No | — | Custom S3 and DynamoDB endpoint (e.g. an emulator) |
 
@@ -121,6 +124,21 @@ backend = new Backend.S3 {
 ```
 
 When both `useLockfile` and `dynamodbTable` are set, both locks are taken, which helps while moving from one to the other.
+
+With `roleArn` set, the backend assumes that role with STS, using the default credential chain (or `profile`) to do so, and makes every S3 and DynamoDB call with the role's credentials. This is the usual way to keep state in a separate account:
+
+```pkl
+backend = new Backend.S3 {
+  bucket = "acme-terraform-state"
+  key = "network/state.pkl"
+  region = "us-east-1"
+  useLockfile = true
+  roleArn = "arn:aws:iam::111122223333:role/picklr-state"
+  externalId = "network"
+}
+```
+
+The role is assumed when the backend opens, so a role that can't be assumed fails straight away with an error naming it. The backend's role is separate from the AWS provider's credentials.
 
 With `kmsKeyId` set, the state object and the lock object are written with `ServerSideEncryption: aws:kms` and that key, so a bucket policy that requires SSE-KMS accepts them. The role needs `kms:GenerateDataKey` and `kms:Decrypt` on the key. This is encryption at rest by S3, and can be combined with Picklr's client-side encryption below.
 

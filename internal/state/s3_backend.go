@@ -10,10 +10,12 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/credentials/stscreds"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	dbtypes "github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/aws/aws-sdk-go-v2/service/sts"
 	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/ir"
 )
@@ -28,6 +30,9 @@ type s3Backend struct {
 	encrypt       bool
 	kmsKeyID      string
 	profile       string
+	roleARN       string
+	externalID    string
+	sessionName   string
 	endpoint      string
 
 	evaluator *eval.Evaluator
@@ -68,6 +73,9 @@ func newS3Backend(config map[string]string, evaluator *eval.Evaluator) (Backend,
 		encrypt:       config["encrypt"] == "true",
 		kmsKeyID:      config["kms_key_id"],
 		profile:       config["profile"],
+		roleARN:       config["role_arn"],
+		externalID:    config["external_id"],
+		sessionName:   config["session_name"],
 		endpoint:      config["endpoint"],
 		evaluator:     evaluator,
 	}
@@ -91,6 +99,11 @@ func (b *s3Backend) initClients() error {
 	cfg, err := awsconfig.LoadDefaultConfig(ctx, opts...)
 	if err != nil {
 		return fmt.Errorf("unable to load AWS config: %w", err)
+	}
+	if b.roleARN != "" {
+		if err := b.assumeRole(ctx, &cfg); err != nil {
+			return err
+		}
 	}
 
 	b.s3Client = s3.NewFromConfig(cfg, func(o *s3.Options) {
@@ -341,4 +354,30 @@ func (b *s3Backend) setEncryption(input *s3.PutObjectInput) {
 	case b.encrypt:
 		input.ServerSideEncryption = s3types.ServerSideEncryptionAes256
 	}
+}
+
+// assumeRole replaces cfg's credentials with the role's, assuming it with
+// the credentials cfg already has. It assumes the role once up front so a
+// role that can't be assumed fails with an error naming it, not on the
+// first S3 call.
+func (b *s3Backend) assumeRole(ctx context.Context, cfg *aws.Config) error {
+	client := sts.NewFromConfig(*cfg, func(o *sts.Options) {
+		if b.endpoint != "" {
+			o.BaseEndpoint = aws.String(b.endpoint)
+		}
+	})
+	provider := stscreds.NewAssumeRoleProvider(client, b.roleARN, func(o *stscreds.AssumeRoleOptions) {
+		o.RoleSessionName = "picklr"
+		if b.sessionName != "" {
+			o.RoleSessionName = b.sessionName
+		}
+		if b.externalID != "" {
+			o.ExternalID = aws.String(b.externalID)
+		}
+	})
+	cfg.Credentials = aws.NewCredentialsCache(provider)
+	if _, err := cfg.Credentials.Retrieve(ctx); err != nil {
+		return fmt.Errorf("assume role %s for the s3 backend: %w", b.roleARN, err)
+	}
+	return nil
 }

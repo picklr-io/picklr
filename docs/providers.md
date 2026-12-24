@@ -404,6 +404,37 @@ aws {
 }
 ```
 
+### AWS data sources
+
+`picklr:/aws/Data.pkl` has lookups to list under `data` (see [data sources](configuration.md#data-sources)):
+
+| Class | Settings | Attributes |
+|-------|----------|------------|
+| `CallerIdentity` | none | `account_id`, `arn`, `user_id`, `region` |
+| `AvailabilityZones` | `state` | `names`, `zone_ids` (sorted) |
+| `Vpc` | `id`, `default`, `tags` (exactly one VPC must match) | `id`, `cidr_block`, `is_default`, `tags` |
+| `Subnets` | `vpcId`, `tags` | `ids` (sorted), `cidr_blocks` |
+| `Ami` | `owners`, `namePattern`, `architecture` | `id`, `name`, `creation_date`, `architecture`, `owner_id` of the most recent match |
+| `SsmParameter` | `parameterName`, `withDecryption` (default true) | `value`, `type`, `version`, `arn` |
+| `Bucket` | `bucket` | `id`, `arn`, `region`, `bucket_domain_name` |
+
+```pkl
+import "picklr:/aws/Data.pkl"
+import "picklr:/aws/EC2.pkl"
+
+local vpc = new Data.Vpc { name = "default"; default = true }
+local amazonLinux = new Data.Ami { name = "al2023"; owners { "amazon" }; namePattern = "al2023-ami-*" }
+
+data { vpc; amazonLinux }
+
+aws {
+  securityGroups { new EC2.SecurityGroup { name = "web"; vpcId = vpc.output("id") } }
+  instances { new EC2.Instance { name = "web"; ami = amazonLinux.output("id"); instanceType = "t3.micro" } }
+}
+```
+
+Data sources are read on every plan, so planning needs AWS credentials.
+
 ## Docker Provider
 
 The Docker provider manages containers, networks, volumes, and images on a Docker daemon.

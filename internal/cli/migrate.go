@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/picklr-io/picklr/internal/engine"
@@ -79,11 +81,15 @@ type TFInstance struct {
 var (
 	migrateStateFile string
 	migrateForce     bool
+	migrateDryRun    bool
+	migrateJSON      bool
 )
 
 func init() {
 	migrateCmd.Flags().StringVar(&migrateStateFile, "state-file", "", "Terraform state file to read (default <tf-dir>/terraform.tfstate)")
 	migrateCmd.Flags().BoolVar(&migrateForce, "force", false, "Replace the current state even if it already holds resources")
+	migrateCmd.Flags().BoolVar(&migrateDryRun, "dry-run", false, "Print what would be recorded, without writing state or taking the lock")
+	migrateCmd.Flags().BoolVar(&migrateJSON, "json", false, "Print the result as JSON")
 }
 
 // readTerraformState reads the Terraform state named by --state-file, or
@@ -104,6 +110,27 @@ func readTerraformState(tfDir string) (*TerraformState, string, error) {
 	return &tfState, statePath, nil
 }
 
+// migrateResult is migrate-from-terraform --json's output.
+type migrateResult struct {
+	DryRun       bool               `json:"dry_run"`
+	StateFile    string             `json:"state_file"`
+	Workspace    string             `json:"workspace"`
+	Serial       int                `json:"serial"`
+	Lineage      string             `json:"lineage"`
+	Resources    []migratedResource `json:"resources"`
+	Unconfigured []string           `json:"unconfigured"`
+	Outputs      []string           `json:"outputs"`
+}
+
+// migratedResource is one resource a migration records.
+type migratedResource struct {
+	Address    string `json:"address"`
+	Type       string `json:"type"`
+	Provider   string `json:"provider"`
+	TFAddress  string `json:"terraform_address"`
+	Configured bool   `json:"configured"`
+}
+
 func runMigrate(cmd *cobra.Command, args []string) error {
 	tfDir := "."
 	if len(args) > 0 {
@@ -113,10 +140,14 @@ func runMigrate(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	out := cliOutput()
+	if migrateJSON {
+		out = io.Discard
+	}
 
-	fmt.Printf("Found Terraform state %s: version=%d serial=%d lineage=%s\n",
+	fmt.Fprintf(out, "Found Terraform state %s: version=%d serial=%d lineage=%s\n",
 		statePath, tfState.Version, tfState.Serial, tfState.Lineage)
-	fmt.Printf("Resources: %d\n", len(tfState.Resources))
+	fmt.Fprintf(out, "Resources: %d\n", len(tfState.Resources))
 
 	// The migrated state goes where every other command reads it: the
 	// configured backend, in the current workspace.
@@ -125,8 +156,10 @@ func runMigrate(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("failed to get working directory: %w", err)
 	}
-	if err := os.MkdirAll(picklrDir(), 0755); err != nil {
-		return fmt.Errorf("failed to create .picklr directory: %w", err)
+	if !migrateDryRun {
+		if err := os.MkdirAll(picklrDir(), 0755); err != nil {
+			return fmt.Errorf("failed to create .picklr directory: %w", err)
+		}
 	}
 	evaluator := eval.NewEvaluator(wd)
 	cfg, err := migrateConfig(ctx, wd, evaluator)
@@ -137,11 +170,13 @@ func runMigrate(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	unlock, err := lockState(stateMgr)
-	if err != nil {
-		return err
+	if !migrateDryRun {
+		unlock, err := lockState(stateMgr)
+		if err != nil {
+			return err
+		}
+		defer unlock()
 	}
-	defer unlock()
 	current, err := stateMgr.Read(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to read state: %w", err)
@@ -167,12 +202,22 @@ func runMigrate(cmd *cobra.Command, args []string) error {
 		Lineage: lineage,
 		Outputs: map[string]any{},
 	}
+	result := migrateResult{
+		DryRun:       migrateDryRun,
+		StateFile:    statePath,
+		Workspace:    currentWorkspace(),
+		Serial:       serial,
+		Lineage:      lineage,
+		Resources:    []migratedResource{},
+		Unconfigured: []string{},
+		Outputs:      []string{},
+	}
 	for k, v := range tfState.Outputs {
 		migrated.Outputs[k] = v.Value
+		result.Outputs = append(result.Outputs, k)
 	}
+	sort.Strings(result.Outputs)
 
-	converted := 0
-	var unconfigured []string
 	for _, res := range tfState.Resources {
 		if res.Mode != "managed" {
 			continue
@@ -195,32 +240,76 @@ func runMigrate(cmd *cobra.Command, args []string) error {
 			}
 			// A resource main.pkl configures records its configured
 			// settings, so the first plan doesn't replace it.
-			if configured := configuredFor(cfg, rs.Address()); configured != nil {
+			configured := configuredFor(cfg, rs.Address())
+			if configured != nil {
 				rs = engine.AdoptResource(configured, rs.Outputs)
 			} else {
-				unconfigured = append(unconfigured, rs.Address())
+				result.Unconfigured = append(result.Unconfigured, rs.Address())
 			}
 			migrated.Resources = append(migrated.Resources, rs)
-			converted++
+			result.Resources = append(result.Resources, migratedResource{
+				Address:    rs.Address(),
+				Type:       rs.Type,
+				Provider:   rs.Provider,
+				TFAddress:  tfAddress(res, inst, i),
+				Configured: configured != nil,
+			})
 		}
 	}
 
-	if err := stateMgr.Write(ctx, migrated); err != nil {
-		return fmt.Errorf("failed to write state: %w", err)
+	if migrateDryRun {
+		fmt.Fprintln(out)
+		for _, r := range result.Resources {
+			note := "configured"
+			if !r.Configured {
+				note = "not configured"
+			}
+			fmt.Fprintf(out, "  %s -> %s (%s)\n", r.TFAddress, r.Address, note)
+		}
+		fmt.Fprintf(out, "\nDry run: would convert %d resources into workspace %q; state not changed.\n", len(result.Resources), result.Workspace)
+	} else {
+		if err := stateMgr.Write(ctx, migrated); err != nil {
+			return fmt.Errorf("failed to write state: %w", err)
+		}
+		fmt.Fprintf(out, "\nMigration complete! Converted %d resources into workspace %q\n", len(result.Resources), result.Workspace)
 	}
-
-	fmt.Printf("\nMigration complete! Converted %d resources into workspace %q\n", converted, currentWorkspace())
-	if len(unconfigured) > 0 {
-		fmt.Printf("\nWarning: main.pkl doesn't configure %d migrated resource(s); the next plan deletes them unless you add them:\n", len(unconfigured))
-		for _, addr := range unconfigured {
-			fmt.Printf("  %s\n", addr)
+	if len(result.Unconfigured) > 0 {
+		fmt.Fprintf(out, "\nWarning: main.pkl doesn't configure %d migrated resource(s); the next plan deletes them unless you add them:\n", len(result.Unconfigured))
+		for _, addr := range result.Unconfigured {
+			fmt.Fprintf(out, "  %s\n", addr)
 		}
 	}
-	fmt.Println("\nNext steps:")
-	fmt.Println("  1. Write corresponding PKL configuration in main.pkl (configured resources record its settings)")
-	fmt.Println("  2. Run 'picklr refresh' to read live values, then 'picklr plan' to check nothing changes")
-	fmt.Println("  3. If plan shows changes, adjust your PKL config to match")
+	if migrateJSON {
+		return printJSON(result)
+	}
+	if migrateDryRun {
+		return nil
+	}
+	fmt.Fprintln(out, "\nNext steps:")
+	fmt.Fprintln(out, "  1. Write corresponding PKL configuration in main.pkl (configured resources record its settings)")
+	fmt.Fprintln(out, "  2. Run 'picklr refresh' to read live values, then 'picklr plan' to check nothing changes")
+	fmt.Fprintln(out, "  3. If plan shows changes, adjust your PKL config to match")
 	return nil
+}
+
+// tfAddress is the Terraform address of a resource instance, with its
+// module path: module.net.aws_vpc.main[0].
+func tfAddress(res TFResource, inst TFInstance, i int) string {
+	addr := res.Type + "." + res.Name
+	if res.Module != "" {
+		addr = res.Module + "." + addr
+	}
+	switch key := inst.IndexKey.(type) {
+	case string:
+		addr += fmt.Sprintf("[%q]", key)
+	case float64:
+		addr += fmt.Sprintf("[%d]", int(key))
+	default:
+		if len(res.Instances) > 1 {
+			addr += fmt.Sprintf("[%d]", i)
+		}
+	}
+	return addr
 }
 
 // migrateConfig loads main.pkl when there is one: migrated resources it

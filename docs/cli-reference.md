@@ -351,6 +351,8 @@ Resources `main.pkl` configures (at the same address) are recorded with their co
 |------|-------------|
 | `--state-file` | Terraform state to read instead of `<tf-dir>/terraform.tfstate` |
 | `--force` | Replace the current state even if it already holds resources (by default the command refuses) |
+| `--dry-run` | Print each Terraform address, the Picklr address it becomes and whether `main.pkl` configures it, without writing state or taking the lock |
+| `--json` | Print the result as JSON: `dry_run`, `state_file`, `workspace`, `serial`, `lineage`, `resources` (`address`, `type`, `provider`, `terraform_address`, `configured`), `unconfigured` and `outputs` |
 
 ## JSON Output
 

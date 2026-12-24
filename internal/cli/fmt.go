@@ -12,6 +12,7 @@ import (
 var (
 	fmtCheck bool
 	fmtWrite bool
+	fmtDiff  bool
 )
 
 var fmtCmd = &cobra.Command{
@@ -33,6 +34,7 @@ Formatting rules:
 func init() {
 	fmtCmd.Flags().BoolVar(&fmtCheck, "check", false, "Check formatting without making changes (exit 1 if not formatted)")
 	fmtCmd.Flags().BoolVar(&fmtWrite, "write", true, "Write formatted output back to files")
+	fmtCmd.Flags().BoolVar(&fmtDiff, "diff", false, "Print a unified diff of each formatting change (with --check, nothing is written)")
 }
 
 func runFmt(cmd *cobra.Command, args []string) error {
@@ -74,6 +76,9 @@ func runFmt(cmd *cobra.Command, args []string) error {
 
 		if string(data) != formatted {
 			unformatted++
+			if fmtDiff {
+				fmt.Print(unifiedDiff(file, string(data), formatted))
+			}
 			if fmtCheck {
 				fmt.Printf("%s: not formatted\n", file)
 			} else if fmtWrite {
@@ -103,6 +108,11 @@ func findPklFiles(dir string) ([]string, error) {
 	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
+		}
+		// State and other tool directories (.picklr, .git) aren't
+		// configuration.
+		if info.IsDir() && path != dir && strings.HasPrefix(info.Name(), ".") {
+			return filepath.SkipDir
 		}
 		if !info.IsDir() && strings.HasSuffix(path, ".pkl") {
 			files = append(files, path)

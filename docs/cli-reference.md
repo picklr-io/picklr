@@ -110,13 +110,17 @@ Format PKL configuration files.
 ```bash
 picklr fmt
 picklr fmt --check             # Check formatting without writing
+picklr fmt --check --diff      # ...and show what would change, as a unified diff
 picklr fmt ./environments/
 ```
 
 | Flag | Description |
 |------|-------------|
 | `--check` | Verify formatting without modifying files (exit code 1 if unformatted) |
+| `--diff` | Print a unified diff of each change (trailing whitespace is marked `⏎`) |
 | `--write` | Write formatted output (default: true) |
+
+Directories whose names start with `.` (such as `.picklr`, where state lives, and `.git`) are skipped.
 
 ### `picklr console`
 

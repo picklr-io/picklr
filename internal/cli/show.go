@@ -11,7 +11,8 @@ import (
 )
 
 var (
-	showJSON bool
+	showJSON     bool
+	showMarkdown bool
 )
 
 var showCmd = &cobra.Command{
@@ -25,9 +26,16 @@ plan file saved with "plan -o", the changes that plan will make.`,
 
 func init() {
 	showCmd.Flags().BoolVar(&showJSON, "json", false, "Output in JSON format")
+	showCmd.Flags().BoolVar(&showMarkdown, "markdown", false, "Print a saved plan as Markdown, e.g. for a pull request comment")
 }
 
 func runShow(cmd *cobra.Command, args []string) error {
+	if showJSON && showMarkdown {
+		return fmt.Errorf("--json and --markdown can't be used together")
+	}
+	if showMarkdown && len(args) == 0 {
+		return fmt.Errorf("--markdown shows a saved plan: picklr show <plan-file> --markdown")
+	}
 	if len(args) == 1 {
 		return showPlanFile(args[0])
 	}
@@ -113,8 +121,17 @@ func showPlanFile(path string) error {
 	if showJSON {
 		return renderPlanJSON(&plan, cliOutput())
 	}
+	if showMarkdown {
+		if err := renderPlanMarkdown(&plan, cliOutput()); err != nil {
+			return err
+		}
+		if m := plan.Metadata; m != nil {
+			fmt.Fprintf(cliOutput(), "\n<sub>Saved plan, created %s against %s.</sub>\n", m.Timestamp, savedAgainst(m))
+		}
+		return nil
+	}
 	if m := plan.Metadata; m != nil {
-		fmt.Printf("Saved plan: created %s against state serial %d\n", m.Timestamp, m.StateSerial)
+		fmt.Printf("Saved plan: created %s against %s\n", m.Timestamp, savedAgainst(m))
 	}
 	if plan.HasChanges() {
 		fmt.Println("\nPicklr will perform the following actions:")
@@ -124,4 +141,12 @@ func showPlanFile(path string) error {
 	}
 	renderPlanSummary(&plan)
 	return nil
+}
+
+// savedAgainst describes the state a saved plan was made against.
+func savedAgainst(m *ir.PlanMetadata) string {
+	if m.StateSerial == nil {
+		return "an unrecorded state serial"
+	}
+	return fmt.Sprintf("state serial %d", *m.StateSerial)
 }

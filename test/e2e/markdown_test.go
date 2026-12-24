@@ -34,3 +34,25 @@ func TestPlanMarkdown(t *testing.T) {
 	_, err := run(t, dir, "plan", "--markdown", "--json")
 	require.Error(t, err)
 }
+
+// show --markdown renders a saved plan the same way.
+func TestShowPlanMarkdown(t *testing.T) {
+	dir := t.TempDir()
+	writeConfig(t, dir, fmt.Sprintf(nullConfig, "1"))
+	mustRun(t, dir, "init")
+	mustRun(t, dir, "plan", "-o", "plan.json")
+
+	out := mustRun(t, dir, "show", "plan.json", "--markdown")
+	assert.Contains(t, out, "### Picklr plan: 2 to add")
+	assert.Contains(t, out, "<code>+ null_resource.app</code> will be created")
+	assert.Contains(t, out, "against state serial 0.</sub>")
+
+	assert.Contains(t, mustRun(t, dir, "show", "plan.json"), "against state serial 0\n", "the serial, not a pointer")
+
+	_, err := run(t, dir, "show", "--markdown")
+	require.Error(t, err, "state has no Markdown view")
+	_, err = run(t, dir, "show", "plan.json", "--markdown", "--json")
+	require.Error(t, err)
+
+	assert.Contains(t, mustRun(t, dir, "apply", "plan.json"), "2 added", "the plan shown is the plan applied")
+}

@@ -208,7 +208,7 @@ A provider can be a plugin instead (see `docs/providers.md`, Provider Plugins, a
 
 ## Markdown plans
 
-`plan --markdown` renders through `renderPlanMarkdown` (`internal/cli/markdown.go`; masked, shortened under `markdownLimit`); attribute lines for both renderers come from `changeDiffLines` (`internal/cli/helpers.go`).
+`plan --markdown` and `show <plan-file> --markdown` render through `renderPlanMarkdown` (`internal/cli/markdown.go`; masked, shortened under `markdownLimit`); attribute lines for both renderers come from `changeDiffLines` (`internal/cli/helpers.go`).
 
 ## Color
 

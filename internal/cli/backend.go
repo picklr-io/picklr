@@ -34,7 +34,7 @@ func openState(ctx context.Context, wd string, evaluator *eval.Evaluator, cfg *i
 	if err != nil {
 		return nil, err
 	}
-	return auditedBackend{b}, nil
+	return auditedBackend{backedUpBackend{b, backupDir(wd, currentWorkspace()), evaluator}}, nil
 }
 
 func backendSettings(ctx context.Context, wd string, evaluator *eval.Evaluator, cfg *ir.Config) (map[string]string, error) {

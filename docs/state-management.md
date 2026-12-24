@@ -190,6 +190,19 @@ Encrypted state files are prefixed with `# PICKLR_ENCRYPTED_STATE` and the conte
 - Store the key in a secrets manager (AWS Secrets Manager, HashiCorp Vault, etc.)
 - Rotate keys by decrypting with the old key and re-encrypting with the new key
 
+## State Backups
+
+Before a command first writes state (apply, destroy, refresh, import, taint,
+`state rm`, `state mv`, `state push` and the rest), Picklr keeps a copy of the
+state it is about to replace in `.picklr/backups/<workspace>/state-<serial>.pkl`,
+whichever backend holds the state. A command that writes several times, like
+apply, keeps only the state it started from, and an empty state is not kept.
+Backups of encrypted state are encrypted with the same key. The newest 10
+backups of each workspace are kept.
+
+Backups can hold secrets, like the state itself: keep `.picklr/backups/` out of
+version control unless you commit state on purpose.
+
 ## State Locking
 
 ### Local Locking

@@ -220,6 +220,10 @@ All ANSI color goes through `colorize` (`internal/cli/helpers.go`); root's `Pers
 
 `--log-level` (`logging.Configure`, rejecting unknown levels) sets the `slog` level; logs go to stderr. `Registry.Get` returns providers wrapped in `loggedProvider` (`internal/provider/logging.go`), which logs every RPC at debug; `auditedBackend` logs state reads/writes, `lockState` the lock, `RetryWithBackoff` each retry (warn). AWS SDK calls are logged by the `logAPICalls` middleware (`providers/aws/call_logging.go`, via `config.WithAPIOptions`), never with bodies. Log through `logging.Logger()`.
 
+## State backups
+
+`openState` also wraps every backend in `backedUpBackend` (`internal/cli/backup.go`): before a process's first write to a workspace, the state being replaced is written to `.picklr/backups/<workspace>/state-<serial>.pkl` with `state.Manager` (so it is encrypted like local state), and `pruneBackups` keeps the newest `stateBackupsKept()`. Empty states aren't kept; a failed backup is a stderr warning.
+
 ## State locking
 
 Commands that change state call `lockState` (`internal/cli/lock.go`), which retries for `--lock-timeout` and returns the release function; defer that, never `Backend.Unlock` directly, because with `--lock=false` nothing is taken and a lock another process holds must be left alone.

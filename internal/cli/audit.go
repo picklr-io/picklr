@@ -12,6 +12,7 @@ import (
 
 	"github.com/picklr-io/picklr/internal/engine"
 	"github.com/picklr-io/picklr/internal/ir"
+	"github.com/picklr-io/picklr/internal/logging"
 	"github.com/picklr-io/picklr/internal/state"
 )
 
@@ -73,10 +74,22 @@ type auditedBackend struct {
 
 func (b auditedBackend) Write(ctx context.Context, st *ir.State) error {
 	if err := b.Backend.Write(ctx, st); err != nil {
+		logging.Logger().Debug("state write failed", "serial", st.Serial, "error", err)
 		return err
 	}
+	logging.Logger().Debug("state written", "serial", st.Serial, "resources", len(st.Resources), "workspace", currentWorkspace())
 	noteAudit().Serial = st.Serial
 	return nil
+}
+
+func (b auditedBackend) Read(ctx context.Context) (*ir.State, error) {
+	st, err := b.Backend.Read(ctx)
+	if err != nil {
+		logging.Logger().Debug("state read failed", "error", err)
+		return nil, err
+	}
+	logging.Logger().Debug("state read", "serial", st.Serial, "resources", len(st.Resources), "workspace", currentWorkspace())
+	return st, nil
 }
 
 // auditCallback records each resource an apply or destroy completes or

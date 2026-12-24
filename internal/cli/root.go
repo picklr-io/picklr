@@ -41,7 +41,9 @@ It provides a clean, deterministic way to manage cloud infrastructure with:
 				return fmt.Errorf("--chdir: %w", err)
 			}
 		}
-		logging.Init(logLevel)
+		if err := logging.Configure(logLevel); err != nil {
+			return fmt.Errorf("--log-level: %w", err)
+		}
 		noColor = resolveColor(os.Getenv, isTerminal(os.Stdout))
 		if err := checkLockFlags(); err != nil {
 			return err

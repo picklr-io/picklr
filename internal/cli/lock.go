@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"github.com/picklr-io/picklr/internal/logging"
+
 	"errors"
 	"fmt"
 	"os"
@@ -35,7 +37,12 @@ func lockState(b state.Backend) (unlock func() error, err error) {
 		err := b.Lock()
 		var locked *state.LockedError
 		if err == nil {
-			return b.Unlock, nil
+			logging.Logger().Debug("state lock taken", "workspace", currentWorkspace())
+			return func() error {
+				err := b.Unlock()
+				logging.Logger().Debug("state lock released", "workspace", currentWorkspace(), "error", err)
+				return err
+			}, nil
 		}
 		if !errors.As(err, &locked) || !time.Now().Before(deadline) {
 			return nil, err

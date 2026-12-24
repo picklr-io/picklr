@@ -216,6 +216,10 @@ All ANSI color goes through `colorize` (`internal/cli/helpers.go`); root's `Pers
 
 `openState` wraps every backend in `auditedBackend` (`internal/cli/audit.go`), whose `Write` starts the running command's `pendingAudit` entry (`noteAudit`; operation from root's `PersistentPreRunE`, e.g. `state.rm`) and records the serial; `Execute` writes it with `finishAudit`, adding the error if the command failed. Apply and destroy wrap their callbacks in `auditCallback` for per-resource changes; commands that change state without writing it (`workspace delete`, `force-unlock`) call `noteAudit` themselves. A failed apply or destroy bumps the serial of the partial state it writes, so earlier saved plans are stale. `picklr audit` (`internal/cli/audit_cmd.go`) reads it back (`readAuditLog`, `filterAudit`). `auditLogPath` honours `PICKLR_AUDIT_LOG` (a path, or `off` for ""); write failures are a stderr warning.
 
+## Logging
+
+`--log-level` (`logging.Configure`, rejecting unknown levels) sets the `slog` level; logs go to stderr. `Registry.Get` returns providers wrapped in `loggedProvider` (`internal/provider/logging.go`), which logs every RPC at debug; `auditedBackend` logs state reads/writes, `lockState` the lock, `RetryWithBackoff` each retry (warn). Log through `logging.Logger()`.
+
 ## State locking
 
 Commands that change state call `lockState` (`internal/cli/lock.go`), which retries for `--lock-timeout` and returns the release function; defer that, never `Backend.Unlock` directly, because with `--lock=false` nothing is taken and a lock another process holds must be left alone.

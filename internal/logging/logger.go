@@ -1,6 +1,7 @@
 package logging
 
 import (
+	"fmt"
 	"log/slog"
 	"os"
 	"strings"
@@ -11,19 +12,44 @@ var (
 	curLevel slog.Level
 )
 
-// Init initializes the global structured logger.
-func Init(level string) {
-	var lvl slog.Level
+// ParseLevel parses a log level name: debug, info, warn (warning) or
+// error.
+func ParseLevel(level string) (slog.Level, error) {
 	switch strings.ToLower(level) {
 	case "debug":
-		lvl = slog.LevelDebug
+		return slog.LevelDebug, nil
+	case "info", "":
+		return slog.LevelInfo, nil
 	case "warn", "warning":
-		lvl = slog.LevelWarn
+		return slog.LevelWarn, nil
 	case "error":
-		lvl = slog.LevelError
-	default:
+		return slog.LevelError, nil
+	}
+	return 0, fmt.Errorf("unknown log level %q (use debug, info, warn or error)", level)
+}
+
+// Init initializes the global structured logger. An unknown level means
+// info; Configure reports it instead.
+func Init(level string) {
+	lvl, err := ParseLevel(level)
+	if err != nil {
 		lvl = slog.LevelInfo
 	}
+	setLevel(lvl)
+}
+
+// Configure sets up the logger at the named level, or returns an error
+// for a level it doesn't know.
+func Configure(level string) error {
+	lvl, err := ParseLevel(level)
+	if err != nil {
+		return err
+	}
+	setLevel(lvl)
+	return nil
+}
+
+func setLevel(lvl slog.Level) {
 
 	handler := slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
 		Level: lvl,

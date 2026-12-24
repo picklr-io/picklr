@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"github.com/picklr-io/picklr/internal/logging"
+
 	"context"
 	"fmt"
 	"math"
@@ -58,6 +60,7 @@ func RetryWithBackoff(ctx context.Context, policy *RetryPolicy, fn func() error,
 
 		if attempt < policy.MaxRetries {
 			delay := calculateBackoff(attempt, policy.BaseDelay, policy.MaxDelay)
+			logging.Logger().Warn("retrying after a transient error", "attempt", attempt+1, "of", policy.MaxRetries, "delay", delay.Round(time.Millisecond), "error", lastErr)
 			select {
 			case <-ctx.Done():
 				return fmt.Errorf("retry cancelled: %w", ctx.Err())

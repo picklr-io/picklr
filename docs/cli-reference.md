@@ -13,6 +13,7 @@ Picklr provides a set of commands to manage infrastructure lifecycle. All comman
 | `--lock-timeout <duration>` | Wait this long (e.g. `2m`) for a state lock held by another process instead of failing at once. Default `0`. |
 | `--chdir <dir>` | Switch to this directory before running the command, as if picklr were started there: `picklr --chdir infra/prod plan` finds `infra/prod/main.pkl` and `infra/prod/.picklr`, and relative paths in other arguments (`-o plan.json`, `--prop-file`, a saved plan) resolve there too. |
 | `--no-color` | Print no ANSI colors. Color is also off when `NO_COLOR` is set to anything non-empty ([no-color.org](https://no-color.org)) and when standard output isn't a terminal (piped or redirected); `FORCE_COLOR` turns it back on for the latter, e.g. for CI logs that render colors. `--no-color` and `NO_COLOR` win over `FORCE_COLOR`. |
+| `--log-level <level>` | `debug`, `info` (default), `warn` or `error`; logs go to stderr. `debug` logs every provider call (RPC, resource type and name, the action a plan chose, whether a read found the resource, duration), state reads and writes with their serial, and the state lock being taken and released. Retries after transient errors are logged at `warn`. An unknown level is an error. |
 
 ## Commands
 

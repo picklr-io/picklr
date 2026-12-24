@@ -114,7 +114,7 @@ func substituteData(v any, data map[string]*ir.ResourceState) (any, error) {
 			return val, nil
 		}
 		attr := refAttribute(val)
-		out, ok := d.Outputs[attr]
+		out, ok := lookupIn(d.Outputs, attr)
 		if !ok {
 			return nil, fmt.Errorf("reference %s doesn't resolve: data source %s has no attribute %q", val, d.Address(), attr)
 		}

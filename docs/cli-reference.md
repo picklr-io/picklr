@@ -175,7 +175,7 @@ Declare the resource in `main.pkl` first. The ID is the value of the attribute P
 
 An `imports` entry in the configuration does the same through `plan` and `apply`, so the import can be reviewed first (see the configuration guide).
 
-Import records the configured settings, with the live values Picklr can read for drift laid over them, so the next `plan` updates in place whatever differs (a missing tag, say) rather than replacing the resource. Settings Picklr can't read are assumed to match the configuration. Import records only the identifying attribute as output: other outputs the provider reports when it creates a resource (an ARN, for example) aren't recorded.
+Import records the configured settings, with the live values Picklr can read for drift laid over them, so the next `plan` updates in place whatever differs (a missing tag, say) rather than replacing the resource. Settings Picklr can't read are assumed to match the configuration. Import also records the outputs apply would for the commonly referenced types (ARNs of S3 buckets, IAM roles, users, groups and policies, Lambda functions, SQS queues, Secrets Manager secrets, ELBv2 target groups and load balancers, and KMS key IDs and ARNs). Other types record only the identifying attribute, and `plan` reports a reference to an output they lack.
 
 ### `picklr force-unlock <lock-id>`
 

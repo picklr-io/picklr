@@ -307,6 +307,15 @@ func (p *Provider) readImport(ctx context.Context, req *pb.ReadRequest) (*pb.Rea
 		return &pb.ReadResponse{Exists: false}, nil
 	}
 	state := map[string]any{check.key: req.Id}
+	if lookup, ok := importOutputs[req.Type]; ok {
+		outputs, err := lookup(p, ctx, req.Id)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read %s %s outputs: %w", req.Type, req.Id, err)
+		}
+		for k, v := range outputs {
+			state[k] = v
+		}
+	}
 	stateJSON, err := json.Marshal(state)
 	if err != nil {
 		return nil, err

@@ -198,7 +198,8 @@ state it is about to replace in `.picklr/backups/<workspace>/state-<serial>.pkl`
 whichever backend holds the state. A command that writes several times, like
 apply, keeps only the state it started from, and an empty state is not kept.
 Backups of encrypted state are encrypted with the same key. The newest 10
-backups of each workspace are kept.
+backups of each workspace are kept; set `PICKLR_STATE_BACKUPS` (or the
+`--backups` flag, which wins) to another number, or to `off` (or `0`) to keep none.
 
 ```bash
 picklr state backups              # serial 12  2026-12-24 15:02:11  4 resource(s) ...

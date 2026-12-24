@@ -137,3 +137,37 @@ func TestStateRestore(t *testing.T) {
 	entries := readAudit(t, dir)
 	assert.Equal(t, "state.restore", entries[len(entries)-1].Operation)
 }
+
+// PICKLR_STATE_BACKUPS and --backups set how many backups to keep; "off"
+// or 0 keeps none.
+func TestStateBackupCount(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	writeConfig(t, dir, fmt.Sprintf(nullConfig, "1"))
+	mustRun(t, dir, "apply", "--auto-approve")
+
+	off := []string{"PICKLR_STATE_BACKUPS=off"}
+	out, err := runEnv(t, dir, off, "taint", "null_resource.db")
+	require.NoError(t, err, out)
+	assert.Empty(t, backupNames(t, dir, "default"))
+
+	for _, args := range [][]string{
+		{"untaint", "null_resource.db"},
+		{"taint", "null_resource.db"},
+		{"untaint", "null_resource.db"},
+	} {
+		out, err := runEnv(t, dir, []string{"PICKLR_STATE_BACKUPS=2"}, args...)
+		require.NoError(t, err, out)
+	}
+	assert.Equal(t, []string{"state-3.pkl", "state-4.pkl"}, backupNames(t, dir, "default"), "the newest two are kept")
+
+	mustRun(t, dir, "taint", "--backups", "0", "null_resource.db")
+	assert.Len(t, backupNames(t, dir, "default"), 2, "--backups 0 keeps no new backup")
+	out, err = runEnv(t, dir, []string{"PICKLR_STATE_BACKUPS=1"}, "untaint", "--backups", "3", "null_resource.db")
+	require.NoError(t, err, out)
+	assert.Len(t, backupNames(t, dir, "default"), 3, "the flag wins over the environment")
+
+	out, err = run(t, dir, "plan", "--backups", "many")
+	require.Error(t, err)
+	assert.Contains(t, out, "--backups")
+}

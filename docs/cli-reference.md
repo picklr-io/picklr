@@ -66,8 +66,10 @@ Apply configuration changes to infrastructure.
 picklr apply
 picklr apply --auto-approve
 picklr apply --on-error continue
-picklr apply saved-plan.json    # Apply a previously saved plan
+picklr apply saved-plan.json    # Apply a previously saved plan (no prompt)
 ```
+
+A saved plan was reviewed when it was made (`picklr show saved-plan.json` shows it again), so applying it doesn't ask for confirmation. Apply refuses a saved plan once state has changed since it was made.
 
 | Flag | Description |
 |------|-------------|

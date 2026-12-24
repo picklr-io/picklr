@@ -109,24 +109,3 @@ open class Condition {
   /// Printed instead of the generated description when the condition fails.
   message: String?
 }
-
-/// What a check or postcondition expects of a value. With no expectation
-/// set, the value must be set and non-empty (not null, `""`, or an empty
-/// listing or mapping); otherwise every expectation that is set must hold.
-open class Condition {
-  /// The value must equal this.
-  equals: Any?
-
-  /// The value must not equal this.
-  notEquals: Any?
-
-  /// The value (as text) must match this regular expression (Go syntax),
-  /// e.g. `"^running$"`.
-  matches: String?
-
-  /// The value must equal one of these.
-  oneOf: Listing<Any>?
-
-  /// Printed instead of the generated description when the condition fails.
-  message: String?
-}

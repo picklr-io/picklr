@@ -26,12 +26,13 @@ Creates:
 
 ### `picklr validate [path]`
 
-Validate PKL configuration syntax and types.
+Validate the configuration without state or credentials: Pkl syntax and types, that every provider it uses exists, that resource and data source addresses are unique, and that dependencies resolve without a cycle.
 
 ```bash
 picklr validate
 picklr validate ./environments/prod/
 picklr validate ./main.pkl
+picklr validate --json      # {"valid": ..., "resources": N, "data_sources": N, "outputs": N, "error": "..."}; exits 1 when invalid
 ```
 
 ### `picklr plan [path]`

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 
@@ -50,6 +51,41 @@ func init() {
 	stateCmd.AddCommand(stateShowCmd)
 	stateCmd.AddCommand(stateMvCmd)
 	stateCmd.AddCommand(stateRmCmd)
+	stateListCmd.Flags().BoolVar(&stateJSON, "json", false, "Output in JSON format")
+	stateShowCmd.Flags().BoolVar(&stateJSON, "json", false, "Output in JSON format")
+}
+
+// stateJSON selects JSON output for state list and show.
+var stateJSON bool
+
+// stateResourceJSON is a resource as state list and show --json print it.
+type stateResourceJSON struct {
+	Address      string         `json:"address"`
+	Type         string         `json:"type"`
+	Name         string         `json:"name"`
+	Provider     string         `json:"provider"`
+	Inputs       map[string]any `json:"inputs,omitempty"`
+	Outputs      map[string]any `json:"outputs,omitempty"`
+	Dependencies []string       `json:"dependencies,omitempty"`
+	Sensitive    []string       `json:"sensitive,omitempty"`
+}
+
+// stringKeyed converts Pkl-decoded nested maps so they marshal as JSON.
+func stringKeyed(m map[string]any) map[string]any {
+	if m == nil {
+		return nil
+	}
+	return jsonFriendly(m).(map[string]any)
+}
+
+// printJSON writes v as indented JSON.
+func printJSON(v any) error {
+	data, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return fmt.Errorf("failed to marshal JSON: %w", err)
+	}
+	fmt.Fprintln(cliOutput(), string(data))
+	return nil
 }
 
 func loadStateMgr(ctx context.Context) (state.Backend, error) {
@@ -69,6 +105,14 @@ func runStateList(cmd *cobra.Command, args []string) error {
 	s, err := mgr.Read(cmd.Context())
 	if err != nil {
 		return fmt.Errorf("failed to read state: %w", err)
+	}
+
+	if stateJSON {
+		list := make([]stateResourceJSON, 0, len(s.Resources))
+		for _, res := range s.Resources {
+			list = append(list, stateResourceJSON{Address: res.Address(), Type: res.Type, Name: res.Name, Provider: res.Provider})
+		}
+		return printJSON(list)
 	}
 
 	if len(s.Resources) == 0 {
@@ -98,6 +142,20 @@ func runStateShow(cmd *cobra.Command, args []string) error {
 	}
 
 	target := args[0]
+	if stateJSON {
+		for _, res := range s.Resources {
+			if res.Address() == target {
+				m := maskedResourceState(res)
+				return printJSON(stateResourceJSON{
+					Address: m.Address(), Type: m.Type, Name: m.Name, Provider: m.Provider,
+					Inputs:       stringKeyed(m.Inputs),
+					Outputs:      stringKeyed(m.Outputs),
+					Dependencies: m.Dependencies, Sensitive: m.Sensitive,
+				})
+			}
+		}
+		return fmt.Errorf("resource %s not found in state", target)
+	}
 	for _, res := range s.Resources {
 		addr := fmt.Sprintf("%s.%s", res.Type, res.Name)
 		if addr == target {

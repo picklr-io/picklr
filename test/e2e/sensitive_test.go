@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -122,4 +123,46 @@ outputs {
 	out, err := run(t, dir, "plan")
 	require.Error(t, err)
 	assert.Contains(t, out, `sensitiveOutputs names "tokn"`)
+}
+
+// TestStateJSON checks state list and show --json, with sensitive values
+// masked.
+func TestStateJSON(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	out := mustRun(t, dir, "state", "list", "--json")
+	assert.JSONEq(t, `[]`, out)
+
+	writeConfig(t, dir, `amends "picklr:/Config.pkl"
+import "picklr:/null/Resource.pkl" as Null
+
+resources {
+  new Null.Resource { name = "db"; triggers { ["password"] = "hunter9" }; sensitiveProperties { "triggers" } }
+  new Null.Resource { name = "app"; triggers { ["db"] = "ptr://null_resource/db/id" } }
+}
+`)
+	mustRun(t, dir, "apply", "--auto-approve")
+
+	out = mustRun(t, dir, "state", "list", "--json")
+	var list []map[string]any
+	require.NoError(t, json.Unmarshal([]byte(out), &list))
+	require.Len(t, list, 2)
+	addrs := []any{list[0]["address"], list[1]["address"]}
+	assert.ElementsMatch(t, []any{"null_resource.db", "null_resource.app"}, addrs)
+	assert.Equal(t, "null", list[0]["provider"])
+
+	out = mustRun(t, dir, "state", "show", "null_resource.app", "--json")
+	var app map[string]any
+	require.NoError(t, json.Unmarshal([]byte(out), &app))
+	assert.Equal(t, "null_resource.app", app["address"])
+	assert.Equal(t, []any{"null_resource.db"}, app["dependencies"])
+	assert.Equal(t, "null-app", app["outputs"].(map[string]any)["id"])
+	assert.Equal(t, map[string]any{"db": "ptr://null_resource/db/id"}, app["inputs"].(map[string]any)["triggers"])
+
+	out = mustRun(t, dir, "state", "show", "null_resource.db", "--json")
+	assert.NotContains(t, out, "hunter9")
+	assert.Contains(t, out, "(sensitive value)")
+
+	_, err := run(t, dir, "state", "show", "null_resource.nope", "--json")
+	assert.Error(t, err)
 }

@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/picklr-io/picklr/internal/engine"
 	"io"
@@ -393,15 +394,21 @@ func cliOutput() io.Writer {
 }
 
 // refreshStateInPlace reads all resources from their providers and updates state in place.
-// Returns a list of drift changes detected.
-func refreshStateInPlace(ctx context.Context, st *ir.State, registry *provider.Registry) []DriftChange {
+// Returns a list of drift changes detected, and an error naming the
+// resources that couldn't be read: planning against them would use stale
+// state.
+func refreshStateInPlace(ctx context.Context, st *ir.State, registry *provider.Registry) ([]DriftChange, error) {
 	var drifted []DriftChange
+	var failed []string
 
 	// Resources that no longer exist leave the state, so the plan recreates them.
 	kept := st.Resources[:0]
 	defer func() { st.Resources = kept }()
 	for _, rd := range readResources(ctx, st, registry) {
 		res := rd.res
+		if rd.noProvider != nil || rd.err != nil {
+			failed = append(failed, fmt.Sprintf("%s (%v)", res.Address(), errors.Join(rd.noProvider, rd.err)))
+		}
 		if !rd.selected || rd.noProvider != nil || rd.err != nil {
 			kept = append(kept, res)
 			continue
@@ -415,7 +422,10 @@ func refreshStateInPlace(ctx context.Context, st *ir.State, registry *provider.R
 		}
 	}
 
-	return drifted
+	if len(failed) > 0 {
+		return nil, fmt.Errorf("refreshing state: %d resource(s) could not be read: %s", len(failed), strings.Join(failed, "; "))
+	}
+	return drifted, nil
 }
 
 // refreshResource reads one resource from its provider and updates res in

@@ -72,6 +72,9 @@ func refreshOnlyPlan(ctx context.Context, st *ir.State, registry *provider.Regis
 	}
 	refreshed.Data = append([]*ir.ResourceState(nil), st.Data...)
 	res := refreshAll(ctx, &refreshed, registry, w)
+	if err := readFailure(res.failed); err != nil {
+		return nil, err
+	}
 	serial := st.Serial
 	return &ir.Plan{
 		Metadata: &ir.PlanMetadata{
@@ -218,7 +221,13 @@ func runPlan(cmd *cobra.Command, args []string) error {
 		if !planJSON {
 			fmt.Print("Refreshing state... ")
 		}
-		drifted := refreshStateInPlace(ctx, currentState, registry)
+		drifted, err := refreshStateInPlace(ctx, currentState, registry)
+		if err != nil {
+			if !planJSON {
+				fmt.Println("FAILED")
+			}
+			return err
+		}
 		if !planJSON {
 			fmt.Println("OK")
 			renderDriftChanges(drifted)

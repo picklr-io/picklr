@@ -190,9 +190,20 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 	dataRead := make(map[string]*ir.ResourceState)
 	for _, addr := range dag.CreationOrder() {
 		if d, ok := dataByAddr[addr]; ok {
-			read, err := e.readData(ctx, d, state, dataRead, pending)
-			if err != nil {
-				return nil, err
+			var read *ir.DataRead
+			// A data source that depends on a resource with changes reads
+			// what that change leaves behind, so it is read during apply.
+			deferred := false
+			for _, dep := range dag.dependsOn[addr] {
+				if changed[dep] {
+					deferred = true
+				}
+			}
+			if !deferred {
+				read, err = e.readData(ctx, d, state, dataRead, pending)
+				if err != nil {
+					return nil, err
+				}
 			}
 			if read == nil {
 				// Read during apply; what it finds is known after apply.

@@ -20,4 +20,7 @@ type Lifecycle struct {
 	CreateBeforeDestroy bool     `pkl:"createBeforeDestroy"`
 	PreventDestroy      bool     `pkl:"preventDestroy"`
 	IgnoreChanges       []string `pkl:"ignoreChanges"`
+	// ReplaceTriggeredBy names resources (addresses or ptr:// references)
+	// whose changes replace this resource.
+	ReplaceTriggeredBy []string `pkl:"replaceTriggeredBy"`
 }

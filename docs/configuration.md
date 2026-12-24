@@ -126,7 +126,17 @@ new S3.Bucket {
 | Rule | Description |
 |------|-------------|
 | `preventDestroy` | Refuse any plan that destroys or replaces this resource, including `picklr destroy` and removing it from the configuration |
+| `replaceTriggeredBy` | Resources whose changes replace this one |
 | `ignoreChanges` | Attributes planned with the values state records, so changing them in the configuration (or outside Picklr, as found by `refresh`) never updates or replaces the resource |
+
+`replaceTriggeredBy` replaces the resource whenever one of the named resources is created, updated or replaced in the same plan, for example to recreate instances when a launch template or a `null_resource` trigger changes. Name each resource by its address or a reference from `output()`; they are planned first, like dependencies, and triggered replacements cascade:
+
+```pkl
+new Null.Resource {
+  name = "web"
+  lifecycle { replaceTriggeredBy { "null_resource.config" } }
+}
+```
 
 State records `preventDestroy`, so it still holds once the resource leaves the configuration and for `picklr destroy` (`--target` can still destroy other resources). To destroy a protected resource, set `preventDestroy = false` and apply, or drop it from state without destroying it with `picklr state rm`. Turning protection on or off is a change apply records, even when nothing else changes.
 

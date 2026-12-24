@@ -127,4 +127,23 @@ func TestPlan_Replace(t *testing.T) {
 	eng.Replace = []string{"null_resource.missing"}
 	_, err = eng.CreatePlan(context.Background(), cfg, state)
 	assert.ErrorContains(t, err, "--replace null_resource.missing: no such resource")
+
+	// Patterns select resources from the configuration.
+	cfg, state = chain()
+	eng.Replace = []string{"null_resource.o*"}
+	plan, err = eng.CreatePlan(context.Background(), cfg, state)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"null_resource.other"}, addrs(plan))
+
+	cfg, state = chain()
+	eng.Replace = []string{"null_resource"}
+	plan, err = eng.CreatePlan(context.Background(), cfg, state)
+	require.NoError(t, err)
+	assert.Len(t, plan.Changes, len(cfg.Resources))
+
+	cfg, state = chain()
+	eng.Replace = []string{"null_resource.zz*"}
+	_, err = eng.CreatePlan(context.Background(), cfg, state)
+	assert.ErrorContains(t, err, "--replace null_resource.zz*: no such resource")
+	eng.Replace = nil
 }

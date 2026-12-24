@@ -26,8 +26,12 @@ This detects drift between what Picklr thinks exists and what actually exists.`,
 	RunE: runRefresh,
 }
 
+// refreshJSONOut is refresh --json.
+var refreshJSONOut bool
+
 func init() {
 	refreshCmd.Flags().IntVar(&refreshParallelism, "parallelism", 10, "Read at most this many resources at once")
+	refreshCmd.Flags().BoolVar(&refreshJSONOut, "json", false, "Print what each read found as one JSON object")
 }
 
 func runRefresh(cmd *cobra.Command, args []string) error {
@@ -38,6 +42,11 @@ func runRefresh(cmd *cobra.Command, args []string) error {
 
 	if refreshParallelism < 1 {
 		return fmt.Errorf("--parallelism must be at least 1")
+	}
+	// With --json the report is printed as one object at the end.
+	var out io.Writer = os.Stdout
+	if refreshJSONOut {
+		out = io.Discard
 	}
 	ctx := cmd.Context()
 	evaluator := eval.NewEvaluator(wd)
@@ -55,16 +64,19 @@ func runRefresh(cmd *cobra.Command, args []string) error {
 	defer unlock()
 
 	// Read state
-	fmt.Print("Reading state... ")
+	fmt.Fprint(out, "Reading state... ")
 	currentState, err := stateMgr.Read(ctx)
 	if err != nil {
-		fmt.Println("FAILED")
+		fmt.Fprintln(out, "FAILED")
 		return fmt.Errorf("failed to read state: %w", err)
 	}
-	fmt.Println("OK")
+	fmt.Fprintln(out, "OK")
 
 	if len(currentState.Resources) == 0 && len(currentState.Data) == 0 {
-		fmt.Println("No resources to refresh.")
+		fmt.Fprintln(out, "No resources to refresh.")
+		if refreshJSONOut {
+			return printJSON(refreshJSON{Resources: []refreshEntry{}, DataSources: []refreshEntry{}})
+		}
 		return nil
 	}
 
@@ -79,11 +91,12 @@ func runRefresh(cmd *cobra.Command, args []string) error {
 	if err := checkRefreshTargets(currentState); err != nil {
 		return err
 	}
-	res := refreshAll(ctx, currentState, registry, os.Stdout)
+	res := refreshAll(ctx, currentState, registry, out)
 	drifted, deleted, reread := res.drifted, res.deleted, res.reread
 
 	// Write updated state
-	if drifted > 0 || deleted > 0 || reread > 0 {
+	written := drifted > 0 || deleted > 0 || reread > 0
+	if written {
 		currentState.Serial++
 		if err := stateMgr.Write(ctx, currentState); err != nil {
 			return fmt.Errorf("failed to write state: %w", err)
@@ -91,9 +104,25 @@ func runRefresh(cmd *cobra.Command, args []string) error {
 	}
 
 	if len(currentState.Data) > 0 {
-		fmt.Printf("\nRefresh complete. %d drifted, %d deleted, %d data source(s) changed.\n", drifted, deleted, reread)
+		fmt.Fprintf(out, "\nRefresh complete. %d drifted, %d deleted, %d data source(s) changed.\n", drifted, deleted, reread)
 	} else {
-		fmt.Printf("\nRefresh complete. %d drifted, %d deleted.\n", drifted, deleted)
+		fmt.Fprintf(out, "\nRefresh complete. %d drifted, %d deleted.\n", drifted, deleted)
+	}
+	if refreshJSONOut {
+		report := refreshJSON{
+			Resources: res.resources, DataSources: res.data,
+			Drifted: drifted, Deleted: deleted, DataChanged: reread,
+			Failed: len(res.failed), Written: written,
+		}
+		if report.Resources == nil {
+			report.Resources = []refreshEntry{}
+		}
+		if report.DataSources == nil {
+			report.DataSources = []refreshEntry{}
+		}
+		if err := printJSON(report); err != nil {
+			return err
+		}
 	}
 	// What could be read is recorded; the rest still fails the command.
 	return readFailure(res.failed)
@@ -136,6 +165,39 @@ type refreshResult struct {
 	changed []string
 	// failed lists the resources and data sources that couldn't be read.
 	failed []string
+	// resources and data are what each read found, for refresh --json.
+	resources []refreshEntry
+	data      []refreshEntry
+}
+
+// refreshEntry is one resource or data source in refresh --json.
+type refreshEntry struct {
+	Address string `json:"address"`
+	// Status is ok, drifted, deleted or error for resources, and ok,
+	// changed or error for data sources.
+	Status     string             `json:"status"`
+	Attributes []refreshAttribute `json:"attributes,omitempty"`
+	Error      string             `json:"error,omitempty"`
+}
+
+// refreshAttribute is one drifted resource attribute or changed data source
+// value (sensitive values masked).
+type refreshAttribute struct {
+	Name     string `json:"name"`
+	Recorded any    `json:"recorded"`
+	Live     any    `json:"live"`
+}
+
+// refreshJSON is what refresh --json prints.
+type refreshJSON struct {
+	Resources   []refreshEntry `json:"resources"`
+	DataSources []refreshEntry `json:"data_sources"`
+	Drifted     int            `json:"drifted"`
+	Deleted     int            `json:"deleted"`
+	DataChanged int            `json:"data_changed"`
+	Failed      int            `json:"failed"`
+	// Written is false when nothing changed and state was left alone.
+	Written bool `json:"state_written"`
 }
 
 // readFailure is the error a refresh returns when some resources or data
@@ -177,6 +239,7 @@ func refreshAll(ctx context.Context, st *ir.State, registry *provider.Registry, 
 		if rd.noProvider != nil {
 			fmt.Fprintf(w, "  %s: ERROR (provider %s not available)\n", addr, res.Provider)
 			r.failed = append(r.failed, addr)
+			r.resources = append(r.resources, refreshEntry{Address: addr, Status: "error", Error: fmt.Sprintf("provider %s not available", res.Provider)})
 			kept = append(kept, res)
 			continue
 		}
@@ -184,6 +247,7 @@ func refreshAll(ctx context.Context, st *ir.State, registry *provider.Registry, 
 		if err != nil {
 			fmt.Fprintf(w, "  %s: ERROR (%v)\n", addr, err)
 			r.failed = append(r.failed, addr)
+			r.resources = append(r.resources, refreshEntry{Address: addr, Status: "error", Error: err.Error()})
 			kept = append(kept, res)
 			continue
 		}
@@ -193,20 +257,26 @@ func refreshAll(ctx context.Context, st *ir.State, registry *provider.Registry, 
 			fmt.Fprintf(w, "  %s%s: DELETED (no longer exists; removed from state, so the next plan recreates it)%s\n", colorize("\033[31m"), addr, colorize("\033[0m"))
 			r.deleted++
 			r.changed = append(r.changed, addr)
+			r.resources = append(r.resources, refreshEntry{Address: addr, Status: "deleted"})
 			continue
 		case len(d.Attributes) > 0:
 			fmt.Fprintf(w, "  %s%s: DRIFTED (the next plan restores the configuration)%s\n", colorize("\033[33m"), addr, colorize("\033[0m"))
+			e := refreshEntry{Address: addr, Status: "drifted"}
 			for _, a := range d.Attributes {
 				fmt.Fprintf(w, "      %s: %s -> %s\n", a.Name, formatValue(a.Recorded), formatValue(a.Live))
+				e.Attributes = append(e.Attributes, refreshAttribute{Name: a.Name, Recorded: jsonFriendly(a.Recorded), Live: jsonFriendly(a.Live)})
 			}
+			r.resources = append(r.resources, e)
 			r.drifted++
 			r.changed = append(r.changed, addr)
 		case d.Outputs:
 			fmt.Fprintf(w, "  %s%s: DRIFTED (state updated)%s\n", colorize("\033[33m"), addr, colorize("\033[0m"))
+			r.resources = append(r.resources, refreshEntry{Address: addr, Status: "drifted"})
 			r.drifted++
 			r.changed = append(r.changed, addr)
 		default:
 			fmt.Fprintf(w, "  %s: OK\n", addr)
+			r.resources = append(r.resources, refreshEntry{Address: addr, Status: "ok"})
 		}
 		kept = append(kept, res)
 	}
@@ -223,17 +293,22 @@ func refreshAll(ctx context.Context, st *ir.State, registry *provider.Registry, 
 			if err != nil {
 				fmt.Fprintf(w, "  %s: ERROR (%v)\n", addr, err)
 				r.failed = append(r.failed, addr)
+				r.data = append(r.data, refreshEntry{Address: addr, Status: "error", Error: err.Error()})
 				continue
 			}
 			changes := outputChanges(d.Outputs, read.Outputs)
 			if len(changes) == 0 {
 				fmt.Fprintf(w, "  %s: OK\n", addr)
+				r.data = append(r.data, refreshEntry{Address: addr, Status: "ok"})
 				continue
 			}
 			fmt.Fprintf(w, "  %s%s: CHANGED (state updated; the next plan uses the new values)%s\n", colorize("\033[33m"), addr, colorize("\033[0m"))
+			e := refreshEntry{Address: addr, Status: "changed"}
 			for _, k := range changes {
 				fmt.Fprintf(w, "      %s: %s -> %s\n", k, formatValue(d.Outputs[k]), formatValue(read.Outputs[k]))
+				e.Attributes = append(e.Attributes, refreshAttribute{Name: k, Recorded: jsonFriendly(d.Outputs[k]), Live: jsonFriendly(read.Outputs[k])})
 			}
+			r.data = append(r.data, e)
 			st.Data[i] = read
 			r.reread++
 			r.changed = append(r.changed, addr)

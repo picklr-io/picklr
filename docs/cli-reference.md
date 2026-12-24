@@ -122,6 +122,7 @@ picklr refresh --parallelism 20                    # Read up to 20 resources at 
 | Flag | Description |
 |------|-------------|
 | `--parallelism <n>` | Read at most n resources at once (default 10). Results print in state order. `plan --refresh` and `--refresh-only` take the same flag; `apply` uses its own `--parallelism` |
+| `--json` | Print one JSON object instead of the report: `resources` and `data_sources`, each entry with `address`, `status` (`ok`, `drifted`, `deleted` or `error` for resources; `ok`, `changed` or `error` for data sources), drifted `attributes` (`name`, `recorded`, `live`; sensitive values masked) and `error`; and the counts `drifted`, `deleted`, `data_changed`, `failed` and `state_written`. Read failures still exit 1, after the JSON |
 
 `plan --refresh-only` shows the same report without writing state.
 

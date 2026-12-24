@@ -9,7 +9,7 @@ Picklr provides a set of commands to manage infrastructure lifecycle. All comman
 | `--target <address>` | Target specific resources (repeatable). A target is an exact address, a resource type (`aws:S3.Bucket` targets every bucket) or a glob pattern (`'null_resource.web-*'`, `'aws:EC2.*'`; quote it for the shell), matched against the configuration and state. A target that matches nothing is an error. `refresh`, `--refresh` and `--refresh-only` read only the targeted resources in state and what they depend on (data sources are always read again). Dependencies are included automatically; when a target is destroyed (`destroy`, or removed from the configuration), the resources in state that depend on it are destroyed with it, first. A targeted destroy leaves the rest of state alone, outputs and data source reads included (an output that named a destroyed resource keeps its value until the next apply). |
 | `-D key=value` | Set an external property, read in Pkl with `read("prop:key")` (repeatable). Every command that evaluates the configuration takes it, including `validate`, `graph`, `import`, `console`, and `destroy`, `refresh` and `state` commands, which evaluate `main.pkl` for its backend. |
 | `--prop-file <path>` | Read external properties from a file: `key=value` lines (blank lines and `#` comments skipped) or a JSON object (non-string values are passed as JSON). Repeatable; later files win, and `-D` wins over files. `PICKLR_PROP_<key>` environment variables set properties below both. |
-| `--lock=false` | Don't take the state lock (and don't release one another process holds) on commands that change state: apply, destroy, import, refresh, taint/untaint, `state mv`/`rm`/`push`/`migrate` and `workspace delete`. A warning is printed. Use it only when nothing else can change the state, e.g. a backend whose lock can't be written. Not with `--lock-timeout`. |
+| `--lock=false` | Don't take the state lock (and don't release one another process holds) on commands that change state: apply, destroy, import, refresh, taint/untaint, `state mv`/`rm`/`push`/`migrate`, `migrate-from-terraform` and `workspace delete`. A warning is printed. Use it only when nothing else can change the state, e.g. a backend whose lock can't be written. Not with `--lock-timeout`. |
 | `--lock-timeout <duration>` | Wait this long (e.g. `2m`) for a state lock held by another process instead of failing at once. Default `0`. |
 | `--chdir <dir>` | Switch to this directory before running the command, as if picklr were started there: `picklr --chdir infra/prod plan` finds `infra/prod/main.pkl` and `infra/prod/.picklr`, and relative paths in other arguments (`-o plan.json`, `--prop-file`, a saved plan) resolve there too. |
 | `--no-color` | Print no ANSI colors. Color is also off when `NO_COLOR` is set to anything non-empty ([no-color.org](https://no-color.org)) and when standard output isn't a terminal (piped or redirected); `FORCE_COLOR` turns it back on for the latter, e.g. for CI logs that render colors. `--no-color` and `NO_COLOR` win over `FORCE_COLOR`. |
@@ -334,16 +334,21 @@ Print the version and platform. With `--json`, print `version`, `commit` and `mo
 picklr version --json | jq -r .version
 ```
 
-### `picklr migrate terraform`
+### `picklr migrate-from-terraform [tf-dir]`
 
 Migrate from Terraform to Picklr.
 
 ```bash
-picklr migrate terraform
-picklr migrate terraform --state-file ./terraform.tfstate
+picklr migrate-from-terraform .
+picklr migrate-from-terraform --state-file ./terraform.tfstate
 ```
 
-Reads `terraform.tfstate` and converts it to a Picklr state file, mapping Terraform resource types to Picklr equivalents.
+Reads `terraform.tfstate` in `tf-dir` (default: the current directory), or the file `--state-file` names, and converts it to Picklr state, mapping Terraform resource types to Picklr equivalents. The state is written through the configured backend, in the current workspace, under the state lock, with a serial above the one it replaces.
+
+| Flag | Description |
+|------|-------------|
+| `--state-file` | Terraform state to read instead of `<tf-dir>/terraform.tfstate` |
+| `--force` | Replace the current state even if it already holds resources (by default the command refuses) |
 
 ## JSON Output
 

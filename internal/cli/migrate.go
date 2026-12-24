@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/picklr-io/picklr/internal/state"
 	"github.com/spf13/cobra"
@@ -17,16 +18,21 @@ var migrateCmd = &cobra.Command{
 	Short: "Migrate from Terraform to Picklr",
 	Long: `Converts Terraform state to Picklr state format.
 
-This command reads a Terraform state file (terraform.tfstate) and converts
-it to a Picklr state file (.picklr/state.pkl).
+This command reads a Terraform state file (terraform.tfstate in tf-dir, or
+--state-file) and converts it to Picklr state.
 
 Note: This performs a best-effort conversion. You will still need to write
 the corresponding PKL configuration manually, but the state conversion
 ensures Picklr will manage the existing resources without recreating them.
 
+The state is written through the configured backend, in the current
+workspace, under the state lock. A state that already holds resources is
+left alone unless --force is given.
+
 Example:
   picklr migrate-from-terraform .
-  picklr migrate-from-terraform /path/to/terraform/project`,
+  picklr migrate-from-terraform /path/to/terraform/project
+  picklr migrate-from-terraform --state-file ./terraform.tfstate`,
 	RunE: runMigrate,
 }
 
@@ -64,46 +70,92 @@ type TFInstance struct {
 	Dependencies  []string       `json:"dependencies"`
 }
 
+// migrateStateFile and migrateForce are migrate-from-terraform's flags: the
+// Terraform state to read, and whether to replace a state that already
+// holds resources.
+var (
+	migrateStateFile string
+	migrateForce     bool
+)
+
+func init() {
+	migrateCmd.Flags().StringVar(&migrateStateFile, "state-file", "", "Terraform state file to read (default <tf-dir>/terraform.tfstate)")
+	migrateCmd.Flags().BoolVar(&migrateForce, "force", false, "Replace the current state even if it already holds resources")
+}
+
+// readTerraformState reads the Terraform state named by --state-file, or
+// terraform.tfstate in tfDir.
+func readTerraformState(tfDir string) (*TerraformState, string, error) {
+	statePath := migrateStateFile
+	if statePath == "" {
+		statePath = filepath.Join(tfDir, "terraform.tfstate")
+	}
+	data, err := os.ReadFile(statePath)
+	if err != nil {
+		return nil, statePath, fmt.Errorf("failed to read terraform state from %s: %w", statePath, err)
+	}
+	var tfState TerraformState
+	if err := json.Unmarshal(data, &tfState); err != nil {
+		return nil, statePath, fmt.Errorf("failed to parse terraform state %s: %w", statePath, err)
+	}
+	return &tfState, statePath, nil
+}
+
 func runMigrate(cmd *cobra.Command, args []string) error {
 	tfDir := "."
 	if len(args) > 0 {
 		tfDir = args[0]
 	}
-
-	statePath := filepath.Join(tfDir, "terraform.tfstate")
-	data, err := os.ReadFile(statePath)
+	tfState, statePath, err := readTerraformState(tfDir)
 	if err != nil {
-		return fmt.Errorf("failed to read terraform state from %s: %w", statePath, err)
+		return err
 	}
 
-	var tfState TerraformState
-	if err := json.Unmarshal(data, &tfState); err != nil {
-		return fmt.Errorf("failed to parse terraform state: %w", err)
-	}
-
-	fmt.Printf("Found Terraform state: version=%d serial=%d lineage=%s\n",
-		tfState.Version, tfState.Serial, tfState.Lineage)
+	fmt.Printf("Found Terraform state %s: version=%d serial=%d lineage=%s\n",
+		statePath, tfState.Version, tfState.Serial, tfState.Lineage)
 	fmt.Printf("Resources: %d\n", len(tfState.Resources))
 
-	// Ensure .picklr directory exists
-	if err := os.MkdirAll(".picklr", 0755); err != nil {
+	// The migrated state goes where every other command reads it: the
+	// configured backend, in the current workspace.
+	ctx := cmd.Context()
+	wd, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("failed to get working directory: %w", err)
+	}
+	if err := os.MkdirAll(picklrDir(), 0755); err != nil {
 		return fmt.Errorf("failed to create .picklr directory: %w", err)
 	}
-
-	// Convert to Picklr state
-	outPath := filepath.Join(".picklr", "state.pkl")
-	if err := os.MkdirAll(filepath.Dir(outPath), 0755); err != nil {
-		return fmt.Errorf("failed to create state directory: %w", err)
+	stateMgr, err := openState(ctx, wd, eval.NewEvaluator(wd), nil)
+	if err != nil {
+		return err
+	}
+	unlock, err := lockState(stateMgr)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	current, err := stateMgr.Read(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to read state: %w", err)
+	}
+	if n := len(current.Resources); n > 0 && !migrateForce {
+		return fmt.Errorf("workspace %q already holds %d resource(s): migrating would replace them (use --force to replace the state anyway)", currentWorkspace(), n)
 	}
 
 	lineage := tfState.Lineage
 	if lineage == "" {
 		lineage = state.NewLineage()
 	}
+	// A serial above the current one, so plans saved against the state
+	// being replaced are stale.
+	serial := tfState.Serial
+	if serial <= current.Serial {
+		serial = current.Serial + 1
+	}
 
 	migrated := &ir.State{
 		Version: 1,
-		Serial:  tfState.Serial,
+		Serial:  serial,
 		Lineage: lineage,
 		Outputs: map[string]any{},
 	}
@@ -140,11 +192,11 @@ func runMigrate(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	if err := os.WriteFile(outPath, []byte(state.SerializeState(migrated)), 0644); err != nil {
-		return fmt.Errorf("failed to write state file: %w", err)
+	if err := stateMgr.Write(ctx, migrated); err != nil {
+		return fmt.Errorf("failed to write state: %w", err)
 	}
 
-	fmt.Printf("\nMigration complete! Converted %d resources to %s\n", converted, outPath)
+	fmt.Printf("\nMigration complete! Converted %d resources into workspace %q\n", converted, currentWorkspace())
 	fmt.Println("\nNext steps:")
 	fmt.Println("  1. Write corresponding PKL configuration in main.pkl")
 	fmt.Println("  2. Run 'picklr plan' to verify no changes are needed")

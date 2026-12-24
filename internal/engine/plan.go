@@ -284,7 +284,11 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 				triggeredBy = append(triggeredBy, t)
 			}
 		}
-		if hasPrior && (isTainted(prior) || forceReplace[addr] || len(triggeredBy) > 0) {
+		// A resource moving to another provider configuration (e.g. another
+		// region) can't be updated through the new one: the old resource is
+		// destroyed through the configuration state recorded.
+		movedProvider := hasPrior && providerMoved(prior, res)
+		if hasPrior && (isTainted(prior) || forceReplace[addr] || len(triggeredBy) > 0 || movedProvider) {
 			changed[addr] = true
 			pending[addr] = true
 			if err := enforceLifecycle(res, pb.PlanResponse_REPLACE, addr); err != nil {
@@ -745,4 +749,11 @@ func validateRequiredProviders(required map[string]*ir.RequiredProvider) error {
 		}
 	}
 	return nil
+}
+
+// providerMoved reports whether a resource's provider configuration differs
+// from the one state recorded. State without a provider (written before
+// Picklr recorded one) counts as unchanged.
+func providerMoved(prior *ir.ResourceState, res *ir.Resource) bool {
+	return prior.Provider != "" && res.Provider != "" && prior.Provider != res.Provider
 }

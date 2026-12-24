@@ -94,6 +94,8 @@ func markdownText(plan *ir.Plan, details bool, keep int) string {
 		because := ""
 		if len(c.TriggeredBy) > 0 {
 			because = ", because " + html.EscapeString(strings.Join(c.TriggeredBy, ", ")) + " changes"
+		} else if from, to, ok := providerChange(c); ok {
+			because = ", because its provider configuration changes (" + html.EscapeString(from) + " -> " + html.EscapeString(to) + ")"
 		}
 		head := fmt.Sprintf("<code>%s %s</code> will be %s%s", symbol, html.EscapeString(c.Address), actionVerb(c.Action), because)
 		lines := changeDiffLines(c)

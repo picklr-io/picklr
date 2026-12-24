@@ -93,6 +93,8 @@ func renderPlanChanges(plan *ir.Plan) {
 		because := ""
 		if len(change.TriggeredBy) > 0 {
 			because = fmt.Sprintf(", because %s changes (replaceTriggeredBy)", strings.Join(change.TriggeredBy, ", "))
+		} else if from, to, ok := providerChange(change); ok {
+			because = fmt.Sprintf(", because its provider configuration changes (%s -> %s)", from, to)
 		}
 		fmt.Printf("\n%s  # %s will be %s%s%s\n", color, change.Address, actionVerb(change.Action), because, reset)
 		kind := "resource"
@@ -554,4 +556,14 @@ func countChecks(results []*ir.CheckResult) (passed, failed, unknown int) {
 		}
 	}
 	return passed, failed, unknown
+}
+
+// providerChange reports a replacement that moves a resource to another
+// provider configuration, with the old and new configuration names.
+func providerChange(c *ir.ResourceChange) (from, to string, ok bool) {
+	if c.Action != "REPLACE" || c.Prior == nil || c.Desired == nil {
+		return "", "", false
+	}
+	from, to = c.Prior.Provider, c.Desired.Provider
+	return from, to, from != "" && to != "" && from != to
 }

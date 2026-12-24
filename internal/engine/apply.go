@@ -477,8 +477,21 @@ func (e *Engine) applyChange(ctx context.Context, change *ir.ResourceChange, sta
 					priorID = fmt.Sprintf("%v", id)
 				}
 			}
+			// The old resource belongs to the provider configuration it was
+			// made with, which differs when the resource moved to another.
+			deleter := prov
+			if change.Prior != nil && change.Prior.Provider != "" && change.Prior.Provider != provName {
+				if err := e.registry.LoadProvider(change.Prior.Provider); err != nil {
+					return fmt.Errorf("replace failed for %s: %w", addr, err)
+				}
+				p, err := e.registry.Get(change.Prior.Provider)
+				if err != nil {
+					return fmt.Errorf("replace failed for %s: provider not found: %s", addr, change.Prior.Provider)
+				}
+				deleter = p
+			}
 			err := RetryWithBackoff(ctx, retryPolicy, func() error {
-				_, deleteErr := prov.Delete(ctx, &pb.DeleteRequest{
+				_, deleteErr := deleter.Delete(ctx, &pb.DeleteRequest{
 					Type:             priorType,
 					Id:               priorID,
 					CurrentStateJson: priorJSON,

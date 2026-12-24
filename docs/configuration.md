@@ -128,6 +128,33 @@ A reference can also name a value inside an attribute: `subnets.output("ids[0]")
 
 `null_data` (`Null.Data`) reads back the `values` it is given, as attributes and as `values`; it is for trying things out and for tests.
 
+### Other configurations' outputs
+
+`picklr:/picklr/RemoteState.pkl` reads another Picklr configuration's state, so one configuration can use what another manages: a network configuration's VPC in an app configuration, for example.
+
+```pkl
+import "picklr:/Backend.pkl"
+import "picklr:/picklr/RemoteState.pkl"
+
+local network = new RemoteState.State {
+  name = "network"
+  backend = new Backend.S3 { bucket = "my-picklr-state"; key = "network/state.pkl" }
+  workspace = "prod"                      // default "default"
+  defaults { ["vpc_id"] = "vpc-pending" } // until the network is applied
+}
+
+data { network }
+
+resources {
+  new EC2.Subnet { name = "app"; vpcId = network.outputValue("vpc_id") }
+}
+```
+
+- `backend` takes the same classes as the configuration's own [`backend`](state-management.md); a `Backend.Local` path is relative to this configuration (e.g. `"../network/.picklr/state.pkl"`). Credentials and the encryption key are the ones this run has.
+- `outputValue("vpc_id")` is short for `output("outputs[\"vpc_id\"]")`. The data source also has `serial`, `lineage` and `workspace`.
+- `defaults` supplies outputs the other state doesn't have yet, so this configuration can plan before the other one exists. The state's own outputs win.
+- The other state is read like any data source, every plan, without taking its lock or writing it.
+
 ## Lifecycle Rules
 
 Control how Picklr handles resource changes:

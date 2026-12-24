@@ -154,3 +154,34 @@ func TestAuditCommand(t *testing.T) {
 	_, err := run(t, dir, "audit", "--since", "yesterday")
 	require.Error(t, err)
 }
+
+// PICKLR_AUDIT_LOG moves the audit log (picklr audit reads it there) or
+// turns it off; a log that can't be written is a warning, not a failure.
+func TestAuditLogEnv(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	writeConfig(t, dir, fmt.Sprintf(nullConfig, "1"))
+	shared := filepath.Join(t.TempDir(), "logs", "picklr-audit.jsonl")
+
+	env := []string{"PICKLR_AUDIT_LOG=" + shared}
+	out, err := runEnv(t, dir, env, "apply", "--auto-approve")
+	require.NoError(t, err, out)
+	assert.FileExists(t, shared)
+	assert.NoFileExists(t, filepath.Join(dir, ".picklr", "audit.log"))
+	out, err = runEnv(t, dir, env, "audit")
+	require.NoError(t, err, out)
+	assert.Contains(t, out, "  apply  ")
+
+	off := []string{"PICKLR_AUDIT_LOG=off"}
+	out, err = runEnv(t, dir, off, "taint", "null_resource.db")
+	require.NoError(t, err, out)
+	assert.NoFileExists(t, filepath.Join(dir, ".picklr", "audit.log"))
+	_, err = runEnv(t, dir, off, "audit")
+	require.Error(t, err)
+
+	// A directory can't be appended to: the untaint still succeeds.
+	blocked := []string{"PICKLR_AUDIT_LOG=" + t.TempDir()}
+	out, err = runEnv(t, dir, blocked, "untaint", "null_resource.db")
+	require.NoError(t, err, out)
+	assert.Contains(t, out, "Warning: couldn't write the audit log")
+}

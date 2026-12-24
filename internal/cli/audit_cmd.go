@@ -156,7 +156,11 @@ func runAudit(cmd *cobra.Command, args []string) error {
 	if auditLast < 0 {
 		return fmt.Errorf("--last must be 0 or more")
 	}
-	entries, err := readAuditLog(auditLogPath())
+	path := auditLogPath()
+	if path == "" {
+		return fmt.Errorf("the audit log is off (%s=off)", auditLogEnv)
+	}
+	entries, err := readAuditLog(path)
 	if err != nil {
 		return err
 	}

@@ -70,6 +70,21 @@ moved: Listing<Moved>?
 /// error, and one that isn't in state is skipped.
 removed: Listing<String>?
 
+/// Existing resources to bring under management. Each entry's `to` must be
+/// in the configuration; the plan imports it by `id` (the value of the
+/// attribute Picklr identifies it by, as for `picklr import`) instead of
+/// creating it, then changes whatever differs from the configuration. An
+/// entry whose resource is already in state is skipped, so it can stay.
+imports: Listing<Import>?
+
+class Import {
+  /// The configured resource's address, e.g. `"aws:S3.Bucket.logs"`.
+  to: String
+
+  /// The existing resource's ID.
+  id: String
+}
+
 class Moved {
   /// The address the resource had, e.g. `"aws:S3.Bucket.old"`.
   from: String

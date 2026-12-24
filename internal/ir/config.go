@@ -14,9 +14,18 @@ type Config struct {
 	Moved []*Move `pkl:"moved"`
 	// Removed lists addresses to drop from state without destroying them.
 	Removed []string `pkl:"removed"`
+	// Imports lists configured resources to import instead of creating.
+	Imports []*Import `pkl:"imports"`
 }
 
 // Move records that the resource at From is now configured at To.
+// Import is an imports entry: the configured resource at To is an existing
+// one, with the given cloud ID.
+type Import struct {
+	To string `pkl:"to" json:"to"`
+	ID string `pkl:"id" json:"id"`
+}
+
 type Move struct {
 	From string `pkl:"from" json:"from"`
 	To   string `pkl:"to" json:"to"`

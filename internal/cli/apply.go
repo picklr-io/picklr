@@ -252,6 +252,8 @@ func runApply(cmd *cobra.Command, args []string) error {
 			case "DELETE":
 				actionVerb = "Destruction complete"
 				color = colorize("\033[31m")
+			case "IMPORT":
+				actionVerb = "Import complete"
 			}
 			fmt.Printf("%s%s: %s after %s%s\n", color, event.Address, actionVerb, event.Duration.Round(time.Millisecond), colorize("\033[0m"))
 		case "failed":

@@ -48,6 +48,11 @@ func (e *Engine) ApplyPlanWithCallback(ctx context.Context, plan *ir.Plan, state
 
 	// Saved plans carry the provider settings they were made with.
 	if len(plan.Providers) > 0 {
+		for _, imp := range plan.Imports {
+			if err := e.registry.LoadProvider(imp.Resource.Provider); err != nil {
+				return nil, err
+			}
+		}
 		for _, change := range plan.Changes {
 			for _, r := range []*ir.Resource{change.Desired, change.Prior} {
 				if r != nil && r.Provider != "" {
@@ -72,6 +77,19 @@ func (e *Engine) ApplyPlanWithCallback(ctx context.Context, plan *ir.Plan, state
 
 	for _, addr := range plan.Forget {
 		ForgetResource(state, addr)
+	}
+
+	// Import the plan's resources (one imported since is skipped).
+	for _, imp := range plan.Imports {
+		if stateHas(state, imp.Address()) {
+			continue
+		}
+		imported, err := e.ImportResource(ctx, imp.Resource, imp.ID)
+		if err != nil {
+			return state, fmt.Errorf("import %s: %w", imp.Address(), err)
+		}
+		state.Resources = append(state.Resources, imported)
+		emit(ApplyEvent{Address: imp.Address(), Action: "IMPORT", Status: "completed"})
 	}
 
 	// Build a lookup map for existing resources in state by address

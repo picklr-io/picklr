@@ -210,7 +210,7 @@ Commands that change state call `lockState` (`internal/cli/lock.go`), which retr
 
 ## External properties
 
-`-D` and `--prop-file` are persistent root flags; `loadExternalProps` (`internal/cli/props.go`, run in root's `PersistentPreRunE`) merges them into `externalProps`, which every `LoadConfig` call passes. Subcommands must not define their own `PersistentPreRun`, or it replaces root's.
+`-D` and `--prop-file` are persistent root flags, and `PICKLR_PROP_<key>` environment variables sit below them; `loadExternalProps` (`internal/cli/props.go`, run in root's `PersistentPreRunE`) merges them into `externalProps`, which every `LoadConfig` call passes. Subcommands must not define their own `PersistentPreRun`, or it replaces root's.
 
 ## Required version
 

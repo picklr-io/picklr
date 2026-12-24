@@ -264,7 +264,14 @@ picklr plan -D environment=prod -D instance_count=3
 picklr apply --prop-file prod.props -D instance_count=4
 ```
 
-A property file holds `key=value` lines (`#` starts a comment) or a JSON object. Files are read in order and `-D` wins over them. Every command that evaluates the configuration takes both, so `validate`, `graph`, `destroy` and the `state` commands work on configurations that read properties.
+A property file holds `key=value` lines (`#` starts a comment) or a JSON object. Environment variables named `PICKLR_PROP_<key>` set properties too, which keeps secrets off the command line and out of process lists:
+
+```bash
+export PICKLR_PROP_db_password="$(vault read -field=password secret/db)"
+picklr apply
+```
+
+Precedence, lowest first: `PICKLR_PROP_*` variables, then `--prop-file` files in order, then `-D`. Every command that evaluates the configuration takes both, so `validate`, `graph`, `destroy` and the `state` commands work on configurations that read properties.
 
 A plan saved with `-o` records the configuration evaluated with those values, so `picklr apply plan.json` needs no `-D`.
 

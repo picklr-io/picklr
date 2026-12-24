@@ -54,3 +54,21 @@ outputs { ["env"] = read("prop:env") }
 	require.Error(t, err)
 	assert.Contains(t, out, "reading --prop-file")
 }
+
+// TestPropsFromEnvironment checks PICKLR_PROP_<key> variables reach the
+// configuration, below -D.
+func TestPropsFromEnvironment(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	writeConfig(t, dir, `amends "picklr:/Config.pkl"
+import "picklr:/null/Resource.pkl" as Null
+
+resources { new Null.Resource { name = read("prop:env") } }
+`)
+	out, err := runEnv(t, dir, []string{"PICKLR_PROP_env=from-env"}, "plan")
+	require.NoError(t, err, out)
+	assert.Contains(t, out, "null_resource.from-env will be created")
+	out, err = runEnv(t, dir, []string{"PICKLR_PROP_env=from-env"}, "plan", "-D", "env=from-flag")
+	require.NoError(t, err, out)
+	assert.Contains(t, out, "null_resource.from-flag will be created")
+}

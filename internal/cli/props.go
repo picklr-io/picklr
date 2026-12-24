@@ -15,11 +15,24 @@ var (
 	externalProps map[string]string
 )
 
-// loadExternalProps combines --prop-file files (in order) and -D flags,
-// which win, into the external properties every evaluation of the
+// propEnvPrefix marks environment variables that set external properties:
+// PICKLR_PROP_password=... sets prop:password, keeping secrets off the
+// command line.
+const propEnvPrefix = "PICKLR_PROP_"
+
+// loadExternalProps combines PICKLR_PROP_<key> environment variables,
+// --prop-file files (in order) and -D flags, each winning over the ones
+// before, into the external properties every evaluation of the
 // configuration receives.
 func loadExternalProps() error {
 	props := map[string]string{}
+	for _, kv := range os.Environ() {
+		name, value, ok := strings.Cut(kv, "=")
+		if !ok || !strings.HasPrefix(name, propEnvPrefix) || len(name) == len(propEnvPrefix) {
+			continue
+		}
+		props[strings.TrimPrefix(name, propEnvPrefix)] = value
+	}
 	for _, path := range propFiles {
 		file, err := readPropFile(path)
 		if err != nil {

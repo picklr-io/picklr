@@ -38,3 +38,23 @@ func TestLoadExternalProps(t *testing.T) {
 	propFiles = []string{bad}
 	assert.ErrorContains(t, loadExternalProps(), "invalid JSON")
 }
+
+func TestLoadExternalPropsEnv(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "p.props")
+	require.NoError(t, os.WriteFile(file, []byte("region=from-file\n"), 0o644))
+	t.Setenv("PICKLR_PROP_password", "s3cret=with=equals")
+	t.Setenv("PICKLR_PROP_region", "from-env")
+	t.Setenv("PICKLR_PROP_env", "from-env")
+	t.Setenv("PICKLR_PROP_", "ignored")
+	t.Cleanup(func() { propFiles, propFlags, externalProps = nil, nil, nil })
+
+	propFiles = []string{file}
+	propFlags = map[string]string{"env": "from-flag"}
+	require.NoError(t, loadExternalProps())
+	assert.Equal(t, "s3cret=with=equals", externalProps["password"])
+	assert.Equal(t, "from-file", externalProps["region"], "files win over the environment")
+	assert.Equal(t, "from-flag", externalProps["env"], "-D wins over everything")
+	_, empty := externalProps[""]
+	assert.False(t, empty)
+}

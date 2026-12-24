@@ -13,6 +13,9 @@ type DAG struct {
 	nodes    map[string]*dagNode
 	order    []string // topological order (creation order)
 	revOrder []string // reverse topological order (destruction order)
+	// triggers maps a resource to the resources that replace it when they
+	// change (lifecycle.replaceTriggeredBy), resolved to addresses.
+	triggers map[string][]string
 }
 
 type dagNode struct {
@@ -25,7 +28,8 @@ type dagNode struct {
 // It resolves both explicit DependsOn and implicit ptr:// references.
 func BuildDAG(resources []*ir.Resource) (*DAG, error) {
 	dag := &DAG{
-		nodes: make(map[string]*dagNode),
+		nodes:    make(map[string]*dagNode),
+		triggers: make(map[string][]string),
 	}
 
 	// Build address map for lookups
@@ -54,6 +58,25 @@ func BuildDAG(resources []*ir.Resource) (*DAG, error) {
 				return nil, fmt.Errorf("%s: %w", addr, err)
 			}
 			node.addEdge(resolved)
+		}
+
+		// Triggers are planned first, like dependencies.
+		if res.Lifecycle != nil {
+			for _, trigger := range res.Lifecycle.ReplaceTriggeredBy {
+				target := trigger
+				if strings.HasPrefix(trigger, "ptr://") {
+					target = ptrRefToAddr(trigger)
+				}
+				resolved, err := resolveDependsOn(target, dag.nodes, byName)
+				if err != nil {
+					return nil, fmt.Errorf("%s: replaceTriggeredBy %q: no such resource in the configuration", addr, trigger)
+				}
+				if resolved == addr {
+					return nil, fmt.Errorf("%s: replaceTriggeredBy names the resource itself", addr)
+				}
+				node.addEdge(resolved)
+				dag.triggers[addr] = append(dag.triggers[addr], resolved)
+			}
 		}
 
 		// Implicit ptr:// references in properties

@@ -181,6 +181,7 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 	// created or replaced get new values, so references to them are known
 	// only after apply and their dependents are planned again.
 	pending := make(map[string]bool)
+	changed := make(map[string]bool) // created, updated or replaced
 	for _, addr := range dag.CreationOrder() {
 		res, ok := configByAddr[addr]
 		if !ok {
@@ -208,9 +209,17 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 			res = withIgnoredChanges(res, prior)
 		}
 
-		// A tainted resource, or one named by --replace, is always replaced,
-		// whatever the provider says.
-		if hasPrior && (isTainted(prior) || forceReplace[addr]) {
+		// A tainted resource, one named by --replace, or one whose
+		// replaceTriggeredBy resources change is always replaced, whatever
+		// the provider says.
+		var triggeredBy []string
+		for _, t := range dag.triggers[addr] {
+			if changed[t] {
+				triggeredBy = append(triggeredBy, t)
+			}
+		}
+		if hasPrior && (isTainted(prior) || forceReplace[addr] || len(triggeredBy) > 0) {
+			changed[addr] = true
 			pending[addr] = true
 			if err := enforceLifecycle(res, pb.PlanResponse_REPLACE, addr); err != nil {
 				return nil, err
@@ -225,7 +234,8 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 					Provider:   prior.Provider,
 					Properties: prior.Inputs,
 				},
-				Diff: buildPropertyDiff(prior.Inputs, res.Properties),
+				Diff:        buildPropertyDiff(prior.Inputs, res.Properties),
+				TriggeredBy: triggeredBy,
 			})
 			plan.Summary.Replace++
 			continue
@@ -306,6 +316,7 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 			}
 
 			plan.Changes = append(plan.Changes, change)
+			changed[addr] = true
 			if action == pb.PlanResponse_CREATE || action == pb.PlanResponse_REPLACE {
 				pending[addr] = true
 			}

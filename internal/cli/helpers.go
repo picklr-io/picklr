@@ -87,7 +87,11 @@ func renderPlanChanges(plan *ir.Plan) {
 			resourceName = change.Prior.Name
 		}
 
-		fmt.Printf("\n%s  # %s will be %s%s\n", color, change.Address, actionVerb(change.Action), reset)
+		because := ""
+		if len(change.TriggeredBy) > 0 {
+			because = fmt.Sprintf(", because %s changes (replaceTriggeredBy)", strings.Join(change.TriggeredBy, ", "))
+		}
+		fmt.Printf("\n%s  # %s will be %s%s%s\n", color, change.Address, actionVerb(change.Action), because, reset)
 		fmt.Printf("%s  %s resource %q %q {%s\n", color, symbol, resourceType, resourceName, reset)
 
 		switch {

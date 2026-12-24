@@ -48,6 +48,7 @@ func cloneResource(res *ir.Resource) *ir.Resource {
 			CreateBeforeDestroy: res.Lifecycle.CreateBeforeDestroy,
 			PreventDestroy:      res.Lifecycle.PreventDestroy,
 			IgnoreChanges:       append([]string{}, res.Lifecycle.IgnoreChanges...),
+			ReplaceTriggeredBy:  append([]string{}, res.Lifecycle.ReplaceTriggeredBy...),
 		}
 	}
 	clone.DependsOn = append([]string{}, res.DependsOn...)

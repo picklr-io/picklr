@@ -53,6 +53,9 @@ type ResourceChange struct {
 	Desired *Resource                `pkl:"resource" json:"resource,omitempty"`
 	Prior   *Resource                `pkl:"prior" json:"prior,omitempty"`
 	Diff    map[string]*PropertyDiff `pkl:"diff" json:"diff,omitempty"`
+	// TriggeredBy names the changing resources that replace this one
+	// (lifecycle.replaceTriggeredBy).
+	TriggeredBy []string `pkl:"triggeredBy" json:"triggered_by,omitempty"`
 }
 
 type PropertyDiff struct {

@@ -46,4 +46,9 @@ class Lifecycle {
 
   /// List of attributes to ignore when checking for drift.
   ignoreChanges: Listing<String>?
+
+  /// Resources whose changes replace this one: addresses such as
+  /// "null_resource.config", or references from `output()`. When any of
+  /// them is created, updated or replaced, this resource is replaced too.
+  replaceTriggeredBy: Listing<String>?
 }

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/picklr-io/picklr/internal/eval"
@@ -52,7 +53,15 @@ func runImport(cmd *cobra.Command, args []string) error {
 
 	ctx := cmd.Context()
 	evaluator := eval.NewEvaluator(wd)
-	stateMgr, err := openState(cmd.Context(), wd, evaluator, nil)
+	// The configuration, when there is one, supplies the provider settings.
+	var cfg *ir.Config
+	if _, err := os.Stat(filepath.Join(wd, "main.pkl")); err == nil {
+		cfg, err = evaluator.LoadConfig(ctx, "main.pkl", nil)
+		if err != nil {
+			return fmt.Errorf("failed to load config: %w", err)
+		}
+	}
+	stateMgr, err := openState(cmd.Context(), wd, evaluator, cfg)
 	if err != nil {
 		return err
 	}
@@ -73,7 +82,11 @@ func runImport(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to load provider %s: %w", providerName, err)
 	}
 
-	if err := registry.Configure(ctx, currentState.Providers); err != nil {
+	providerConfigs := currentState.Providers
+	if cfg != nil && len(cfg.Providers) > 0 {
+		providerConfigs = cfg.Providers
+	}
+	if err := registry.Configure(ctx, providerConfigs); err != nil {
 		return err
 	}
 

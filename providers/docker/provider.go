@@ -111,6 +111,20 @@ func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadRespo
 			return nil, fmt.Errorf("failed to unmarshal state: %w", err)
 		}
 	}
+	// An imported resource has no state yet: seed it from the ID.
+	importing := len(req.CurrentStateJson) == 0 && req.Id != ""
+	if importing {
+		key := "id"
+		if req.Type == "docker_volume" {
+			key = "name"
+		}
+		state = map[string]any{key: req.Id}
+		seeded, err := json.Marshal(state)
+		if err != nil {
+			return nil, err
+		}
+		unchanged.NewStateJson = seeded
+	}
 	str := func(k string) string { s, _ := state[k].(string); return s }
 
 	// inspect looks the resource up and returns the live values of the
@@ -157,6 +171,9 @@ func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadRespo
 		}
 	}
 	if inspect == nil {
+		if importing {
+			return nil, fmt.Errorf("%s can't be imported", req.Type)
+		}
 		return unchanged, nil
 	}
 	if err := p.ensureClient(); err != nil {

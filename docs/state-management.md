@@ -177,23 +177,24 @@ Picklr supports client-side AES-256-GCM encryption for state files. This works w
 
 ### Enabling Encryption
 
-Set the `PICKLR_STATE_ENCRYPTION_KEY` environment variable:
+Set the `PICKLR_STATE_ENCRYPTION_KEY` environment variable to a passphrase:
 
 ```bash
-export PICKLR_STATE_ENCRYPTION_KEY="your-32-character-secret-key!!!"
+export PICKLR_STATE_ENCRYPTION_KEY="a long passphrase from your secrets manager"
 picklr apply
 ```
 
 The key must be provided on every operation. If the key is missing when reading an encrypted state, Picklr will return an error.
 
-Encrypted state files are prefixed with `# PICKLR_ENCRYPTED_STATE` and the content is base64-encoded.
+Encrypted state files start with `# PICKLR_ENCRYPTED_STATE v2`, followed by base64 of a random 16-byte salt, the nonce and the ciphertext. The AES-256 key is derived from the passphrase and the salt with PBKDF2-SHA256 (600,000 iterations), so every character of the passphrase counts, whatever its length. Decrypted state is only ever held in memory.
 
 Saved plans (`picklr plan -o plan.json`) are encrypted the same way while the key is set, because they keep the real values of sensitive properties for `apply`. `apply`, `show` and `policy-check` decrypt them with the key, and refuse an encrypted plan without one. A plan saved with `plan --json > plan.json` is the masked plan and is never encrypted.
 
+Files written by Picklr before v0.58 start with `# PICKLR_ENCRYPTED_STATE` alone. That format used the passphrase itself as the key, zero-padded or cut to 32 bytes. Picklr still reads it, and writes the v2 format the next time it writes the file.
+
 ### Key Management
 
-- Use a 32-byte key for AES-256 (shorter keys are zero-padded)
-- Store the key in a secrets manager (AWS Secrets Manager, HashiCorp Vault, etc.)
+- Use a long random passphrase and store it in a secrets manager (AWS Secrets Manager, HashiCorp Vault, etc.)
 - Rotate keys by decrypting with the old key and re-encrypting with the new key
 
 ## State Backups

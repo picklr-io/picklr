@@ -144,6 +144,17 @@ func (e *Evaluator) LoadRequiredProviders(ctx context.Context, entryPoint string
 
 // LoadState evaluates a state file and returns the IR.
 func (e *Evaluator) LoadState(ctx context.Context, stateFile string) (*ir.State, error) {
+	return e.loadState(ctx, pkl.FileSource(stateFile))
+}
+
+// LoadStateText loads state from its Pkl text, which must amend the state
+// schema by an absolute URI (picklr:/State.pkl). Decrypted state is loaded
+// this way so the plaintext never reaches the disk.
+func (e *Evaluator) LoadStateText(ctx context.Context, text string) (*ir.State, error) {
+	return e.loadState(ctx, pkl.TextSource(text))
+}
+
+func (e *Evaluator) loadState(ctx context.Context, source *pkl.ModuleSource) (*ir.State, error) {
 	evaluator, err := pkl.NewEvaluator(ctx, baseOptions()...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create PKL evaluator: %w", err)
@@ -151,7 +162,7 @@ func (e *Evaluator) LoadState(ctx context.Context, stateFile string) (*ir.State,
 	defer evaluator.Close()
 
 	var state ir.State
-	if err := evaluator.EvaluateModule(ctx, pkl.FileSource(stateFile), &state); err != nil {
+	if err := evaluator.EvaluateModule(ctx, source, &state); err != nil {
 		return nil, fmt.Errorf("failed to evaluate state: %w", err)
 	}
 

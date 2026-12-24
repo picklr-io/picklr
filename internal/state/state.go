@@ -55,14 +55,8 @@ func (m *Manager) Read(ctx context.Context) (*ir.State, error) {
 		if err != nil {
 			return nil, fmt.Errorf("failed to decrypt state: %w", err)
 		}
-		// Write decrypted content to a temp file for the PKL evaluator
-		tmpFile := m.path + ".dec"
-		if err := os.WriteFile(tmpFile, decrypted, 0600); err != nil {
-			return nil, fmt.Errorf("failed to write decrypted state: %w", err)
-		}
-		defer os.Remove(tmpFile)
-
-		state, err := m.evaluator.LoadState(ctx, tmpFile)
+		// The plaintext is evaluated from memory, never written out.
+		state, err := m.evaluator.LoadStateText(ctx, string(decrypted))
 		if err != nil {
 			return nil, fmt.Errorf("failed to load decrypted state: %w", err)
 		}

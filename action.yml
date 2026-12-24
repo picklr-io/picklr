@@ -6,7 +6,7 @@ branding:
 
 inputs:
   command:
-    description: 'Picklr command to run (plan, apply, destroy, validate)'
+    description: 'Picklr command to run (plan, apply, destroy, validate, ...)'
     required: true
     default: 'plan'
   working-directory:
@@ -14,99 +14,205 @@ inputs:
     required: false
     default: '.'
   auto-approve:
-    description: 'Auto-approve apply/destroy (use with caution)'
+    description: 'Auto-approve apply/destroy (use with caution; not needed to apply a saved plan)'
     required: false
     default: 'false'
   version:
-    description: 'Picklr version to install'
+    description: 'Picklr release to install (e.g. v0.55.0), or latest'
     required: false
     default: 'latest'
   targets:
     description: 'Comma-separated list of resource targets'
     required: false
     default: ''
+  plan-file:
+    description: 'plan: where to save the plan (default: a file in the runner temp directory). apply: a saved plan to apply'
+    required: false
+    default: ''
+  comment:
+    description: 'plan: comment the plan as Markdown on the pull request, updating the earlier comment for this directory'
+    required: false
+    default: 'true'
+  github-token:
+    description: 'Token used to download Picklr and to comment on the pull request'
+    required: false
+    default: ${{ github.token }}
   pkl-version:
     description: 'Version of the pkl CLI to install (picklr evaluates configurations with it)'
     required: false
     default: '0.30.0'
 
 outputs:
-  plan-json:
-    description: 'Plan output in JSON format'
-    value: ${{ steps.run.outputs.plan-json }}
   exit-code:
-    description: 'Exit code of the Picklr command'
+    description: 'Exit code of the Picklr command (for plan: 0 no changes, 2 changes)'
     value: ${{ steps.run.outputs.exit-code }}
+  has-changes:
+    description: 'plan: true when the plan has changes'
+    value: ${{ steps.run.outputs.has-changes }}
+  plan-file:
+    description: 'plan: the saved plan, for picklr apply <plan-file> (upload it as an artifact to apply it in a later job)'
+    value: ${{ steps.run.outputs.plan-file }}
+  plan-json:
+    description: 'plan: the plan as JSON, sensitive values masked'
+    value: ${{ steps.run.outputs.plan-json }}
+  plan-markdown:
+    description: 'plan: the plan as Markdown, sensitive values masked'
+    value: ${{ steps.run.outputs.plan-markdown }}
 
 runs:
   using: 'composite'
   steps:
     - name: Install pkl
       shell: bash
+      env:
+        PKL_VERSION: ${{ inputs.pkl-version }}
+        RUNNER_PLATFORM: ${{ runner.os }}-${{ runner.arch }}
       run: |
         if ! command -v pkl >/dev/null 2>&1; then
-          case "${{ runner.os }}-${{ runner.arch }}" in
+          case "$RUNNER_PLATFORM" in
             Linux-X64)   asset=pkl-linux-amd64 ;;
             Linux-ARM64) asset=pkl-linux-aarch64 ;;
             macOS-ARM64) asset=pkl-macos-aarch64 ;;
             macOS-X64)   asset=pkl-macos-amd64 ;;
-            *) echo "Unsupported runner for pkl: ${{ runner.os }}-${{ runner.arch }}"; exit 1 ;;
+            *) echo "Unsupported runner for pkl: $RUNNER_PLATFORM"; exit 1 ;;
           esac
           mkdir -p "$HOME/.local/bin"
           curl -sSfL -o "$HOME/.local/bin/pkl" \
-            "https://github.com/apple/pkl/releases/download/${{ inputs.pkl-version }}/${asset}"
+            "https://github.com/apple/pkl/releases/download/${PKL_VERSION}/${asset}"
           chmod +x "$HOME/.local/bin/pkl"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
         fi
 
     - name: Install Picklr
       shell: bash
+      env:
+        PICKLR_VERSION: ${{ inputs.version }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        RUNNER_PLATFORM: ${{ runner.os }}-${{ runner.arch }}
       run: |
-        go install github.com/picklr-io/picklr/cmd/picklr@${{ inputs.version }}
-        echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+        set -euo pipefail
+        case "$RUNNER_PLATFORM" in
+          Linux-X64)   platform=linux_amd64 ;;
+          Linux-ARM64) platform=linux_arm64 ;;
+          macOS-X64)   platform=darwin_amd64 ;;
+          macOS-ARM64) platform=darwin_arm64 ;;
+          *) echo "Unsupported runner for picklr: $RUNNER_PLATFORM"; exit 1 ;;
+        esac
+        version="$PICKLR_VERSION"
+        if [ "$version" = "latest" ]; then
+          version=$(curl -sSfL -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/picklr-io/picklr/releases/latest | jq -r .tag_name)
+        fi
+        case "$version" in v*) ;; *) version="v$version" ;; esac
+        archive="picklr_${version#v}_${platform}.tar.gz"
+        base="https://github.com/picklr-io/picklr/releases/download/${version}"
+        dir="$RUNNER_TEMP/picklr-bin"
+        mkdir -p "$dir"
+        curl -sSfL -o "$dir/$archive" "$base/$archive"
+        curl -sSfL -o "$dir/checksums.txt" "$base/checksums.txt"
+        (cd "$dir" && grep " ${archive}\$" checksums.txt | sha256sum -c -)
+        tar -xzf "$dir/$archive" -C "$dir" picklr
+        echo "$dir" >> "$GITHUB_PATH"
+        "$dir/picklr" version
 
     - name: Run Picklr
       id: run
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_AUTO_APPROVE: ${{ inputs.auto-approve }}
+        INPUT_TARGETS: ${{ inputs.targets }}
+        INPUT_PLAN_FILE: ${{ inputs.plan-file }}
+        NO_COLOR: '1'
       run: |
-        ARGS=""
-
-        if [ "${{ inputs.command }}" = "apply" ] || [ "${{ inputs.command }}" = "destroy" ]; then
-          if [ "${{ inputs.auto-approve }}" = "true" ]; then
-            ARGS="$ARGS --auto-approve"
-          fi
-        fi
-
-        if [ -n "${{ inputs.targets }}" ]; then
-          IFS=',' read -ra TARGETS <<< "${{ inputs.targets }}"
-          for target in "${TARGETS[@]}"; do
-            ARGS="$ARGS --target=$target"
+        set -uo pipefail
+        args=()
+        if [ -n "$INPUT_TARGETS" ]; then
+          IFS=',' read -ra targets <<< "$INPUT_TARGETS"
+          for target in "${targets[@]}"; do
+            target="${target//[[:space:]]/}"
+            [ -n "$target" ] && args+=("--target=$target")
           done
         fi
+        # Writes a multi-line step output.
+        output() {
+          local delim="PICKLR_EOF_$RANDOM$RANDOM"
+          { echo "$1<<$delim"; cat; echo "$delim"; } >> "$GITHUB_OUTPUT"
+        }
 
-        # Run with JSON output for plan
-        if [ "${{ inputs.command }}" = "plan" ]; then
-          picklr plan --json $ARGS > plan-output.json 2>&1 || true
-          echo "plan-json=$(cat plan-output.json)" >> $GITHUB_OUTPUT
-        fi
+        case "$INPUT_COMMAND" in
+          plan)
+            plan_file="${INPUT_PLAN_FILE:-$RUNNER_TEMP/picklr-plan.json}"
+            picklr plan --detailed-exitcode -o "$plan_file" ${args[@]+"${args[@]}"}
+            code=$?
+            echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+            if [ "$code" -ne 0 ] && [ "$code" -ne 2 ]; then
+              exit "$code"
+            fi
+            has_changes=false
+            [ "$code" -eq 2 ] && has_changes=true
+            echo "has-changes=$has_changes" >> "$GITHUB_OUTPUT"
+            echo "plan-file=$plan_file" >> "$GITHUB_OUTPUT"
+            picklr show "$plan_file" --markdown > "$RUNNER_TEMP/picklr-plan.md" || exit 1
+            picklr show "$plan_file" --json | output plan-json
+            output plan-markdown < "$RUNNER_TEMP/picklr-plan.md"
+            cat "$RUNNER_TEMP/picklr-plan.md" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+            ;;
+          apply)
+            if [ -n "$INPUT_PLAN_FILE" ]; then
+              # A saved plan is the approval; targets were chosen when planning.
+              picklr apply "$INPUT_PLAN_FILE"
+            else
+              [ "$INPUT_AUTO_APPROVE" = "true" ] && args+=(--auto-approve)
+              picklr apply ${args[@]+"${args[@]}"}
+            fi
+            ;;
+          destroy)
+            [ "$INPUT_AUTO_APPROVE" = "true" ] && args+=(--auto-approve)
+            picklr destroy ${args[@]+"${args[@]}"}
+            ;;
+          *)
+            picklr "$INPUT_COMMAND" ${args[@]+"${args[@]}"}
+            ;;
+        esac
+        code=$?
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        exit "$code"
 
-        set +e
-        picklr ${{ inputs.command }} $ARGS
-        EXIT_CODE=$?
-        echo "exit-code=$EXIT_CODE" >> $GITHUB_OUTPUT
-        set -e
-
-        exit $EXIT_CODE
-
-    - name: Comment PR with Plan
-      if: inputs.command == 'plan' && github.event_name == 'pull_request'
+    - name: Comment the plan on the pull request
+      if: inputs.command == 'plan' && inputs.comment == 'true' && github.event_name == 'pull_request'
       shell: bash
-      run: |
-        if [ -f "${{ inputs.working-directory }}/plan-output.json" ]; then
-          PLAN=$(cat "${{ inputs.working-directory }}/plan-output.json")
-          BODY="## Picklr Plan Output\n\n\`\`\`\n${PLAN}\n\`\`\`"
-          gh pr comment ${{ github.event.pull_request.number }} --body "$BODY" || true
-        fi
       env:
-        GH_TOKEN: ${{ github.token }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        WORKING_DIRECTORY: ${{ inputs.working-directory }}
+      run: |
+        set -euo pipefail
+        marker="<!-- picklr-plan: ${WORKING_DIRECTORY} -->"
+        {
+          echo "$marker"
+          if [ "$WORKING_DIRECTORY" != "." ]; then
+            echo "_Directory: \`${WORKING_DIRECTORY}\`_"
+            echo
+          fi
+          cat "$RUNNER_TEMP/picklr-plan.md"
+        } > "$RUNNER_TEMP/picklr-comment.md"
+        jq -Rs '{body: .}' < "$RUNNER_TEMP/picklr-comment.md" > "$RUNNER_TEMP/picklr-comment.json"
+        # Update this directory's earlier plan comment instead of adding another.
+        existing=""
+        page=1
+        while :; do
+          comments=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments?per_page=100&page=${page}")
+          ids=$(echo "$comments" | jq -r --arg m "$marker" '.[] | select(.body | startswith($m)) | .id')
+          count=$(echo "$comments" | jq 'length')
+          [ -n "$ids" ] && existing=$(echo "$ids" | tail -1)
+          [ "$count" -lt 100 ] && break
+          page=$((page + 1))
+        done
+        if [ -n "$existing" ]; then
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${existing}" --input "$RUNNER_TEMP/picklr-comment.json" > /dev/null
+        else
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --input "$RUNNER_TEMP/picklr-comment.json" > /dev/null
+        fi

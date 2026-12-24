@@ -640,6 +640,11 @@ Picklr plugin (it printed something other than the handshake), one that exited
 first (with what it wrote to stderr), or one built for another plugin protocol
 version, which needs rebuilding against a matching `pkg/plugin`.
 
+To move resources already in state to a provider under another name (say a
+plugin replacing one you used before), run
+`picklr state replace-provider <old> <new>` and change the configuration to
+match.
+
 ### Debugging a plugin
 
 Picklr normally starts a plugin for each command, which leaves no time to

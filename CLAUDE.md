@@ -200,7 +200,7 @@ A provider can be a plugin instead (see `docs/providers.md`, Provider Plugins, a
 - State files are PKL that amend the `State.pkl` schema
 - State serialization is basic (TODOs exist for proper PKL generation of complex types)
 - The `serial` field increments on each apply
-- Resource addresses follow the pattern `<type>.<name>` (e.g., `null_resource.my_test`); parse them with `ir.ParseAddress`, and select them with `ir.MatchAddress` (exact address, a type, or a glob over the address or type) (AWS types contain a dot: `aws:S3.Bucket.logs` is type `aws:S3.Bucket`, name `logs`). `engine.MoveResource` renames a resource in state and rewrites other resources' dependencies and `ptr://` inputs (used by `state mv` and by Config.pkl `moved` entries, which `CreatePlan` applies to state and records in `Plan.Moves` for apply); `removed` addresses are dropped the same way (`ForgetResource`, `Plan.Forget`)
+- Resource addresses follow the pattern `<type>.<name>` (e.g., `null_resource.my_test`); parse them with `ir.ParseAddress`, and select them with `ir.MatchAddress` (exact address, a type, or a glob over the address or type) (AWS types contain a dot: `aws:S3.Bucket.logs` is type `aws:S3.Bucket`, name `logs`). `engine.MoveResource` renames a resource in state and rewrites other resources' dependencies and `ptr://` inputs (used by `state mv` and by Config.pkl `moved` entries, which `CreatePlan` applies to state and records in `Plan.Moves` for apply); `removed` addresses are dropped the same way (`ForgetResource`, `Plan.Forget`). `state replace-provider` (`internal/cli/state_replace_provider.go`, `replaceProvider`) rewrites `ResourceState.Provider` (empty counts as null) and moves `State.Providers` settings
 
 ## Provider settings
 

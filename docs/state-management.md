@@ -369,7 +369,8 @@ picklr console
 Convert a Terraform state file to Picklr format:
 
 ```bash
-picklr migrate terraform --state-file terraform.tfstate
+picklr migrate-from-terraform path/to/terraform/project
+picklr migrate-from-terraform --state-file terraform.tfstate
 ```
 
-This creates `.picklr/state.pkl` with resources mapped from Terraform types to Picklr equivalents.
+Resources are mapped from Terraform types to Picklr equivalents and written to the current workspace's state, through the configured backend and under the state lock. If that state already holds resources the command refuses, unless `--force` is given.

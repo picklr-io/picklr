@@ -30,6 +30,11 @@ type Plan struct {
 	// records RefreshedState, what reading every resource found.
 	RefreshOnly    bool   `pkl:"refreshOnly" json:"refresh_only,omitempty"`
 	RefreshedState *State `pkl:"refreshedState" json:"refreshed_state,omitempty"`
+	// Checks are the configuration's checks, which apply tests against the
+	// new state; CheckResults is what testing them against the planning
+	// state found.
+	Checks       []*Check       `pkl:"checks" json:"checks,omitempty"`
+	CheckResults []*CheckResult `pkl:"-" json:"check_results,omitempty"`
 	// Drifted lists the addresses a refresh-only plan found changed.
 	Drifted []string `pkl:"drifted" json:"drifted,omitempty"`
 }

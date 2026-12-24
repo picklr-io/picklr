@@ -9,7 +9,7 @@ import (
 // CLI prints (and of saved plan files). The major number changes when a
 // field is removed or changes meaning; the minor number when fields are
 // added. Documented in docs/json-output.md.
-const jsonFormatVersion = "1.0"
+const jsonFormatVersion = "1.1"
 
 // marshalVersioned marshals v as indented JSON. An object gets
 // format_version as its first field; arrays and other values are left as

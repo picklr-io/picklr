@@ -24,7 +24,7 @@ func TestJSONFormatVersion(t *testing.T) {
 		t.Helper()
 		out, stderr, err := runStdout(t, dir, args...)
 		require.NoError(t, err, "picklr %s: %s", strings.Join(args, " "), stderr)
-		require.True(t, strings.HasPrefix(out, "{\n  \"format_version\": \"1.0\""), "picklr %s doesn't start with format_version:\n%s", strings.Join(args, " "), out)
+		require.True(t, strings.HasPrefix(out, "{\n  \"format_version\": \"1.1\""), "picklr %s doesn't start with format_version:\n%s", strings.Join(args, " "), out)
 		var doc map[string]any
 		require.NoError(t, json.Unmarshal([]byte(out), &doc))
 		return doc
@@ -34,7 +34,7 @@ func TestJSONFormatVersion(t *testing.T) {
 	object("plan", "--json", "-o", "plan.json")
 	data, err := os.ReadFile(filepath.Join(dir, "plan.json"))
 	require.NoError(t, err)
-	assert.True(t, strings.HasPrefix(string(data), "{\n  \"format_version\": \"1.0\""), "saved plan:\n%s", data)
+	assert.True(t, strings.HasPrefix(string(data), "{\n  \"format_version\": \"1.1\""), "saved plan:\n%s", data)
 	object("show", "plan.json", "--json")
 	object("graph", "--json")
 	object("version", "--json")
@@ -59,5 +59,5 @@ func TestJSONFormatVersion(t *testing.T) {
 	// The first JSON event carries the version too.
 	out, stderr, err := runStdout(t, dir, "destroy", "--json-events", "--auto-approve")
 	require.NoError(t, err, stderr)
-	assert.Equal(t, "1.0", jsonLines(t, out)[0]["format_version"])
+	assert.Equal(t, "1.1", jsonLines(t, out)[0]["format_version"])
 }

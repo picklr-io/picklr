@@ -288,6 +288,7 @@ func runPlan(cmd *cobra.Command, args []string) error {
 	}
 
 	renderPlanSummary(plan)
+	renderCheckResults(plan.CheckResults)
 
 	if err := savePlan(plan, true); err != nil {
 		return err

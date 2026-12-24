@@ -137,6 +137,21 @@ func markdownText(plan *ir.Plan, details bool, keep int) string {
 		}
 		writeFenced(&b, "diff", body.String())
 	}
+	if len(plan.CheckResults) > 0 {
+		passed, failed, unknown := countChecks(plan.CheckResults)
+		fmt.Fprintf(&b, "#### Checks\n\n%d passed, %d failed, %d not known yet.\n\n", passed, failed, unknown)
+		for _, r := range plan.CheckResults {
+			switch r.Status {
+			case "fail":
+				fmt.Fprintf(&b, "- :warning: `%s` failed: %s\n", r.Name, r.Message)
+			case "unknown":
+				fmt.Fprintf(&b, "- `%s`: %s\n", r.Name, r.Message)
+			}
+		}
+		if failed+unknown > 0 {
+			b.WriteString("\n")
+		}
+	}
 	return b.String()
 }
 

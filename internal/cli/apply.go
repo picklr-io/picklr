@@ -285,6 +285,7 @@ func runApply(cmd *cobra.Command, args []string) error {
 			return renderApplyResultJSON(plan, currentState, cliOutput())
 		}
 		fmt.Println("No changes. Infrastructure is up-to-date.")
+		renderCheckResults(engine.EvaluateChecks(plan.Checks, currentState, nil))
 		return nil
 	}
 
@@ -405,6 +406,7 @@ func runApply(cmd *cobra.Command, args []string) error {
 			fmt.Printf("  %s = %s\n", k, formatValue(outputs[k]))
 		}
 	}
+	renderCheckResults(engine.EvaluateChecks(plan.Checks, newState, nil))
 
 	return nil
 }

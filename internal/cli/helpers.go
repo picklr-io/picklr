@@ -350,6 +350,9 @@ func renderApplyResultJSON(plan *ir.Plan, state *ir.State, w io.Writer) error {
 		"outputs":   maskValues(state.Outputs, state.SensitiveOutputs),
 		"resources": len(state.Resources),
 	}
+	if checks := engine.EvaluateChecks(plan.Checks, state, nil); len(checks) > 0 {
+		result["checks"] = checks
+	}
 	data, err := marshalVersioned(result)
 	if err != nil {
 		return fmt.Errorf("failed to marshal result: %w", err)
@@ -511,4 +514,44 @@ func sameValue(a, b any) bool {
 	aj, err1 := json.Marshal(a)
 	bj, err2 := json.Marshal(b)
 	return err1 == nil && err2 == nil && string(aj) == string(bj)
+}
+
+// renderCheckResults prints a line counting the checks' outcomes, then one
+// line for each check that failed or isn't known yet.
+func renderCheckResults(results []*ir.CheckResult) {
+	if len(results) == 0 {
+		return
+	}
+	passed, failed, unknown := countChecks(results)
+	line := fmt.Sprintf("Checks: %d passed", passed)
+	if failed > 0 {
+		line += fmt.Sprintf(", %d failed", failed)
+	}
+	if unknown > 0 {
+		line += fmt.Sprintf(", %d not known yet", unknown)
+	}
+	fmt.Println("\n" + line + ".")
+	for _, r := range results {
+		switch r.Status {
+		case "fail":
+			fmt.Printf("  %sWarning: check %s failed: %s%s\n", colorize("\033[33m"), r.Name, r.Message, colorize("\033[0m"))
+		case "unknown":
+			fmt.Printf("  check %s: %s\n", r.Name, r.Message)
+		}
+	}
+}
+
+// countChecks counts passed, failed and unknown check results.
+func countChecks(results []*ir.CheckResult) (passed, failed, unknown int) {
+	for _, r := range results {
+		switch r.Status {
+		case "pass":
+			passed++
+		case "fail":
+			failed++
+		default:
+			unknown++
+		}
+	}
+	return passed, failed, unknown
 }

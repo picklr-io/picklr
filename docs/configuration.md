@@ -255,6 +255,25 @@ outputs {
 sensitiveOutputs { "db_password" }
 ```
 
+## Checks
+
+`checks` are assertions about your infrastructure that Picklr tests after it changes it. Each names a `value`, usually a reference to a resource attribute, and what it expects of it:
+
+```pkl
+checks {
+  new { name = "web-running"; value = web.output("status"); equals = "running"; message = "the web server isn't running" }
+  new { name = "endpoint"; value = "ptr://aws:RDS.DBInstance/main/endpoint" }  // set and non-empty
+  new { name = "region"; value = "ptr://aws:S3.Bucket/logs/region"; oneOf { "eu-west-1"; "eu-central-1" } }
+  new { name = "arn"; value = "ptr://aws:IAM.Role/app/arn"; matches = "^arn:aws:iam::" }
+}
+```
+
+`equals`, `notEquals`, `matches` (a Go regular expression, tested against the value as text) and `oneOf` can be combined, and all must hold; with none, the value must be set and non-empty. `message` replaces the generated description of a failure.
+
+- `plan` tests the checks whose values it knows: ones referring to resources it creates or changes say `known after apply`.
+- `apply` tests them all against the new state and prints `Checks: 3 passed, 1 failed.` with a warning for each failure. A failing check doesn't fail the apply, which has already happened; use [postconditions](#lifecycle-rules) for that.
+- `--json` output includes the results (see [JSON output](json-output.md#plan)). Values referring to sensitive attributes are never printed.
+
 ## External Properties
 
 Pass values into your configuration at runtime using the `-D` flag, or keep them in a file and pass it with `--prop-file`:

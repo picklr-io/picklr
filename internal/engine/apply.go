@@ -570,6 +570,9 @@ func (e *Engine) applyChange(ctx context.Context, change *ir.ResourceChange, sta
 			state.Resources = append(state.Resources, newResState)
 		}
 		mu.Unlock()
+		if err := testPostconditions(addr, change.Desired, newResState); err != nil {
+			return err
+		}
 
 	case "DELETE":
 		var resourceID string

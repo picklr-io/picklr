@@ -52,11 +52,20 @@ func sensitiveReference(v any, state *ir.State) bool {
 			if rs.Type+"."+rs.Name != addr {
 				continue
 			}
-			for _, s := range rs.Sensitive {
-				if s == attr || strings.HasPrefix(attr, s+".") || strings.HasPrefix(attr, s+"[") {
-					return true
-				}
+			if sensitiveAttribute(rs.Sensitive, attr) {
+				return true
 			}
+		}
+	}
+	return false
+}
+
+// sensitiveAttribute reports whether attr is, or is inside, one of the
+// sensitive attributes.
+func sensitiveAttribute(sensitive []string, attr string) bool {
+	for _, s := range sensitive {
+		if s == attr || strings.HasPrefix(attr, s+".") || strings.HasPrefix(attr, s+"[") {
+			return true
 		}
 	}
 	return false
@@ -166,6 +175,43 @@ func validateChecks(checks []*ir.Check) error {
 		}
 		seen[c.Name] = true
 		if err := validateCondition("check "+c.Name, c.Condition); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// testPostconditions tests a resource's postconditions against what apply
+// recorded for it. Sensitive attributes' values aren't described.
+func testPostconditions(addr string, res *ir.Resource, rs *ir.ResourceState) error {
+	if res == nil || res.Lifecycle == nil {
+		return nil
+	}
+	for _, pc := range res.Lifecycle.Postconditions {
+		value, _ := lookupAttribute(rs, pc.Attribute)
+		ok, why := TestCondition(value, pc.Condition)
+		if ok {
+			continue
+		}
+		if (pc.Message == nil || *pc.Message == "") && sensitiveAttribute(rs.Sensitive, pc.Attribute) {
+			why = "the (sensitive) value doesn't meet the condition"
+		}
+		return fmt.Errorf("postcondition failed for %s: %s: %s", addr, pc.Attribute, why)
+	}
+	return nil
+}
+
+// validatePostconditions rejects postconditions without an attribute and
+// patterns that don't compile.
+func validatePostconditions(res *ir.Resource) error {
+	if res.Lifecycle == nil {
+		return nil
+	}
+	for _, pc := range res.Lifecycle.Postconditions {
+		if pc.Attribute == "" {
+			return fmt.Errorf("%s: every postcondition needs an attribute", resourceAddr(res))
+		}
+		if err := validateCondition(resourceAddr(res)+": postcondition on "+pc.Attribute, pc.Condition); err != nil {
 			return err
 		}
 	}

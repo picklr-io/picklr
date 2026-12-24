@@ -71,3 +71,34 @@ func TestChecks_Invalid(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, out, "check id-shape: matches")
 }
+
+const postconditionConfig = `amends "picklr:/Config.pkl"
+import "picklr:/null/Resource.pkl" as Null
+
+resources {
+  new Null.Resource {
+    name = "web"
+    triggers { ["status"] = "%s" }
+    lifecycle { postconditions { new { attribute = "triggers.status"; equals = "running" } } }
+  }
+  new Null.Resource { name = "app"; triggers { ["web"] = "ptr://null_resource/web/id" } }
+}
+`
+
+func TestPostconditions(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	writeConfig(t, dir, fmt.Sprintf(postconditionConfig, "stopped"))
+
+	out, err := run(t, dir, "apply", "--auto-approve")
+	require.Error(t, err, out)
+	assert.Contains(t, out, `postcondition failed for null_resource.web: triggers.status: "stopped" is not "running"`)
+	list := mustRun(t, dir, "state", "list")
+	assert.Contains(t, list, "null_resource.web", "state records the resource as it is")
+	assert.NotContains(t, list, "null_resource.app", "dependents aren't created")
+
+	writeConfig(t, dir, fmt.Sprintf(postconditionConfig, "running"))
+	out = mustRun(t, dir, "apply", "--auto-approve")
+	assert.Contains(t, out, "Apply complete!")
+	assert.Contains(t, mustRun(t, dir, "state", "list"), "null_resource.app")
+}

@@ -380,11 +380,16 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 		configMap[addr] = true
 	}
 
+	deleteSet := targetSet
+	if targetSet != nil {
+		deleteSet = withStateDependents(targetSet, state, configMap)
+	}
 	for _, res := range state.Resources {
 		addr := fmt.Sprintf("%s.%s", res.Type, res.Name)
 		if !configMap[addr] {
-			// Skip non-targeted resources for deletion too
-			if targetSet != nil && !targetSet[addr] {
+			// Skip non-targeted resources for deletion too. Deleting a
+			// target takes the resources that depend on it with it.
+			if deleteSet != nil && !deleteSet[addr] {
 				continue
 			}
 			change := &ir.ResourceChange{
@@ -609,4 +614,31 @@ func ProviderSettings(cfg *ir.Config, state *ir.State) map[string]any {
 		}
 	}
 	return settings
+}
+
+// withStateDependents returns targets plus every resource in state, not in
+// the configuration, that depends on a target being deleted, transitively:
+// deleting a resource deletes what depends on it, as a full destroy would.
+func withStateDependents(targets map[string]bool, state *ir.State, inConfig map[string]bool) map[string]bool {
+	out := make(map[string]bool, len(targets))
+	for t := range targets {
+		out[t] = true
+	}
+	for grew := true; grew; {
+		grew = false
+		for _, r := range state.Resources {
+			addr := r.Address()
+			if out[addr] || inConfig[addr] {
+				continue
+			}
+			for _, dep := range r.Dependencies {
+				if out[dep] && !inConfig[dep] {
+					out[addr] = true
+					grew = true
+					break
+				}
+			}
+		}
+	}
+	return out
 }

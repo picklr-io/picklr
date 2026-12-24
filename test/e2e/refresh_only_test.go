@@ -74,6 +74,7 @@ docker {
 	assert.Contains(t, out, "Refresh recorded")
 	assert.Contains(t, mustRun(t, dir, "state", "list"), "No resources in state.")
 
-	_, err = run(t, dir, "plan", "--refresh-only", "--target", "docker_volume.picklr-ro-keep")
+	out, err = run(t, dir, "plan", "--refresh-only", "--target", "docker_volume.picklr-ro-keep")
 	assert.Error(t, err)
+	assert.Contains(t, out, "matches no resource in state")
 }

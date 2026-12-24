@@ -174,8 +174,11 @@ func runApply(cmd *cobra.Command, args []string) error {
 		}
 
 		if applyRefreshOnly {
-			if len(replace) > 0 || len(targets) > 0 {
-				return fmt.Errorf("--refresh-only can't be used with --replace or --target")
+			if len(replace) > 0 {
+				return fmt.Errorf("--refresh-only can't be used with --replace")
+			}
+			if err := checkRefreshTargets(currentState); err != nil {
+				return err
 			}
 			if err := registry.Configure(ctx, engine.ProviderSettings(cfg, currentState)); err != nil {
 				return err

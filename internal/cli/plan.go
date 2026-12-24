@@ -143,8 +143,8 @@ func runPlan(cmd *cobra.Command, args []string) error {
 	if !planJSON {
 		fmt.Println("OK")
 	}
-	if planRefreshOnly && (planDestroy || len(replace) > 0 || len(targets) > 0) {
-		return fmt.Errorf("--refresh-only can't be used with --destroy, --replace or --target")
+	if planRefreshOnly && (planDestroy || len(replace) > 0) {
+		return fmt.Errorf("--refresh-only can't be used with --destroy or --replace")
 	}
 	if planDestroy {
 		if len(replace) > 0 {
@@ -182,6 +182,9 @@ func runPlan(cmd *cobra.Command, args []string) error {
 			w = io.Discard
 		} else {
 			fmt.Println("\nReading every resource for changes made outside Picklr...")
+		}
+		if err := checkRefreshTargets(currentState); err != nil {
+			return err
 		}
 		plan, err := refreshOnlyPlan(ctx, currentState, registry, w)
 		if err != nil {

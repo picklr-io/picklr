@@ -9,6 +9,7 @@ Picklr provides a set of commands to manage infrastructure lifecycle. All comman
 | `--target <address>` | Target specific resources (repeatable). Dependencies are included automatically; when a target is destroyed (`destroy`, or removed from the configuration), the resources in state that depend on it are destroyed with it, first. A targeted destroy leaves the rest of state alone, outputs and data source reads included (an output that named a destroyed resource keeps its value until the next apply). |
 | `-D key=value` | Set an external property, read in Pkl with `read("prop:key")` (repeatable). Every command that evaluates the configuration takes it, including `validate`, `graph`, `import`, `console`, and `destroy`, `refresh` and `state` commands, which evaluate `main.pkl` for its backend. |
 | `--prop-file <path>` | Read external properties from a file: `key=value` lines (blank lines and `#` comments skipped) or a JSON object (non-string values are passed as JSON). Repeatable; later files win, and `-D` wins over files. |
+| `--lock=false` | Don't take the state lock (and don't release one another process holds) on commands that change state: apply, destroy, import, refresh, taint/untaint, `state mv`/`rm`/`push`/`migrate` and `workspace delete`. A warning is printed. Use it only when nothing else can change the state, e.g. a backend whose lock can't be written. Not with `--lock-timeout`. |
 | `--lock-timeout <duration>` | Wait this long (e.g. `2m`) for a state lock held by another process instead of failing at once. Default `0`. |
 
 ## Commands

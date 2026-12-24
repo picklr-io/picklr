@@ -76,10 +76,11 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 	eng.Parallelism = destroyParallelism
 
 	// 2. Lock state
-	if err := lockState(stateMgr); err != nil {
+	unlock, err := lockState(stateMgr)
+	if err != nil {
 		return err
 	}
-	defer stateMgr.Unlock()
+	defer unlock()
 
 	// 3. Read state
 	if !destroyJSON {

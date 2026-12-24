@@ -224,10 +224,11 @@ func runStateMv(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	if err := lockState(mgr); err != nil {
+	unlock, err := lockState(mgr)
+	if err != nil {
 		return err
 	}
-	defer mgr.Unlock()
+	defer unlock()
 
 	s, err := mgr.Read(cmd.Context())
 	if err != nil {
@@ -258,10 +259,11 @@ func runStateRm(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	if err := lockState(mgr); err != nil {
+	unlock, err := lockState(mgr)
+	if err != nil {
 		return err
 	}
-	defer mgr.Unlock()
+	defer unlock()
 
 	s, err := mgr.Read(cmd.Context())
 	if err != nil {

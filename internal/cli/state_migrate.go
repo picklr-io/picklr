@@ -83,14 +83,16 @@ func runStateMigrate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to open %s: %w", describeBackend(next), err)
 	}
 
-	if err := lockState(from); err != nil {
+	unlockFrom, err := lockState(from)
+	if err != nil {
 		return err
 	}
-	defer from.Unlock()
-	if err := lockState(to); err != nil {
+	defer unlockFrom()
+	unlockTo, err := lockState(to)
+	if err != nil {
 		return err
 	}
-	defer to.Unlock()
+	defer unlockTo()
 
 	src, err := from.Read(ctx)
 	if err != nil {
@@ -164,10 +166,11 @@ func runStatePush(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := lockState(mgr); err != nil {
+	unlock, err := lockState(mgr)
+	if err != nil {
 		return err
 	}
-	defer mgr.Unlock()
+	defer unlock()
 
 	current, err := mgr.Read(ctx)
 	if err != nil {

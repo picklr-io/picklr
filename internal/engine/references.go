@@ -32,10 +32,7 @@ func checkReferences(owner string, v any, state map[string]*ir.ResourceState, pe
 			return fmt.Errorf("%s references %s, but %s isn't in state or the configuration", owner, ref, addr)
 		}
 		attr := refAttribute(ref)
-		if _, ok := res.Outputs[attr]; ok {
-			continue
-		}
-		if _, ok := res.Inputs[attr]; ok {
+		if _, ok := lookupAttribute(res, attr); ok {
 			continue
 		}
 		return fmt.Errorf("%s references %s, but %s has no attribute %q (it has: %s)", owner, ref, addr, attr, strings.Join(attributeNames(res), ", "))

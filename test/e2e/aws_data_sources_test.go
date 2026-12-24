@@ -58,6 +58,7 @@ outputs {
   ["default_vpc"] = default_vpc.output("is_default")
   ["vpc"] = tagged.output("id")
   ["subnets"] = subnets.output("ids")
+  ["first_subnet"] = subnets.output("ids[0]")
   ["ami"] = ami.output("id")
   ["bucket_arn"] = existing.output("arn")
 }
@@ -122,6 +123,11 @@ func TestDataSources_AWS(t *testing.T) {
 	for _, id := range subnetIDs {
 		assert.Contains(t, out, id)
 	}
+	first := subnetIDs[0]
+	if subnetIDs[1] < first {
+		first = subnetIDs[1]
+	}
+	assert.Contains(t, out, `"first_subnet": "`+first+`"`)
 	assert.Contains(t, out, `"ami": "ami-`)
 	assert.Contains(t, out, `"bucket_arn": "arn:aws:s3:::picklr-data-existing"`)
 	out = mustRun(t, dir, "plan")

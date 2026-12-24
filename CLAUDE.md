@@ -79,7 +79,7 @@ Cross-resource references use the `ptr://` protocol:
 ```
 ptr://<resourceType>/<name>/<attribute>
 ```
-Example: `ptr://aws:EC2.Vpc/my-vpc/id` resolves at apply time from state outputs.
+Example: `ptr://aws:EC2.Vpc/my-vpc/id` resolves at apply time from state outputs. The attribute may be a path into nested values (`ids[0]`, `tags.Name`, `tags["a.b"]`; `lookupAttribute`/`lookupIn` in `internal/engine/attr_path.go`); an attribute named exactly that wins.
 When planning, a reference to a resource being created or replaced is *known after apply* (`internal/engine/known_after_apply.go`): the engine plans its dependents again with those references replaced by `(known after apply)`, so the provider picks an update or a replacement, and this cascades through replaced dependents. Destroy-first replacements that depend on each other are split (`replace_order.go`): all destroyed in reverse dependency order, then created.
 `picklr import` needs the resource in the configuration (`engine.ConfiguredResource`); `Engine.ImportResource` calls provider `Read` with the ID and the configured inputs and no state, which providers treat as an import (AWS `readImport` seeds state from the existence-check key, plus `importOutputs` for commonly referenced types), recording live-overlaid inputs. Config.pkl `imports` entries are imported during `CreatePlan` (into the in-memory state) and recorded in `Plan.Imports`, which apply imports again first.
 `plan`/`apply --replace <address>` sets `Engine.Replace`, planned like a taint without writing state.

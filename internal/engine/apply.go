@@ -587,11 +587,7 @@ func resolveReferences(val any, state *ir.State) any {
 			for _, res := range append(append([]*ir.ResourceState(nil), state.Resources...), state.Data...) {
 				matchPrefix := fmt.Sprintf("ptr://%s/%s/", res.Type, res.Name)
 				if len(v) > len(matchPrefix) && v[:len(matchPrefix)] == matchPrefix {
-					attr := v[len(matchPrefix):]
-					if val, ok := res.Outputs[attr]; ok {
-						return val
-					}
-					if val, ok := res.Inputs[attr]; ok {
+					if val, ok := lookupAttribute(res, v[len(matchPrefix):]); ok {
 						return val
 					}
 					return v

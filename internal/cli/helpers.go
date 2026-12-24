@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/picklr-io/picklr/internal/engine"
 	"io"
 	"os"
 	"sort"
@@ -93,6 +94,25 @@ func renderPlanChanges(plan *ir.Plan) {
 			renderInlineDiff(change.Prior.Properties, change.Desired.Properties)
 		}
 		fmt.Printf("%s    }%s\n", color, reset)
+	}
+	renderOutputChanges(plan.OutputChanges)
+}
+
+// renderOutputChanges lists the outputs a plan adds, changes or removes.
+func renderOutputChanges(changes []*ir.OutputChange) {
+	if len(changes) == 0 {
+		return
+	}
+	fmt.Println("\nChanges to Outputs:")
+	for _, oc := range changes {
+		switch oc.Action {
+		case "create":
+			printDiffLine("+", oc.Name, formatValue(oc.After))
+		case "update":
+			printDiffLine("~", oc.Name, formatValue(oc.Before)+" -> "+formatValue(oc.After))
+		case "delete":
+			printDiffLine("-", oc.Name, formatValue(oc.Before))
+		}
 	}
 }
 
@@ -208,6 +228,10 @@ func formatValue(v any) string {
 	case nil:
 		return "null"
 	case string:
+		// Placeholders print bare, so they don't read as literal values.
+		if val == engine.KnownAfterApply || val == sensitiveValue {
+			return val
+		}
 		return fmt.Sprintf("%q", val)
 	case bool, int, int64, float64:
 		return fmt.Sprintf("%v", val)

@@ -49,6 +49,19 @@ func maskedPlan(plan *ir.Plan) *ir.Plan {
 	}
 	c := *plan
 	c.Outputs = maskValues(plan.Outputs, plan.SensitiveOutputs)
+	c.OutputChanges = make([]*ir.OutputChange, len(plan.OutputChanges))
+	for i, oc := range plan.OutputChanges {
+		m := *oc
+		if m.Sensitive {
+			if m.Before != nil {
+				m.Before = sensitiveValue
+			}
+			if m.After != nil {
+				m.After = sensitiveValue
+			}
+		}
+		c.OutputChanges[i] = &m
+	}
 	c.Imports = make([]*ir.PlannedImport, len(plan.Imports))
 	for i, imp := range plan.Imports {
 		c.Imports[i] = &ir.PlannedImport{ID: imp.ID, Resource: maskResource(imp.Resource, nil)}

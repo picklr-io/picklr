@@ -18,12 +18,14 @@ type Plan struct {
 	// Imports are resources apply imports into state before applying the
 	// changes; the changes were planned against the imported state.
 	Imports []*PlannedImport `pkl:"imports" json:"imports,omitempty"`
+	// OutputChanges lists the outputs apply will add, change or remove.
+	OutputChanges []*OutputChange `pkl:"outputChanges" json:"output_changes,omitempty"`
 }
 
 // HasChanges reports whether applying the plan changes anything,
 // including state-only changes such as moves.
 func (p *Plan) HasChanges() bool {
-	return len(p.Changes) > 0 || len(p.Moves) > 0 || len(p.Forget) > 0 || len(p.Imports) > 0
+	return len(p.Changes) > 0 || len(p.Moves) > 0 || len(p.Forget) > 0 || len(p.Imports) > 0 || len(p.OutputChanges) > 0
 }
 
 type PlanMetadata struct {
@@ -70,4 +72,14 @@ type PlannedImport struct {
 // Address returns the imported resource's address.
 func (i *PlannedImport) Address() string {
 	return i.Resource.Type + "." + i.Resource.Name
+}
+
+// OutputChange is an output a plan adds ("create"), changes ("update") or
+// removes ("delete").
+type OutputChange struct {
+	Name      string `pkl:"name" json:"name"`
+	Action    string `pkl:"action" json:"action"`
+	Before    any    `pkl:"before" json:"before,omitempty"`
+	After     any    `pkl:"after" json:"after,omitempty"`
+	Sensitive bool   `pkl:"sensitive" json:"sensitive,omitempty"`
 }

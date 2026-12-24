@@ -103,7 +103,7 @@ outputs {
 	assert.NotContains(t, out, "token-value-1")
 	out = mustRun(t, dir, "apply", "--auto-approve")
 	assert.NotContains(t, out, "token-value-1")
-	assert.Contains(t, out, "token = \"(sensitive value)\"")
+	assert.Contains(t, out, "token = (sensitive value)")
 	assert.Contains(t, out, "db_id = \"null-db\"", "other outputs still print")
 	out = mustRun(t, dir, "apply", "--auto-approve", "--json")
 	assert.NotContains(t, out, "token-value-1")

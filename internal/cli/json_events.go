@@ -117,3 +117,49 @@ func startJSONEvents(enabled bool, jsonFlag *bool) (func(), error) {
 		jsonEvents = nil
 	}, nil
 }
+
+// changeLog records how each resource of a --json run ended, so a failed
+// run can report what it changed before the failure.
+type changeLog struct {
+	mu      sync.Mutex
+	changes []map[string]any
+}
+
+func (l *changeLog) record(event engine.ApplyEvent) {
+	if event.Status == "started" {
+		return
+	}
+	c := map[string]any{
+		"address":     event.Address,
+		"action":      event.Action,
+		"status":      event.Status,
+		"duration_ms": event.Duration.Milliseconds(),
+	}
+	if event.Error != nil {
+		c["error"] = event.Error.Error()
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.changes = append(l.changes, c)
+}
+
+// renderFailedResultJSON prints a failed apply or destroy as JSON: the
+// error, the resources that completed or failed, and the state written.
+func renderFailedResultJSON(plan *ir.Plan, state *ir.State, log *changeLog, runErr error, w io.Writer) {
+	log.mu.Lock()
+	changes := append([]map[string]any{}, log.changes...)
+	log.mu.Unlock()
+	result := map[string]any{
+		"status":    "failed",
+		"error":     runErr.Error(),
+		"summary":   planSummaryMap(plan),
+		"changes":   changes,
+		"outputs":   maskValues(state.Outputs, state.SensitiveOutputs),
+		"resources": len(state.Resources),
+	}
+	data, err := json.MarshalIndent(result, "", "  ")
+	if err != nil {
+		return
+	}
+	fmt.Fprintln(w, string(data))
+}

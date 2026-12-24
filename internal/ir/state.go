@@ -18,4 +18,5 @@ type ResourceState struct {
 	InputsHash   string         `pkl:"inputsHash"`
 	Outputs      map[string]any `pkl:"outputs"` // Provider returned
 	Dependencies []string       `pkl:"dependencies"`
+	Sensitive    []string       `pkl:"sensitive"` // Input names whose values are masked in output
 }

@@ -123,7 +123,7 @@ func runConsole(cmd *cobra.Command, args []string) error {
 			for _, res := range currentState.Resources {
 				resAddr := fmt.Sprintf("%s.%s", res.Type, res.Name)
 				if resAddr == addr {
-					data, _ := json.MarshalIndent(res, "", "  ")
+					data, _ := json.MarshalIndent(maskedResourceState(res), "", "  ")
 					fmt.Println(string(data))
 					found = true
 					break
@@ -172,10 +172,10 @@ func runConsole(cmd *cobra.Command, args []string) error {
 			expr := parts[1]
 			switch expr {
 			case "state":
-				data, _ := json.MarshalIndent(currentState, "", "  ")
+				data, _ := json.MarshalIndent(maskedState(currentState), "", "  ")
 				fmt.Println(string(data))
 			case "state.resources":
-				data, _ := json.MarshalIndent(currentState.Resources, "", "  ")
+				data, _ := json.MarshalIndent(maskedState(currentState).Resources, "", "  ")
 				fmt.Println(string(data))
 			case "state.outputs":
 				data, _ := json.MarshalIndent(currentState.Outputs, "", "  ")

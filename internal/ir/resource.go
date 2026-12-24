@@ -11,6 +11,9 @@ type Resource struct {
 	Count      int            `pkl:"count" json:"count,omitempty"`      // Create N instances
 	ForEach    map[string]any `pkl:"forEach" json:"for_each,omitempty"` // Create instance per key
 	Timeout    string         `pkl:"timeout" json:"timeout,omitempty"`  // Per-resource timeout (e.g. "30m")
+	// SensitiveProperties names properties whose values are masked wherever
+	// Picklr prints them.
+	SensitiveProperties []string `pkl:"sensitiveProperties" json:"sensitive_properties,omitempty"`
 }
 
 type Lifecycle struct {

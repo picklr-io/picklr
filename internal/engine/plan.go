@@ -329,6 +329,7 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 		}
 	}
 
+	markSensitive(plan, state)
 	return plan, nil
 }
 

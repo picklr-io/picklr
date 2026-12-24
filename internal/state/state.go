@@ -158,6 +158,13 @@ func SerializeState(state *ir.State) string {
 			}
 			b.WriteString("    }\n")
 		}
+		if len(res.Sensitive) > 0 {
+			b.WriteString("    sensitive {\n")
+			for _, k := range res.Sensitive {
+				fmt.Fprintf(&b, "      %s\n", pklString(k))
+			}
+			b.WriteString("    }\n")
+		}
 		b.WriteString("  }\n")
 	}
 	b.WriteString("}\n")

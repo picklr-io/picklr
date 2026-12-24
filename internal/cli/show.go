@@ -42,7 +42,7 @@ func runShow(cmd *cobra.Command, args []string) error {
 	}
 
 	if showJSON {
-		data, err := json.MarshalIndent(s, "", "  ")
+		data, err := json.MarshalIndent(maskedState(s), "", "  ")
 		if err != nil {
 			return fmt.Errorf("failed to marshal state: %w", err)
 		}
@@ -59,8 +59,9 @@ func runShow(cmd *cobra.Command, args []string) error {
 		fmt.Printf("  provider = %s\n", res.Provider)
 
 		if len(res.Outputs) > 0 {
-			for _, k := range sortedKeys(res.Outputs) {
-				v := res.Outputs[k]
+			outputs := maskValues(res.Outputs, res.Sensitive)
+			for _, k := range sortedKeys(outputs) {
+				v := outputs[k]
 				fmt.Printf("  %s = %s\n", k, formatValue(v))
 			}
 		}

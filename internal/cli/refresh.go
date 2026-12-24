@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"reflect"
+	"strings"
 
 	"github.com/picklr-io/picklr/internal/engine"
 	"github.com/picklr-io/picklr/internal/eval"
@@ -94,7 +95,8 @@ func runRefresh(cmd *cobra.Command, args []string) error {
 	} else {
 		fmt.Printf("\nRefresh complete. %d drifted, %d deleted.\n", drifted, deleted)
 	}
-	return nil
+	// What could be read is recorded; the rest still fails the command.
+	return readFailure(res.failed)
 }
 
 // outputChanges names the attributes whose values differ, sorted.
@@ -132,6 +134,17 @@ type refreshResult struct {
 	// changed lists the addresses that drifted, were deleted or read
 	// something new.
 	changed []string
+	// failed lists the resources and data sources that couldn't be read.
+	failed []string
+}
+
+// readFailure is the error a refresh returns when some resources or data
+// sources couldn't be read, after recording what could.
+func readFailure(failed []string) error {
+	if len(failed) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%d resource(s) or data source(s) could not be read: %s", len(failed), strings.Join(failed, ", "))
 }
 
 // refreshAll reads every resource and data source in st from its provider,
@@ -162,13 +175,15 @@ func refreshAll(ctx context.Context, st *ir.State, registry *provider.Registry, 
 		}
 		addr := res.Address()
 		if rd.noProvider != nil {
-			fmt.Fprintf(w, "  %s: SKIP (provider %s not available)\n", addr, res.Provider)
+			fmt.Fprintf(w, "  %s: ERROR (provider %s not available)\n", addr, res.Provider)
+			r.failed = append(r.failed, addr)
 			kept = append(kept, res)
 			continue
 		}
 		d, err := rd.drift, rd.err
 		if err != nil {
 			fmt.Fprintf(w, "  %s: ERROR (%v)\n", addr, err)
+			r.failed = append(r.failed, addr)
 			kept = append(kept, res)
 			continue
 		}
@@ -207,6 +222,7 @@ func refreshAll(ctx context.Context, st *ir.State, registry *provider.Registry, 
 			read, err := eng.RereadData(ctx, d)
 			if err != nil {
 				fmt.Fprintf(w, "  %s: ERROR (%v)\n", addr, err)
+				r.failed = append(r.failed, addr)
 				continue
 			}
 			changes := outputChanges(d.Outputs, read.Outputs)

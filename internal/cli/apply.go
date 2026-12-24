@@ -225,7 +225,13 @@ func runApply(cmd *cobra.Command, args []string) error {
 			if !applyJSON {
 				fmt.Print("Refreshing state... ")
 			}
-			drifted := refreshStateInPlace(ctx, currentState, registry)
+			drifted, err := refreshStateInPlace(ctx, currentState, registry)
+			if err != nil {
+				if !applyJSON {
+					fmt.Println("FAILED")
+				}
+				return err
+			}
 			if !applyJSON {
 				fmt.Println("OK")
 				renderDriftChanges(drifted)

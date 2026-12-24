@@ -125,6 +125,8 @@ picklr refresh --parallelism 20                    # Read up to 20 resources at 
 
 `plan --refresh-only` shows the same report without writing state.
 
+A resource or data source that can't be read (e.g. access denied) prints `ERROR`. `refresh` still records what it could read and then exits 1, naming the failures; `plan --refresh`, `apply --refresh` and `--refresh-only` stop before planning, since planning would use stale state.
+
 ### `picklr fmt [path]`
 
 Format PKL configuration files.

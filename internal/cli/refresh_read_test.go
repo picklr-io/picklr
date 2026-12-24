@@ -99,3 +99,32 @@ func TestRefreshAllOrderAndResults(t *testing.T) {
 	assert.Less(t, strings.Index(text, "fake_thing.gone-b: DELETED"), strings.Index(text, "fake_thing.c: OK"))
 	assert.Contains(t, text, "fake_thing.bad-d: ERROR (access denied)")
 }
+
+func TestRefreshReadFailures(t *testing.T) {
+	reg := provider.NewRegistry()
+	reg.Register("fake", &slowReader{})
+
+	st := slowState("a", "bad-b")
+	st.Resources = append(st.Resources, &ir.ResourceState{Type: "other_thing", Name: "c", Provider: "missing"})
+	var out strings.Builder
+	res := refreshAll(context.Background(), st, reg, &out)
+	assert.Equal(t, []string{"fake_thing.bad-b", "other_thing.c"}, res.failed)
+	err := readFailure(res.failed)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "2 resource(s) or data source(s) could not be read: fake_thing.bad-b, other_thing.c")
+	assert.NoError(t, readFailure(nil))
+
+	// plan/apply --refresh stop instead of planning against stale state.
+	_, err = refreshStateInPlace(context.Background(), slowState("a", "bad-b"), reg)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "fake_thing.bad-b (access denied)")
+
+	drifted, err := refreshStateInPlace(context.Background(), slowState("a", "gone-b"), reg)
+	require.NoError(t, err)
+	require.Len(t, drifted, 1)
+	assert.True(t, drifted[0].Deleted)
+
+	// refresh-only plans refuse too.
+	_, err = refreshOnlyPlan(context.Background(), slowState("bad-x"), reg, &out)
+	assert.Error(t, err)
+}

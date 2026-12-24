@@ -44,6 +44,7 @@ picklr plan --refresh          # Refresh state from providers before planning
 picklr plan --json             # Output plan as JSON
 picklr plan --target aws:S3.Bucket.logs
 picklr plan --refresh --detailed-exitcode   # In CI: exit 2 on changes or drift
+picklr plan --destroy -o destroy.json       # Review a destroy, then: picklr apply destroy.json
 picklr plan --replace aws:EC2.Instance.web  # Plan replacing a resource that hasn't changed
 ```
 
@@ -54,6 +55,7 @@ picklr plan --replace aws:EC2.Instance.web  # Plan replacing a resource that has
 | `-o, --out <file>` | Save the plan to apply later with `picklr apply <file>` (also with `--json`) |
 | `--replace <address>` | Plan a replacement of the resource even though its configuration is unchanged (repeatable). Resources referencing it are planned again, as for any replacement. Unlike `picklr taint`, nothing is written to state |
 | `--detailed-exitcode` | Exit 0 when there are no changes, 1 on an error and 2 when the plan has changes |
+| `--destroy` | Plan destroying every resource in state, or the `--target` resources and what depends on them. Save it with `-o` and run it later with `picklr apply <file>` |
 | `-D key=value` | Set external properties passed to the PKL configuration |
 
 ### `picklr apply [path]`

@@ -40,6 +40,7 @@ func init() {
 	planCmd.Flags().BoolVar(&planRefresh, "refresh", false, "Refresh state before planning")
 	planCmd.Flags().StringToStringVarP(&planProps, "prop", "D", nil, "Set external properties (format: key=value)")
 	planCmd.Flags().StringSliceVar(&replace, "replace", nil, "Plan a replacement of this resource even if its configuration is unchanged (can be specified multiple times)")
+	planCmd.Flags().BoolVar(&planDestroy, "destroy", false, "Plan destroying every resource in state (or the --target resources and their dependents)")
 	planCmd.Flags().BoolVar(&planDetailed, "detailed-exitcode", false, "Exit 0 when there are no changes, 1 on an error, 2 when there are changes")
 }
 
@@ -50,6 +51,19 @@ func planExit(plan *ir.Plan) error {
 		return &ExitCodeError{Code: 2}
 	}
 	return nil
+}
+
+var planDestroy bool
+
+// destroyConfig is the configuration a destroy plans against: no resources,
+// data sources or outputs, with cfg's provider and backend settings.
+func destroyConfig(cfg *ir.Config) *ir.Config {
+	return &ir.Config{
+		Resources:    []*ir.Resource{},
+		Outputs:      map[string]any{},
+		Providers:    cfg.Providers,
+		StateBackend: cfg.StateBackend,
+	}
 }
 
 func runPlan(cmd *cobra.Command, args []string) error {
@@ -98,6 +112,12 @@ func runPlan(cmd *cobra.Command, args []string) error {
 	}
 	if !planJSON {
 		fmt.Println("OK")
+	}
+	if planDestroy {
+		if len(replace) > 0 {
+			return fmt.Errorf("--replace can't be used with --destroy")
+		}
+		cfg = destroyConfig(cfg)
 	}
 
 	// Auto-load providers required by the config

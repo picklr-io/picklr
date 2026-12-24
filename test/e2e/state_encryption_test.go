@@ -106,3 +106,49 @@ func runStdoutEnv(t *testing.T, dir string, env []string, args ...string) (strin
 	err := cmd.Run()
 	return stdout.String(), err
 }
+
+// TestStateEncryptionAllWorkspaces checks that state encryption
+// --all-workspaces reports every workspace and that --check fails when any
+// of them fails, naming it.
+func TestStateEncryptionAllWorkspaces(t *testing.T) {
+	dir := t.TempDir()
+	key := []string{"PICKLR_STATE_ENCRYPTION_KEY=key-a"}
+	_, err := runEnv(t, dir, key, "init")
+	require.NoError(t, err)
+	writeConfig(t, dir, fmt.Sprintf(nullConfig, "v1"))
+	for _, ws := range []string{"default", "staging"} {
+		if ws != "default" {
+			out, err := runEnv(t, dir, key, "workspace", "new", ws)
+			require.NoError(t, err, out)
+		}
+		out, err := runEnv(t, dir, append([]string{"PICKLR_WORKSPACE=" + ws}, key...), "apply", "--auto-approve")
+		require.NoError(t, err, out)
+	}
+
+	out, err := runStdoutEnv(t, dir, key, "state", "encryption", "--all-workspaces", "--json", "--check")
+	require.NoError(t, err, out)
+	var reports []map[string]any
+	require.NoError(t, json.Unmarshal([]byte(out), &reports), out)
+	require.Len(t, reports, 2)
+	workspaces := []string{}
+	for _, r := range reports {
+		workspaces = append(workspaces, r["workspace"].(string))
+		assert.Equal(t, true, r["ok"])
+	}
+	assert.ElementsMatch(t, []string{"default", "staging"}, workspaces)
+
+	// A legacy backup in staging fails the check, which names staging alone.
+	backup := filepath.Join(dir, ".picklr", "backups", "staging", "state-99.pkl")
+	require.NoError(t, os.MkdirAll(filepath.Dir(backup), 0o700))
+	require.NoError(t, os.WriteFile(backup, legacyEncrypt(t, "version = 1\n", "key-a"), 0o600))
+	out, err = runEnv(t, dir, key, "state", "encryption", "--all-workspaces", "--check")
+	require.Error(t, err)
+	assert.Contains(t, out, `Workspace "default"`)
+	assert.Contains(t, out, `Workspace "staging"`)
+	assert.Contains(t, out, `1 file(s) in workspace "staging" aren't encrypted as expected`)
+
+	// Without --all-workspaces only the current workspace is checked.
+	out, err = runEnv(t, dir, append([]string{"PICKLR_WORKSPACE=default"}, key...), "state", "encryption", "--check")
+	require.NoError(t, err, out)
+	assert.NotContains(t, out, "staging")
+}

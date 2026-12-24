@@ -237,7 +237,7 @@ Files written by Picklr before v0.58 start with `# PICKLR_ENCRYPTED_STATE` alone
 
 ### Checking Encryption
 
-`picklr state encryption` reports, for the current workspace's state and each backup, whether it is plain text, v1 or v2, and whether the current key opens it. With `--check` it fails unless every file is v2 and opens with the key (or, with no key set, is plain text), so CI can confirm that a rotation reached everything. `--json` prints the report.
+`picklr state encryption` reports, for the current workspace's state and each backup, whether it is plain text, v1 or v2, and whether the current key opens it. With `--check` it fails unless every file is v2 and opens with the key (or, with no key set, is plain text), so CI can confirm that a rotation reached everything. `--json` prints the report. Add `--all-workspaces` to report every workspace the backend holds; `--check` then fails if any of them fails, naming those workspaces, and `--json` prints an array of reports.
 
 ```bash
 $ picklr state encryption

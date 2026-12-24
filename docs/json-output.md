@@ -33,6 +33,7 @@ Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved
 | `state show <address> --json` | `address`, `type`, `name`, `provider`, `inputs`, `outputs` (data sources add `"mode": "data"`) |
 | `state list --json` | Array of `address`, `type`, `name`, `provider` |
 | `state encryption --json` | `workspace`, `key_set`, `ok`, `files` (each `file`, `serial` for backups, `format`: `plain`/`v1`/`v2`/`unknown`, `opens`, `ok`, `error`) |
+| `state encryption --all-workspaces --json` | An array of the reports above, one per workspace (not versioned, like other arrays) |
 | `graph --json` | `nodes`, `edges` (`from`, `to`, `kind`), `order` |
 | `providers --json` | `providers` |
 | `providers install --json` | `providers` (one install result each) |

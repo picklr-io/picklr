@@ -1,15 +1,10 @@
 package e2e
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"testing"
 
-	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/config"
-	"github.com/aws/aws-sdk-go-v2/credentials"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -39,7 +34,7 @@ aws {
 `
 
 // TestAddresses_AWS moves an AWS resource with state mv, which keeps it
-// and its dependent's references, and imports one by its AWS address.
+// and its dependent's references. (TestImport_AWS imports by an AWS address.)
 func TestAddresses_AWS(t *testing.T) {
 	endpoint := os.Getenv(awsEndpointEnv)
 	if endpoint == "" {
@@ -63,20 +58,4 @@ func TestAddresses_AWS(t *testing.T) {
 	out = mustRun(t, dir, "plan")
 	assert.Contains(t, out, "No changes", "the bucket and the policy referencing it are unchanged")
 
-	// Import a bucket made outside Picklr by its AWS address.
-	ctx := context.Background()
-	cfg, err := config.LoadDefaultConfig(ctx, config.WithRegion("us-east-1"), config.WithBaseEndpoint(endpoint),
-		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider("test", "test", "")))
-	require.NoError(t, err)
-	s3c := s3.NewFromConfig(cfg, func(o *s3.Options) { o.UsePathStyle = true })
-	_, err = s3c.CreateBucket(ctx, &s3.CreateBucketInput{Bucket: aws.String("picklr-address-imported")})
-	require.NoError(t, err)
-	mustRun(t, dir, "import", "aws:S3.Bucket.imported", "picklr-address-imported")
-	out = mustRun(t, dir, "state", "list")
-	assert.Contains(t, out, "aws:S3.Bucket.imported")
-	out = mustRun(t, dir, "state", "show", "aws:S3.Bucket.imported")
-	assert.Contains(t, out, "type     = aws:S3.Bucket")
-	assert.Contains(t, out, "name     = imported")
-	mustRun(t, dir, "state", "rm", "aws:S3.Bucket.imported")
-	_, _ = s3c.DeleteBucket(ctx, &s3.DeleteBucketInput{Bucket: aws.String("picklr-address-imported")})
 }

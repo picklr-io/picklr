@@ -642,3 +642,17 @@ func withStateDependents(targets map[string]bool, state *ir.State, inConfig map[
 	}
 	return out
 }
+
+// ValidateConfig checks what CreatePlan checks before planning, without
+// state or providers: every resource and data source has a unique address,
+// and dependencies resolve with no cycle.
+func ValidateConfig(cfg *ir.Config) error {
+	all := append(append([]*ir.Resource(nil), ExpandForEach(cfg.Resources)...), cfg.Data...)
+	if err := validateResources(all); err != nil {
+		return err
+	}
+	if _, err := BuildDAG(all); err != nil {
+		return fmt.Errorf("failed to build dependency graph: %w", err)
+	}
+	return nil
+}

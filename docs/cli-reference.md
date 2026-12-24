@@ -264,9 +264,10 @@ picklr show                    # Resources, data sources and outputs in state
 picklr show --json             # State as JSON
 picklr show plan.json          # The saved plan's changes, as plan printed them
 picklr show plan.json --json   # The saved plan as JSON
+picklr show plan.json --markdown  # The saved plan as Markdown, as plan --markdown prints it
 ```
 
-Sensitive values are masked in both; the plan file itself keeps them so `apply` can use it.
+Sensitive values are masked in all of these; the plan file itself keeps them so `apply` can use it.
 
 ### `picklr output [name]`
 

@@ -14,25 +14,39 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// importConfig configures only the AWS provider: %[1]s is the endpoint.
+// importConfig declares two buckets to import, the second with tags and
+// versioning: %[1]s is the endpoint.
 const importConfig = `amends "picklr:/Config.pkl"
+import "picklr:/aws/S3.pkl"
 
 aws {
   region = "us-east-1"
   endpoint = "%[1]s"
   accessKey = "test"
   secretKey = "test"
+
+  buckets {
+    new S3.Bucket { name = "missing"; bucket = "picklr-import-missing" }
+    new S3.Bucket {
+      name = "real"
+      bucket = "picklr-import-real"
+      versioning = true
+      tags { ["team"] = "data" }
+    }
+  }
 }
 `
 
-// TestImportVerifies_AWS checks that import looks the resource up: a
-// missing one is an error, an existing one is recorded by its identifying
-// attribute, and a type that can't be looked up by ID is refused.
-func TestImportVerifies_AWS(t *testing.T) {
+// TestImport_AWS checks that import looks the resource up (a missing one
+// is an error), needs the resource in the configuration, and records the
+// configured settings with live values laid over them: the next plan
+// updates what differs in place instead of replacing the bucket.
+func TestImport_AWS(t *testing.T) {
 	endpoint := os.Getenv(awsEndpointEnv)
 	if endpoint == "" {
 		t.Skipf("set %s to an AWS emulator endpoint to run", awsEndpointEnv)
 	}
+	t.Setenv("PICKLR_STRICT_DECODE", "1")
 	resetEmulator(t, endpoint)
 	dir := t.TempDir()
 	mustRun(t, dir, "init")
@@ -41,8 +55,9 @@ func TestImportVerifies_AWS(t *testing.T) {
 	out, err := run(t, dir, "import", "aws:S3.Bucket.missing", "picklr-import-missing")
 	require.Error(t, err)
 	assert.Contains(t, out, "does not exist")
-	out = mustRun(t, dir, "state", "list")
-	assert.NotContains(t, out, "missing")
+	out, err = run(t, dir, "import", "aws:S3.Bucket.other", "picklr-import-real")
+	require.Error(t, err)
+	assert.Contains(t, out, "isn't in the configuration")
 
 	s3c := s3Client(t, endpoint)
 	_, err = s3c.CreateBucket(context.Background(), &s3.CreateBucketInput{Bucket: aws.String("picklr-import-real")})
@@ -50,10 +65,21 @@ func TestImportVerifies_AWS(t *testing.T) {
 	mustRun(t, dir, "import", "aws:S3.Bucket.real", "picklr-import-real")
 	out = mustRun(t, dir, "state", "show", "aws:S3.Bucket.real")
 	assert.Contains(t, out, `name = "picklr-import-real"`)
+	out = mustRun(t, dir, "state", "list")
+	assert.NotContains(t, out, "missing")
 
-	out, err = run(t, dir, "import", "aws:WAFv2.WebACL.acl", "some-id")
-	require.Error(t, err)
-	assert.Contains(t, out, "can't be imported by ID")
+	// The live bucket has no tags and no versioning: an in-place update.
+	out = mustRun(t, dir, "plan", "--target", "aws:S3.Bucket.real")
+	assert.Contains(t, out, "aws:S3.Bucket.real will be updated in-place")
+	assert.NotContains(t, out, "replaced")
+	mustRun(t, dir, "apply", "--auto-approve", "--target", "aws:S3.Bucket.real")
+	out = mustRun(t, dir, "plan", "--target", "aws:S3.Bucket.real")
+	assert.Contains(t, out, "No changes")
+	tags, err := s3c.GetBucketTagging(context.Background(), &s3.GetBucketTaggingInput{Bucket: aws.String("picklr-import-real")})
+	require.NoError(t, err)
+	require.Len(t, tags.TagSet, 1)
+	assert.Equal(t, "data", aws.ToString(tags.TagSet[0].Value))
+	mustRun(t, dir, "destroy", "--auto-approve")
 }
 
 // s3Client returns an S3 client for the emulator.

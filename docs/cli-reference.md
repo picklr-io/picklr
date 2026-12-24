@@ -6,7 +6,7 @@ Picklr provides a set of commands to manage infrastructure lifecycle. All comman
 
 | Flag | Description |
 |------|-------------|
-| `--target <address>` | Target specific resources (repeatable). Dependencies are included automatically. |
+| `--target <address>` | Target specific resources (repeatable). Dependencies are included automatically; when a target is destroyed (`destroy`, or removed from the configuration), the resources in state that depend on it are destroyed with it, first. |
 | `--lock-timeout <duration>` | Wait this long (e.g. `2m`) for a state lock held by another process instead of failing at once. Default `0`. |
 
 ## Commands

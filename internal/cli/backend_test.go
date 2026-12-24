@@ -36,6 +36,13 @@ func TestSameBackend(t *testing.T) {
 	assert.False(t, sameBackend(nil, map[string]string{"type": "local", "path": "other.pkl"}))
 	assert.False(t, sameBackend(nil, map[string]string{"type": "s3", "bucket": "b"}))
 	assert.True(t, sameBackend(map[string]string{"type": "s3", "bucket": "b"}, map[string]string{"type": "s3", "bucket": "b"}))
+	assert.True(t, sameBackend(
+		map[string]string{"type": "s3", "bucket": "b", "key": "k", "encrypt": "false"},
+		map[string]string{"type": "s3", "bucket": "b", "key": "k", "encrypt": "true", "use_lockfile": "true", "role_arn": "r"}),
+		"settings that don't move the state")
+	assert.False(t, sameBackend(map[string]string{"type": "s3", "bucket": "b", "key": "k"}, map[string]string{"type": "s3", "bucket": "b", "key": "other"}))
+	assert.True(t, sameBackend(map[string]string{"type": "http", "address": "https://x/s"}, map[string]string{"type": "http", "address": "https://x/s", "retry_max": "5"}))
+	assert.False(t, sameBackend(map[string]string{"type": "gcs", "bucket": "b", "prefix": "p"}, map[string]string{"type": "http", "address": "https://x/s"}))
 }
 
 func TestCheckPush(t *testing.T) {

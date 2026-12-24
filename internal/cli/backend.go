@@ -117,12 +117,41 @@ func isLocalBackend(settings map[string]string) bool {
 }
 
 // sameBackend reports whether two backend settings name the same state
-// location; nil means the default local file.
+// location; nil means the default local file. Settings that only change how
+// the state is reached (credentials, locking, encryption, retries, TLS)
+// don't make it another backend.
 func sameBackend(a, b map[string]string) bool {
 	if isLocalBackend(a) && isLocalBackend(b) {
 		return true
 	}
-	return maps.Equal(a, b)
+	return maps.Equal(backendLocation(a), backendLocation(b))
+}
+
+// backendLocationKeys are the settings that say where each backend type
+// keeps state.
+var backendLocationKeys = map[string][]string{
+	"s3":    {"bucket", "key", "endpoint"},
+	"gcs":   {"bucket", "prefix", "endpoint"},
+	"http":  {"address"},
+	"local": {"path"},
+}
+
+// backendLocation is the part of a backend's settings that names where its
+// state lives.
+func backendLocation(settings map[string]string) map[string]string {
+	t := settings["type"]
+	if t == "" {
+		t = "local"
+	}
+	keys, ok := backendLocationKeys[t]
+	if !ok {
+		return settings
+	}
+	loc := map[string]string{"type": t}
+	for _, k := range keys {
+		loc[k] = settings[k]
+	}
+	return loc
 }
 
 // describeBackend names a backend's state location for messages, without

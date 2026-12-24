@@ -65,11 +65,13 @@ Picklr also records the backend in `.picklr/backend.json` (readable only by you)
 
 ### Changing backends
 
-When the configured backend changes while the previous one still holds resources, every command stops with an error instead of starting over from the new backend's empty state (which would recreate everything). Copy the state across with:
+When the configured backend changes (a different type, or for S3 another bucket, key or endpoint; for GCS another bucket, prefix or endpoint; for HTTP another address; for a local backend another path) while the previous one still holds resources, every command stops with an error instead of starting over from the new backend's empty state (which would recreate everything). Copy the state across with:
 
 ```bash
 picklr state migrate
 ```
+
+Changing only how the state is reached, such as credentials, locking, encryption, retries or TLS settings, isn't a backend change.
 
 It copies the current workspace's state from the previous backend (the local file, if none was configured) to the new one and records the new backend. It refuses to overwrite other state already in the new backend unless you pass `--force`. The previous copy is left in place.
 
@@ -213,6 +215,8 @@ backend = new Backend.Http {
 ```bash
 export PICKLR_HTTP_HEADER_AUTHORIZATION="Bearer $STATE_TOKEN"
 ```
+
+For a server with a certificate from a private CA, set `caCertificate` to a PEM file of the CA (trusted besides the system's). For mutual TLS, set `clientCertificate` and `clientPrivateKey` to PEM files. `skipCertVerification = true` accepts any server certificate; use it only for testing, because anyone on the network path could then read and change the state.
 
 Requests that can't connect, or get a 429 or 5xx answer, are retried `retryMax` times (default 2), waiting `retryWaitMin` seconds (default 1) and doubling each time up to `retryWaitMax` (default 30), or as long as a `Retry-After` header asks within that limit. A lock refused with 423 or 409 isn't retried here: `--lock-timeout` decides how long to wait for a lock.
 

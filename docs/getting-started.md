@@ -36,6 +36,7 @@ picklr init
 This creates:
 - `.picklr/` — project state directory
 - `.picklr/state.pkl` — empty state file with a unique lineage UUID
+- `.picklr/.gitignore` — keeps backups, plugin binaries, the audit log and lock files out of git
 - `main.pkl` — starter configuration template
 
 ## Write Your First Configuration

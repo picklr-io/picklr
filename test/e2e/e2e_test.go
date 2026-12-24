@@ -18,6 +18,10 @@ import (
 
 var picklrBin string
 
+// pluginDir holds the example provider plugin (examples/plugin-file),
+// built for tests that use it.
+var pluginDir string
+
 func TestMain(m *testing.M) {
 	if _, err := exec.LookPath("pkl"); err != nil {
 		// Nothing to run without pkl; report success so `go test ./...` stays green.
@@ -37,6 +41,13 @@ func TestMain(m *testing.M) {
 	build.Stdout, build.Stderr = os.Stdout, os.Stderr
 	if err := build.Run(); err != nil {
 		panic("building picklr: " + err.Error())
+	}
+	pluginDir = filepath.Join(dir, "plugins")
+	plugin := exec.Command("go", "build", "-o", filepath.Join(pluginDir, "picklr-provider-file"+filepath.Ext(picklrBin)),
+		"github.com/picklr-io/picklr/examples/plugin-file/provider")
+	plugin.Stdout, plugin.Stderr = os.Stdout, os.Stderr
+	if err := plugin.Run(); err != nil {
+		panic("building the example provider plugin: " + err.Error())
 	}
 
 	code := m.Run()
@@ -236,6 +247,7 @@ aws {
 
 // TestExamples plans every example configuration in the repository.
 func TestExamples(t *testing.T) {
+	t.Setenv("PICKLR_PLUGIN_PATH", pluginDir) // for examples/plugin-file
 	root, err := filepath.Abs(filepath.Join("..", "..", "examples"))
 	require.NoError(t, err)
 	entries, err := os.ReadDir(root)

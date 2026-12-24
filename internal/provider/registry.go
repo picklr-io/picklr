@@ -10,6 +10,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/picklr-io/picklr/pkg/plugin"
 	"github.com/picklr-io/picklr/pkg/proto/provider"
 	"github.com/picklr-io/picklr/providers/aws"
 	"github.com/picklr-io/picklr/providers/docker"
@@ -20,11 +21,16 @@ import (
 type Registry struct {
 	mu        sync.RWMutex
 	providers map[string]provider.ProviderServer
+	// plugins and pluginPaths hold the providers started as plugins.
+	plugins     map[string]*plugin.Client
+	pluginPaths map[string]string
 }
 
 func NewRegistry() *Registry {
 	return &Registry{
-		providers: make(map[string]provider.ProviderServer),
+		providers:   make(map[string]provider.ProviderServer),
+		plugins:     make(map[string]*plugin.Client),
+		pluginPaths: make(map[string]string),
 	}
 }
 
@@ -33,9 +39,8 @@ func Builtin() []string {
 	return []string{"aws", "docker", "null"}
 }
 
-// LoadProvider initializes and registers a provider.
-// For MVP, we only support built-in providers like "null".
-// In the future, this would load plugins via go-plugin.
+// LoadProvider initializes and registers a provider: a compiled-in one, or
+// else a plugin executable named picklr-provider-<name> (see PluginDirs).
 func (r *Registry) LoadProvider(name string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -53,7 +58,7 @@ func (r *Registry) LoadProvider(name string) error {
 	case "aws":
 		p = aws.New()
 	default:
-		return fmt.Errorf("unknown provider: %s", name)
+		return r.loadPlugin(name)
 	}
 
 	r.providers[name] = p

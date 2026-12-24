@@ -141,6 +141,8 @@ Inspect and change state in the configured backend.
 ```bash
 picklr state list                 # Resources in state
 picklr state show <address>       # One resource's inputs and outputs
+picklr state list --json          # Addresses, types, names and providers as JSON
+picklr state show <address> --json  # One resource as JSON (sensitive values masked)
 picklr state mv <from> <to>       # Rename a resource's address, keeping the resource; dependents' references follow
 picklr state rm <address>         # Forget a resource (does not destroy it)
 picklr state pull > state.pkl     # Print the state

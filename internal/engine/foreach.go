@@ -51,6 +51,10 @@ func cloneResource(res *ir.Resource) *ir.Resource {
 		}
 	}
 	clone.DependsOn = append([]string{}, res.DependsOn...)
+	clone.Timeout = res.Timeout
+	if res.SensitiveProperties != nil {
+		clone.SensitiveProperties = append([]string{}, res.SensitiveProperties...)
+	}
 
 	// Deep copy properties
 	clone.Properties = deepCopyMap(res.Properties)

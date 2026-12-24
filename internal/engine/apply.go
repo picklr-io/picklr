@@ -461,6 +461,7 @@ func (e *Engine) applyChange(ctx context.Context, change *ir.ResourceChange, sta
 			Inputs:       change.Desired.Properties,
 			Outputs:      outputs,
 			Dependencies: ResourceDependencies(change.Desired),
+			Sensitive:    change.Desired.SensitiveProperties,
 		}
 
 		mu.Lock()

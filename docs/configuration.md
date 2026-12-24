@@ -124,6 +124,20 @@ new S3.Bucket {
 | `preventDestroy` | Error if the plan would destroy this resource |
 | `ignoreChanges` | List of attributes to ignore when computing changes |
 
+## Sensitive properties
+
+Plans print every property, so a password in the configuration would end up in terminal and CI logs. List secret properties in `sensitiveProperties` and Picklr prints `(sensitive value)` in their place in `plan` and `apply` output, `plan --json`, `show`, `state show`, the console and refresh's drift report:
+
+```pkl
+new RDS.Instance {
+  name = "db"
+  masterUserPassword = read("env:DB_PASSWORD")
+  sensitiveProperties { "master_user_password" }
+}
+```
+
+Use the property names the plan shows (the keys of `properties`). State records which properties are sensitive, so a value stays masked until a configuration that no longer lists it has been applied, and outputs of the same name (providers often echo inputs) are masked too. State itself holds the real values, as does a plan saved with `plan -o`, since apply needs them: protect both like any other secret.
+
 ## Moving resources
 
 Renaming a resource in the configuration would destroy it and create a new one. A `moved` entry tells Picklr it is the same resource under a new address, so the plan moves it in state instead:

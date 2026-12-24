@@ -108,16 +108,18 @@ func runStateShow(cmd *cobra.Command, args []string) error {
 
 			if len(res.Inputs) > 0 {
 				fmt.Println("\n  Inputs:")
-				for _, k := range sortedKeys(res.Inputs) {
-					v := res.Inputs[k]
+				inputs := maskValues(res.Inputs, res.Sensitive)
+				for _, k := range sortedKeys(inputs) {
+					v := inputs[k]
 					fmt.Printf("    %s = %s\n", k, formatValue(v))
 				}
 			}
 
 			if len(res.Outputs) > 0 {
 				fmt.Println("\n  Outputs:")
-				for _, k := range sortedKeys(res.Outputs) {
-					v := res.Outputs[k]
+				outputs := maskValues(res.Outputs, res.Sensitive)
+				for _, k := range sortedKeys(outputs) {
+					v := outputs[k]
 					fmt.Printf("    %s = %s\n", k, formatValue(v))
 				}
 			}

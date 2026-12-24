@@ -45,6 +45,7 @@ func loadStateProviders(registry *provider.Registry, state *ir.State) error {
 
 // renderPlanChanges prints the detailed change list for a plan.
 func renderPlanChanges(plan *ir.Plan) {
+	plan = maskedPlan(plan)
 	reset := colorize("\033[0m")
 	for _, m := range plan.Moves {
 		fmt.Printf("\n  # %s has moved to %s\n", m.From, m.To)
@@ -259,7 +260,7 @@ func renderPlanSummary(plan *ir.Plan) {
 
 // renderPlanJSON outputs the plan as structured JSON.
 func renderPlanJSON(plan *ir.Plan, w io.Writer) error {
-	data, err := json.MarshalIndent(plan, "", "  ")
+	data, err := json.MarshalIndent(maskedPlan(plan), "", "  ")
 	if err != nil {
 		return fmt.Errorf("failed to marshal plan: %w", err)
 	}
@@ -414,7 +415,11 @@ func refreshResource(ctx context.Context, res *ir.ResourceState, prov pb.Provide
 		if err := json.Unmarshal(resp.NewInputsJson, &live); err == nil {
 			for _, k := range sortedKeys(live) {
 				if !sameValue(res.Inputs[k], live[k]) {
-					d.Attributes = append(d.Attributes, AttributeDrift{Name: k, Recorded: res.Inputs[k], Live: live[k]})
+					a := AttributeDrift{Name: k, Recorded: res.Inputs[k], Live: live[k]}
+					if isSensitive(res.Sensitive, k) {
+						a.Recorded, a.Live = sensitiveValue, sensitiveValue
+					}
+					d.Attributes = append(d.Attributes, a)
 				}
 			}
 			if len(d.Attributes) > 0 {

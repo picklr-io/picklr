@@ -31,6 +31,9 @@ class ResourceState {
 
   /// Dependencies for destroy ordering
   dependencies: Listing<String>?
+
+  /// Inputs whose values are masked wherever Picklr prints them
+  sensitive: Listing<String>?
 }
 
 class OutputValue {

@@ -94,6 +94,7 @@ func runApply(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("--parallelism must be at least 1")
 	}
 	eng.Parallelism = applyParallelism
+	refreshParallelism = applyParallelism
 	eng.Replace = replace
 	// A saved plan was approved when it was made; anything else needs a
 	// prompt, which JSON output can't carry.

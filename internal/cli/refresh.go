@@ -25,12 +25,19 @@ This detects drift between what Picklr thinks exists and what actually exists.`,
 	RunE: runRefresh,
 }
 
+func init() {
+	refreshCmd.Flags().IntVar(&refreshParallelism, "parallelism", 10, "Read at most this many resources at once")
+}
+
 func runRefresh(cmd *cobra.Command, args []string) error {
 	wd, err := os.Getwd()
 	if err != nil {
 		return fmt.Errorf("failed to get working directory: %w", err)
 	}
 
+	if refreshParallelism < 1 {
+		return fmt.Errorf("--parallelism must be at least 1")
+	}
 	ctx := cmd.Context()
 	evaluator := eval.NewEvaluator(wd)
 	stateMgr, err := openState(cmd.Context(), wd, evaluator, nil)
@@ -137,6 +144,7 @@ func refreshAll(ctx context.Context, st *ir.State, registry *provider.Registry, 
 			count++
 		}
 	}
+	reads := readResources(ctx, st, registry)
 	if count < len(st.Resources) {
 		fmt.Fprintf(w, "Refreshing %d of %d resource(s) (--target)...\n\n", count, len(st.Resources))
 	} else {
@@ -146,20 +154,19 @@ func refreshAll(ctx context.Context, st *ir.State, registry *provider.Registry, 
 	var r refreshResult
 
 	kept := st.Resources[:0]
-	for _, res := range st.Resources {
-		if !selected(res) {
+	for _, rd := range reads {
+		res := rd.res
+		if !rd.selected {
 			kept = append(kept, res)
 			continue
 		}
-		addr := fmt.Sprintf("%s.%s", res.Type, res.Name)
-		prov, err := registry.Get(res.Provider)
-		if err != nil {
+		addr := res.Address()
+		if rd.noProvider != nil {
 			fmt.Fprintf(w, "  %s: SKIP (provider %s not available)\n", addr, res.Provider)
 			kept = append(kept, res)
 			continue
 		}
-
-		d, err := refreshResource(ctx, res, prov)
+		d, err := rd.drift, rd.err
 		if err != nil {
 			fmt.Fprintf(w, "  %s: ERROR (%v)\n", addr, err)
 			kept = append(kept, res)

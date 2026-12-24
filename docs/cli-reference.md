@@ -57,6 +57,7 @@ picklr plan --replace aws:EC2.Instance.web  # Plan replacing a resource that has
 | Flag | Description |
 |------|-------------|
 | `--refresh` | Refresh resource state from providers before planning (drift detection) |
+| `--parallelism <n>` | Read at most n resources at once when refreshing (`--refresh`, `--refresh-only`; default 10) |
 | `--json` | Output the plan in JSON format |
 | `-o, --out <file>` | Save the plan to apply later with `picklr apply <file>` (also with `--json`) |
 | `--replace <address>` | Plan a replacement of the resource even though its configuration is unchanged (repeatable; an address, a resource type or a glob pattern such as `aws:EC2.Instance.web-*`, each matching at least one resource in the configuration). Resources referencing it are planned again, as for any replacement. Unlike `picklr taint`, nothing is written to state |
@@ -107,6 +108,22 @@ picklr destroy --on-error continue
 | `--json` | Output results in JSON format |
 | `--on-error <mode>` | Error handling: `fail` (default) or `continue` |
 | `--parallelism <n>` | Run at most n deletions at once (default 10) |
+
+### `picklr refresh`
+
+Read every resource and data source in state from its provider and record what changed outside Picklr: deleted resources leave state (the next plan recreates them), drifted attributes are recorded (the next plan restores the configuration) and data sources are read again.
+
+```bash
+picklr refresh
+picklr refresh --target 'aws:EC2.Instance.web-*'   # Only these and what they depend on
+picklr refresh --parallelism 20                    # Read up to 20 resources at once
+```
+
+| Flag | Description |
+|------|-------------|
+| `--parallelism <n>` | Read at most n resources at once (default 10). Results print in state order. `plan --refresh` and `--refresh-only` take the same flag; `apply` uses its own `--parallelism` |
+
+`plan --refresh-only` shows the same report without writing state.
 
 ### `picklr fmt [path]`
 

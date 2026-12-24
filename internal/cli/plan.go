@@ -40,6 +40,7 @@ func init() {
 	planCmd.Flags().StringVarP(&planOutFile, "out", "o", "", "Write plan to file")
 	planCmd.Flags().BoolVar(&planJSON, "json", false, "Output in JSON format")
 	planCmd.Flags().BoolVar(&planRefresh, "refresh", false, "Refresh state before planning")
+	planCmd.Flags().IntVar(&refreshParallelism, "parallelism", 10, "Read at most this many resources at once when refreshing (--refresh, --refresh-only)")
 	planCmd.Flags().StringSliceVar(&replace, "replace", nil, "Plan a replacement of this resource even if its configuration is unchanged (can be specified multiple times)")
 	planCmd.Flags().BoolVar(&planRefreshOnly, "refresh-only", false, "Show what changed outside Picklr and plan only recording it in state, with no resource changes")
 	planCmd.Flags().BoolVar(&planDestroy, "destroy", false, "Plan destroying every resource in state (or the --target resources and their dependents)")
@@ -102,6 +103,9 @@ func runPlan(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to get working directory: %w", err)
 	}
 	entryPoint := "main.pkl"
+	if refreshParallelism < 1 {
+		return fmt.Errorf("--parallelism must be at least 1")
+	}
 
 	if len(args) > 0 {
 		absPath, err := filepath.Abs(args[0])

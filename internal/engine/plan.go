@@ -213,7 +213,7 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 				continue
 			}
 			plan.Data = append(plan.Data, read)
-			dataRead[addr] = dataState(read)
+			dataRead[addr] = DataState(read)
 			continue
 		}
 		res, ok := configByAddr[addr]

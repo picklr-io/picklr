@@ -94,7 +94,7 @@ func (e *Engine) ApplyPlanWithCallback(ctx context.Context, plan *ir.Plan, state
 
 	state.Data = nil
 	for _, d := range plan.Data {
-		state.Data = append(state.Data, dataState(d))
+		state.Data = append(state.Data, DataState(d))
 	}
 
 	for _, p := range plan.Protect {

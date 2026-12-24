@@ -238,6 +238,10 @@ JSON object documents go through `marshalVersioned` (`internal/cli/json_format.g
 
 `openState` also wraps every backend in `backedUpBackend` (`internal/cli/backup.go`): before a process's first write to a workspace, the state being replaced is written to `.picklr/backups/<workspace>/state-<serial>.pkl` with `state.Manager` (so it is encrypted like local state), and `pruneBackups` keeps the newest `stateBackupsKept()` (`--backups`, else `PICKLR_STATE_BACKUPS`, else 10; `off`/0 keeps none; `resolveBackups` in root's `PersistentPreRunE`). Empty states aren't kept; a failed backup is a stderr warning. `state backups` lists them and `state restore <serial>` (`internal/cli/state_backup.go`) writes one back under the lock with the next serial, after `confirm` (`--auto-approve`), refusing another lineage without `--force`.
 
+## Private files
+
+Files that can hold secrets (state via `state.Manager`, backups, `plan -o`, `init`'s empty state) are written with `state.WritePrivateFile` (`internal/state/private_file.go`: 0600, temp file + rename, so existing modes are tightened); the audit log is opened with `state.PrivateFileMode` and chmodded.
+
 ## State locking
 
 Commands that change state call `lockState` (`internal/cli/lock.go`), which retries for `--lock-timeout` and returns the release function; defer that, never `Backend.Unlock` directly, because with `--lock=false` nothing is taken and a lock another process holds must be left alone.

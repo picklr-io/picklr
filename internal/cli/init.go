@@ -59,7 +59,7 @@ outputs {}
 	statePath := filepath.Join(".picklr", "state.pkl")
 	if _, err := os.Stat(statePath); os.IsNotExist(err) {
 		content := state.SerializeState(&ir.State{Version: 1, Lineage: state.NewLineage()})
-		if err := os.WriteFile(statePath, []byte(content), 0644); err != nil {
+		if err := state.WritePrivateFile(statePath, []byte(content)); err != nil {
 			return fmt.Errorf("failed to create state file: %w", err)
 		}
 		fmt.Printf("Created %s\n", statePath)

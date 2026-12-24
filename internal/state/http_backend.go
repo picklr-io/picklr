@@ -9,11 +9,13 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/ir"
+	"github.com/picklr-io/picklr/internal/logging"
 )
 
 // httpBackend keeps state on an HTTP server using the protocol of
@@ -30,6 +32,9 @@ type httpBackend struct {
 	username      string
 	password      string
 	headers       http.Header
+	retryMax      int
+	retryWaitMin  time.Duration
+	retryWaitMax  time.Duration
 
 	evaluator *eval.Evaluator
 	client    *http.Client
@@ -66,8 +71,29 @@ func newHTTPBackend(config map[string]string, evaluator *eval.Evaluator) (Backen
 		username:      orDefault(config["username"], os.Getenv("PICKLR_HTTP_USERNAME")),
 		password:      orDefault(config["password"], os.Getenv("PICKLR_HTTP_PASSWORD")),
 		headers:       httpHeaders(config, os.Environ()),
+		retryMax:      2,
+		retryWaitMin:  time.Second,
+		retryWaitMax:  30 * time.Second,
 		evaluator:     evaluator,
 		client:        &http.Client{Timeout: 30 * time.Second},
+	}
+	for key, dest := range map[string]*int{"retry_max": &b.retryMax} {
+		if v := config[key]; v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 0 {
+				return nil, fmt.Errorf("http backend: invalid %s %q", key, v)
+			}
+			*dest = n
+		}
+	}
+	for key, dest := range map[string]*time.Duration{"retry_wait_min": &b.retryWaitMin, "retry_wait_max": &b.retryWaitMax} {
+		if v := config[key]; v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 0 {
+				return nil, fmt.Errorf("http backend: invalid %s %q", key, v)
+			}
+			*dest = time.Duration(n) * time.Second
+		}
 	}
 	return b, nil
 }
@@ -79,7 +105,54 @@ func orDefault(v, def string) string {
 	return v
 }
 
+// do sends a request, retrying connection failures and 429 and 5xx answers
+// up to retryMax times with exponential backoff. The last attempt's
+// response or error is returned as it is.
 func (b *httpBackend) do(ctx context.Context, method, address string, body []byte) (*http.Response, error) {
+	for attempt := 0; ; attempt++ {
+		resp, err := b.send(ctx, method, address, body)
+		if attempt >= b.retryMax || ctx.Err() != nil || !retryable(resp, err) {
+			return resp, err
+		}
+		delay := b.retryDelay(attempt, resp)
+		reason := "connection failed"
+		if err == nil {
+			reason = resp.Status
+			resp.Body.Close()
+		}
+		logging.Logger().Warn("retrying http backend request", "method", method, "address", address, "reason", reason, "attempt", attempt+1, "of", b.retryMax, "delay", delay)
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(delay):
+		}
+	}
+}
+
+// retryable reports whether a request is worth sending again.
+func retryable(resp *http.Response, err error) bool {
+	if err != nil {
+		return true
+	}
+	return resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500
+}
+
+// retryDelay is retryWaitMin doubled for each earlier retry, or the
+// server's Retry-After seconds, at most retryWaitMax.
+func (b *httpBackend) retryDelay(attempt int, resp *http.Response) time.Duration {
+	delay := b.retryWaitMin << min(attempt, 30)
+	if resp != nil {
+		if secs, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && secs >= 0 {
+			delay = time.Duration(secs) * time.Second
+		}
+	}
+	if delay < 0 || delay > b.retryWaitMax {
+		delay = b.retryWaitMax
+	}
+	return delay
+}
+
+func (b *httpBackend) send(ctx context.Context, method, address string, body []byte) (*http.Response, error) {
 	var reader io.Reader
 	if body != nil {
 		reader = bytes.NewReader(body)

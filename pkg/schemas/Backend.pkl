@@ -157,6 +157,17 @@ class Http extends Backend {
   /// here wins. Prefer the environment for tokens.
   headers: Mapping<String(!isEmpty), String> = new {}
 
+  /// How many times to retry a request that failed to connect or got a 429
+  /// or 5xx answer.
+  retryMax: Int(this >= 0) = 2
+
+  /// Seconds to wait before the first retry; each retry doubles it, up to
+  /// `retryWaitMax`. A `Retry-After` answer is honoured up to `retryWaitMax`.
+  retryWaitMin: Int(this >= 0) = 1
+
+  /// Longest wait between retries, in seconds.
+  retryWaitMax: Int(this >= 0) = 30
+
   hidden fixed settings = new {
     ["type"] = "http"
     ["address"] = address
@@ -168,5 +179,8 @@ class Http extends Backend {
     when (username != null) { ["username"] = username }
     when (password != null) { ["password"] = password }
     for (name, value in headers) { ["header:\(name)"] = value }
+    ["retry_max"] = retryMax.toString()
+    ["retry_wait_min"] = retryWaitMin.toString()
+    ["retry_wait_max"] = retryWaitMax.toString()
   }
 }

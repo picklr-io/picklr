@@ -214,6 +214,8 @@ backend = new Backend.Http {
 export PICKLR_HTTP_HEADER_AUTHORIZATION="Bearer $STATE_TOKEN"
 ```
 
+Requests that can't connect, or get a 429 or 5xx answer, are retried `retryMax` times (default 2), waiting `retryWaitMin` seconds (default 1) and doubling each time up to `retryWaitMax` (default 30), or as long as a `Retry-After` header asks within that limit. A lock refused with 423 or 409 isn't retried here: `--lock-timeout` decides how long to wait for a lock.
+
 This is the protocol of Terraform's http backend, but the state is Pkl text, so the server must store the body as it receives it.
 
 ## File permissions

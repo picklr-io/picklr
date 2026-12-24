@@ -95,6 +95,7 @@ func Execute() error {
 func init() {
 	eval.PicklrVersion = resolvedVersion()
 	eval.PluginSchema = provider.PluginSchema
+	provider.Required = requiredByConfig
 	rootCmd.PersistentFlags().StringVar(&chdir, "chdir", "", "Switch to this directory before running the command; main.pkl, .picklr and every relative path are found there")
 	rootCmd.PersistentFlags().BoolVar(&noColor, "no-color", false, "Disable color output (also NO_COLOR; color is on only when output is a terminal, or with FORCE_COLOR)")
 	rootCmd.PersistentFlags().StringSliceVar(&targets, "target", nil, "Restrict operations to specific resources (can be specified multiple times)")

@@ -1,0 +1,45 @@
+module picklr.docker.Data
+
+import "../Resource.pkl" as Core
+
+/// An existing local image, by name or ID.
+///
+/// Attributes: `id`, `repo_tags`, `repo_digests`, `created`.
+class Image extends Core.Data {
+  provider = "docker"
+  resourceType = "docker_image_data"
+
+  image: String
+
+  properties = new {
+    ["image"] = image
+  }
+}
+
+/// An existing network, by name or ID.
+///
+/// Attributes: `id`, `driver`, `internal`, `subnets`, `gateways`, `labels`.
+class Network extends Core.Data {
+  provider = "docker"
+  resourceType = "docker_network_data"
+
+  network: String
+
+  properties = new {
+    ["network"] = network
+  }
+}
+
+/// An existing volume, by name.
+///
+/// Attributes: `name`, `driver`, `mountpoint`, `labels`.
+class Volume extends Core.Data {
+  provider = "docker"
+  resourceType = "docker_volume_data"
+
+  volume: String
+
+  properties = new {
+    ["volume"] = volume
+  }
+}

@@ -468,6 +468,24 @@ docker {
 
 A container's `restart` policy and its `memory` and `cpus` limits change in place on the running container; removing a limit, or changing anything else, replaces the container.
 
+### Docker data sources
+
+`picklr:/docker/Data.pkl` looks up objects that already exist:
+
+| Class | Setting | Attributes |
+|-------|---------|------------|
+| `Image` | `image` (name or ID) | `id`, `repo_tags`, `repo_digests`, `created` |
+| `Network` | `network` (name or ID) | `id`, `driver`, `internal`, `subnets`, `gateways`, `labels` |
+| `Volume` | `volume` | `name`, `driver`, `mountpoint`, `labels` |
+
+```pkl
+import "picklr:/docker/Data.pkl"
+
+local shared = new Data.Network { name = "shared"; network = "platform-net" }
+data { shared }
+// shared.output("subnets[0]"), shared.output("id")
+```
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

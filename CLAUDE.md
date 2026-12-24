@@ -118,7 +118,7 @@ class Bucket extends Resource.Resource {
 | `picklr destroy` | Destroys all managed resources in reverse dependency order |
 | `picklr providers` | Lists providers used by config and state, with setting names and type counts (`provider.Builtin` lists the compiled-in ones) |
 
-Commands accept an optional path argument (directory or file). Defaults to `main.pkl` in the current working directory.
+The global `--chdir <dir>` switches directory first thing in root's `PersistentPreRunE`, so every later relative path resolves there. Commands accept an optional path argument (directory or file). Defaults to `main.pkl` in the current working directory.
 
 ## Build and Development
 

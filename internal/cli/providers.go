@@ -54,10 +54,12 @@ type providerUse struct {
 	// Source is "builtin", "plugin" or "missing" (neither).
 	Source string `json:"source"`
 	// Plugin is the plugin executable serving the provider.
-	Plugin   string     `json:"plugin,omitempty"`
-	Settings []string   `json:"settings"`
-	Config   typeCounts `json:"config"`
-	State    typeCounts `json:"state"`
+	Plugin string `json:"plugin,omitempty"`
+	// Required is the configuration's requiredProviders entry for it.
+	Required *ir.RequiredProvider `json:"required,omitempty"`
+	Settings []string             `json:"settings"`
+	Config   typeCounts           `json:"config"`
+	State    typeCounts           `json:"state"`
 }
 
 func runProviders(cmd *cobra.Command, args []string) error {
@@ -179,6 +181,9 @@ func providerUses(cfg *ir.Config, st *ir.State) []*providerUse {
 		for _, d := range cfg.Data {
 			use(d.Provider).Config.Data[d.Type]++
 		}
+		for name, req := range cfg.RequiredProviders {
+			use(name).Required = req
+		}
 		// The configuration's settings are the ones the next plan uses.
 		if cfg.Providers != nil {
 			settings = cfg.Providers
@@ -219,9 +224,16 @@ func renderProviders(w io.Writer, uses []*providerUse) {
 		case "plugin":
 			name += " (plugin: " + u.Plugin + ")"
 		case "missing":
-			name += fmt.Sprintf(" (not available: not compiled in, and no %s plugin found)", plugin.ExecutableName(u.Name))
+			if u.Required != nil {
+				name += " (not installed: run 'picklr providers install')"
+			} else {
+				name += fmt.Sprintf(" (not available: not compiled in, and no %s plugin found)", plugin.ExecutableName(u.Name))
+			}
 		}
 		fmt.Fprintln(w, name)
+		if u.Required != nil {
+			fmt.Fprintf(w, "  source: %s\n", u.Required.Source)
+		}
 		if len(u.Settings) > 0 {
 			fmt.Fprintf(w, "  settings: %s\n", strings.Join(u.Settings, ", "))
 		}

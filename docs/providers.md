@@ -555,6 +555,29 @@ plugin in:
 The plugin is started for the command and stopped when it ends. Anything it
 writes to stderr is logged at debug level (`--log-level debug`).
 
+### Required providers
+
+A configuration can say where its plugins come from, so a fresh checkout
+can fetch them:
+
+```pkl
+requiredProviders {
+  ["file"] {
+    source = "https://example.com/releases/v1.2.0/picklr-provider-file_{os}_{arch}.tar.gz"
+    checksums {
+      ["linux_amd64"] = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+    }
+  }
+}
+```
+
+`source` is an `https:`, `http:` or `file:` URL, or a path relative to the
+configuration, naming the executable itself or a `.tar.gz`, `.tgz` or `.zip`
+archive that holds `picklr-provider-<name>`. `{os}` and `{arch}` become the
+platform (`linux`, `darwin`, `windows`; `amd64`, `arm64`). `checksums` holds the
+SHA-256 of the download per platform. `picklr providers` shows each entry's
+source.
+
 ### Plugin checksums
 
 The first time a project uses a plugin, Picklr records the executable's SHA-256

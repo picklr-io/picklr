@@ -125,12 +125,15 @@ Available console commands:
 |---------|-------------|
 | `state` | Show full state |
 | `state.resources` | List resources in state |
+| `state.data` | List data sources in state |
 | `state.outputs` | Show state outputs |
-| `resource <address>` | Show details of a specific resource |
+| `resource <address>` | Show details of a specific resource or data source |
+| `data <address>` | Show what a data source read |
 | `output <name>` | Show a specific output value |
 | `config` | Show loaded configuration |
 | `config.resources` | List configured resources |
-| `json` | Output current state as JSON |
+| `config.data` | List configured data sources |
+| `json <state\|state.resources\|state.data\|state.outputs>` | Output part of the state as JSON |
 | `help` | Show available commands |
 | `exit` | Exit the console |
 

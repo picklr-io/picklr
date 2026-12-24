@@ -51,7 +51,11 @@ func runShow(cmd *cobra.Command, args []string) error {
 	}
 
 	fmt.Printf("State: version=%d serial=%d lineage=%s\n", s.Version, s.Serial, s.Lineage)
-	fmt.Printf("Resources: %d\n\n", len(s.Resources))
+	fmt.Printf("Resources: %d\n", len(s.Resources))
+	if len(s.Data) > 0 {
+		fmt.Printf("Data sources: %d\n", len(s.Data))
+	}
+	fmt.Println()
 
 	for _, res := range s.Resources {
 		addr := fmt.Sprintf("%s.%s", res.Type, res.Name)
@@ -64,6 +68,16 @@ func runShow(cmd *cobra.Command, args []string) error {
 				v := outputs[k]
 				fmt.Printf("  %s = %s\n", k, formatValue(v))
 			}
+		}
+		fmt.Println()
+	}
+
+	for _, d := range s.Data {
+		fmt.Printf("# %s (data source)\n", d.Address())
+		fmt.Printf("  provider = %s\n", d.Provider)
+		outputs := maskValues(d.Outputs, d.Sensitive)
+		for _, k := range sortedKeys(outputs) {
+			fmt.Printf("  %s = %s\n", k, formatValue(outputs[k]))
 		}
 		fmt.Println()
 	}

@@ -343,6 +343,8 @@ picklr audit --json
 | `--last` | Only the last N matching entries |
 | `--json` | Print the entries as a JSON array (`[]` when none match) |
 
+The log is `.picklr/audit.log`, or the file `PICKLR_AUDIT_LOG` names; with `PICKLR_AUDIT_LOG=off` nothing is logged and `picklr audit` is an error.
+
 ### `picklr version`
 
 Print the version and platform. With `--json`, print `version`, `commit` and `modified` (from the Go build's VCS stamp, when present), `go_version`, `platform` and the built-in `providers`, for scripts:

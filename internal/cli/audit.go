@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/picklr-io/picklr/internal/engine"
@@ -103,7 +104,19 @@ func auditCallback(plan *ir.Plan, cb engine.ApplyCallback) engine.ApplyCallback 
 }
 
 // auditLogPath returns the path to the audit log file.
+// auditLogEnv names the environment variable that moves the audit log, or
+// turns it off with "off".
+const auditLogEnv = "PICKLR_AUDIT_LOG"
+
+// auditLogPath is where the audit log is written and read: PICKLR_AUDIT_LOG,
+// or .picklr/audit.log. It is "" when the variable is "off".
 func auditLogPath() string {
+	switch v := os.Getenv(auditLogEnv); {
+	case strings.EqualFold(v, "off"):
+		return ""
+	case v != "":
+		return v
+	}
 	return filepath.Join(picklrDir(), "audit.log")
 }
 
@@ -124,15 +137,31 @@ func writeAuditLog(entry AuditEntry) error {
 		return fmt.Errorf("failed to marshal audit entry: %w", err)
 	}
 
-	f, err := os.OpenFile(auditLogPath(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-	if err != nil {
-		// Audit logging failure should not block operations
+	path := auditLogPath()
+	if path == "" {
 		return nil
 	}
-	defer f.Close()
+	if err := appendAuditLine(path, data); err != nil {
+		// The command already ran: say the log missed it, don't fail.
+		fmt.Fprintf(os.Stderr, "Warning: couldn't write the audit log %s: %v\n", path, err)
+		return err
+	}
+	return nil
+}
 
-	_, err = f.WriteString(string(data) + "\n")
-	return err
+func appendAuditLine(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(append(data, '\n')); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
 }
 
 func currentUser() string {

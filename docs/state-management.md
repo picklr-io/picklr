@@ -167,6 +167,10 @@ Picklr GETs the state from `address` and writes it with `updateMethod` (POST by 
 
 This is the protocol of Terraform's http backend, but the state is Pkl text, so the server must store the body as it receives it.
 
+## File permissions
+
+State files, state backups, saved plans (`plan -o`) and the audit log can hold secrets, so Picklr writes them readable only by their owner (mode `0600`). State and plan files are written to a temporary file and renamed into place, so a crash never leaves one half-written, and a file created with a looser mode by an older version is tightened the next time it is written.
+
 ## State Encryption
 
 Picklr supports client-side AES-256-GCM encryption for state files. This works with both local and remote backends.

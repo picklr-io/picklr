@@ -97,7 +97,7 @@ func (m *Manager) Write(ctx context.Context, state *ir.State) error {
 		return fmt.Errorf("failed to encrypt state: %w", err)
 	}
 
-	if err := os.WriteFile(m.path, encrypted, 0644); err != nil {
+	if err := WritePrivateFile(m.path, encrypted); err != nil {
 		return fmt.Errorf("failed to write state file %s: %w", m.path, err)
 	}
 

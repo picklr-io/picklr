@@ -12,6 +12,7 @@ import (
 	"github.com/picklr-io/picklr/internal/eval"
 	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/picklr-io/picklr/internal/provider"
+	"github.com/picklr-io/picklr/internal/state"
 	"github.com/spf13/cobra"
 )
 
@@ -308,7 +309,7 @@ func savePlan(plan *ir.Plan, announce bool) error {
 	if err != nil {
 		return fmt.Errorf("failed to marshal plan: %w", err)
 	}
-	if err := os.WriteFile(planOutFile, data, 0644); err != nil {
+	if err := state.WritePrivateFile(planOutFile, data); err != nil {
 		return fmt.Errorf("failed to write plan to %s: %w", planOutFile, err)
 	}
 	if announce {

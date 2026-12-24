@@ -166,10 +166,12 @@ func appendAuditLine(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, state.PrivateFileMode)
 	if err != nil {
 		return err
 	}
+	// A log created before it was kept private keeps its mode on open.
+	_ = f.Chmod(state.PrivateFileMode)
 	if _, err := f.Write(append(data, '\n')); err != nil {
 		f.Close()
 		return err

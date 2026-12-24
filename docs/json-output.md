@@ -18,7 +18,7 @@ There are two exceptions:
 - Commands that print a list print a bare JSON array, with no version: `state list`, `state show` with several matches, `state backups` and `audit`. The entries' fields follow the same rules.
 - `output --json` prints your outputs as they are, so no key is added to them.
 
-Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved plan files keep real values, because `apply` needs them, so treat them as secrets.
+Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved plan files keep real values, because `apply` needs them, so treat them as secrets. They are written owner-only, and when `PICKLR_STATE_ENCRYPTION_KEY` is set they are encrypted like state (starting `# PICKLR_ENCRYPTED_STATE` instead of `{`); `show <plan-file> --json` prints the decrypted, masked plan.
 
 ## Documents
 

@@ -114,6 +114,9 @@ func showPlanFile(path string) error {
 	if err != nil {
 		return fmt.Errorf("failed to read plan file: %w", err)
 	}
+	if data, err = decodePlanFile(path, data); err != nil {
+		return err
+	}
 	var plan ir.Plan
 	if err := json.Unmarshal(data, &plan); err != nil || plan.Summary == nil {
 		return fmt.Errorf("%s is not a saved plan (save one with: picklr plan -o %s)", path, path)

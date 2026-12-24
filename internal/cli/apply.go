@@ -66,6 +66,9 @@ func runApply(cmd *cobra.Command, args []string) error {
 	var savedPlan *ir.Plan
 	if len(args) > 0 {
 		if data, err := os.ReadFile(args[0]); err == nil {
+			if data, err = decodePlanFile(args[0], data); err != nil {
+				return err
+			}
 			var plan ir.Plan
 			if json.Unmarshal(data, &plan) == nil && plan.Summary != nil {
 				savedPlan = &plan

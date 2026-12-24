@@ -69,6 +69,8 @@ For the `apply` job's condition to see `has-changes`, expose it from the plan jo
 
 On a pull request the plan is posted as a comment, rendered by `picklr show <plan-file> --markdown` (sensitive values masked, long plans shortened to fit a comment). Each new push edits that comment instead of adding another; plans for different `working-directory` values get separate comments. The plan is also written to the job summary.
 
+The uploaded plan file holds the real values of sensitive properties: set `PICKLR_STATE_ENCRYPTION_KEY` (from a secret) on both jobs and Picklr encrypts it, or keep the artifact's retention short.
+
 Applying a saved plan applies exactly what was planned and needs no `auto-approve`: the plan file is the approval. If the state changed after the plan was saved (another apply, a `state` command), the apply is refused and you plan again.
 
 ### Action inputs

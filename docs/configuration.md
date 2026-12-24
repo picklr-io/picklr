@@ -126,7 +126,9 @@ new S3.Bucket {
 | Rule | Description |
 |------|-------------|
 | `preventDestroy` | Error if the plan would destroy this resource |
-| `ignoreChanges` | List of attributes to ignore when computing changes |
+| `ignoreChanges` | Attributes planned with the values state records, so changing them in the configuration (or outside Picklr, as found by `refresh`) never updates or replaces the resource |
+
+Ignored attributes keep whatever value state records: when another attribute changes, apply sends the recorded value for the ignored ones, not the configured value. A resource being created uses the configured values.
 
 ## Sensitive properties
 

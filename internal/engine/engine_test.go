@@ -184,14 +184,11 @@ func TestEngine_CreatePlan_IgnoreChanges(t *testing.T) {
 		},
 	}
 
-	// The null provider returns REPLACE for trigger changes.
-	// But since ChangedAttributes includes "triggers" and that's in IgnoreChanges,
-	// and the action is REPLACE (not UPDATE), IgnoreChanges only applies to UPDATE.
-	// So this test verifies the behavior correctly.
+	// The null provider replaces on a trigger change, but triggers are
+	// ignored: they plan with the recorded value, so nothing changes.
 	plan, err := eng.CreatePlan(ctx, cfg, state)
 	require.NoError(t, err)
-	// REPLACE is not filtered by IgnoreChanges (only UPDATE is)
-	assert.Len(t, plan.Changes, 1)
+	assert.Empty(t, plan.Changes)
 }
 
 func TestEngine_CreatePlan_Timestamp(t *testing.T) {

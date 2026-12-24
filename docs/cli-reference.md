@@ -153,11 +153,13 @@ picklr state show <address>       # One resource's (or data source's) inputs and
 picklr state list --json          # Addresses, types, names and providers as JSON
 picklr state show <address> --json  # One resource as JSON (sensitive values masked); data sources have "mode": "data"
 picklr state mv <from> <to>       # Rename a resource's address, keeping the resource; dependents' references follow
-picklr state rm <address>         # Forget a resource (does not destroy it)
+picklr state rm <address>         # Forget a resource (does not destroy it) or a data source's read
 picklr state pull > state.pkl     # Print the state
 picklr state push state.pkl       # Replace the state with a file (--force for another lineage or older serial)
 picklr state migrate              # Copy state to the backend main.pkl now names (--force to overwrite)
 ```
+
+`state mv`, `state rm`, `taint` and `untaint` each move the state serial on, so a plan saved before them is refused as stale.
 
 ### `picklr show [plan-file]`
 

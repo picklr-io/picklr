@@ -108,7 +108,7 @@ func runConsole(cmd *cobra.Command, args []string) error {
 			if len(currentState.Outputs) == 0 {
 				fmt.Println("No outputs.")
 			} else {
-				for k, v := range currentState.Outputs {
+				for k, v := range maskValues(currentState.Outputs, currentState.SensitiveOutputs) {
 					fmt.Printf("  %s = %v\n", k, v)
 				}
 			}
@@ -178,7 +178,7 @@ func runConsole(cmd *cobra.Command, args []string) error {
 				data, _ := json.MarshalIndent(maskedState(currentState).Resources, "", "  ")
 				fmt.Println(string(data))
 			case "state.outputs":
-				data, _ := json.MarshalIndent(currentState.Outputs, "", "  ")
+				data, _ := json.MarshalIndent(maskedState(currentState).Outputs, "", "  ")
 				fmt.Println(string(data))
 			default:
 				fmt.Printf("Unknown expression: %s\n", expr)

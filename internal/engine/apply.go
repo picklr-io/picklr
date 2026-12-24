@@ -160,6 +160,7 @@ func (e *Engine) ApplyPlanWithCallback(ctx context.Context, plan *ir.Plan, state
 		if resolved, ok := resolveReferences(normalizeValue(plan.Outputs), state).(map[string]any); ok {
 			state.Outputs = resolved
 		}
+		state.SensitiveOutputs = plan.SensitiveOutputs
 	}
 
 	if len(errs) > 0 {

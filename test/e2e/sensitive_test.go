@@ -1,8 +1,10 @@
 package e2e
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -75,4 +77,49 @@ func TestSensitiveProperties(t *testing.T) {
 	out = mustRun(t, dir, "plan")
 	assert.Contains(t, out, "will be destroyed")
 	assert.NotContains(t, out, "hunter4")
+}
+
+// TestSensitiveOutputs checks that sensitive outputs are masked after apply
+// and by picklr output, except when one is asked for by name.
+func TestSensitiveOutputs(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	cfg := `amends "picklr:/Config.pkl"
+import "picklr:/null/Resource.pkl" as Null
+
+resources {
+  new Null.Resource { name = "db"; triggers { ["v"] = "1" } }
+}
+outputs {
+  ["db_id"] = "ptr://null_resource/db/id"
+  ["token"] = "token-value-1"
+}
+%s
+`
+	writeConfig(t, dir, fmt.Sprintf(cfg, `sensitiveOutputs { "token" }`))
+
+	out := mustRun(t, dir, "plan", "--json")
+	assert.NotContains(t, out, "token-value-1")
+	out = mustRun(t, dir, "apply", "--auto-approve")
+	assert.NotContains(t, out, "token-value-1")
+	assert.Contains(t, out, "token = \"(sensitive value)\"")
+	assert.Contains(t, out, "db_id = \"null-db\"", "other outputs still print")
+	out = mustRun(t, dir, "apply", "--auto-approve", "--json")
+	assert.NotContains(t, out, "token-value-1")
+
+	for _, args := range [][]string{{"output"}, {"output", "--json"}, {"show"}, {"show", "--json"}} {
+		out := mustRun(t, dir, args...)
+		assert.NotContains(t, out, "token-value-1", args)
+		assert.Contains(t, out, "(sensitive value)", args)
+	}
+	out = mustRun(t, dir, "output", "token")
+	assert.Equal(t, "token-value-1", strings.TrimSpace(out), "asked for by name, it prints")
+	out = mustRun(t, dir, "output", "token", "--json")
+	assert.Equal(t, `"token-value-1"`, strings.TrimSpace(out))
+
+	// Naming an output that doesn't exist is an error.
+	writeConfig(t, dir, fmt.Sprintf(cfg, `sensitiveOutputs { "tokn" }`))
+	out, err := run(t, dir, "plan")
+	require.Error(t, err)
+	assert.Contains(t, out, `sensitiveOutputs names "tokn"`)
 }

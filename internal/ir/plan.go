@@ -7,6 +7,8 @@ type Plan struct {
 	Summary   *PlanSummary      `pkl:"summary" json:"summary"`
 	Outputs   map[string]any    `pkl:"outputs" json:"outputs,omitempty"`
 	Providers map[string]any    `pkl:"providers" json:"providers,omitempty"`
+	// SensitiveOutputs names outputs whose values are masked in output.
+	SensitiveOutputs []string `pkl:"sensitiveOutputs" json:"sensitive_outputs,omitempty"`
 	// Moves are moved entries applied to state before planning; apply
 	// makes them in state too.
 	Moves []*Move `pkl:"moves" json:"moves,omitempty"`

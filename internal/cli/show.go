@@ -70,8 +70,9 @@ func runShow(cmd *cobra.Command, args []string) error {
 
 	if len(s.Outputs) > 0 {
 		fmt.Println("Outputs:")
-		for _, k := range sortedKeys(s.Outputs) {
-			v := s.Outputs[k]
+		outputs := maskValues(s.Outputs, s.SensitiveOutputs)
+		for _, k := range sortedKeys(outputs) {
+			v := outputs[k]
 			fmt.Printf("  %s = %s\n", k, formatValue(v))
 		}
 	}

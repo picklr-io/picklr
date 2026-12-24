@@ -184,6 +184,15 @@ outputs {
 
 Outputs are saved in the state file and displayed after `picklr apply`.
 
+List secret outputs in `sensitiveOutputs`. Apply, `picklr output`, `show` and `plan --json` print `(sensitive value)` for them; `picklr output <name>` prints the one asked for, so scripts can still read it:
+
+```pkl
+outputs {
+  ["db_password"] = read("env:DB_PASSWORD")
+}
+sensitiveOutputs { "db_password" }
+```
+
 ## External Properties
 
 Pass values into your configuration at runtime using the `-D` flag:

@@ -66,12 +66,14 @@ func runOutput(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
+	// Sensitive values print only when asked for by name.
+	outputs := maskValues(s.Outputs, s.SensitiveOutputs)
 	if outputJSON {
-		data, _ := json.MarshalIndent(s.Outputs, "", "  ")
+		data, _ := json.MarshalIndent(outputs, "", "  ")
 		fmt.Println(string(data))
 	} else {
-		for _, k := range sortedKeys(s.Outputs) {
-			v := s.Outputs[k]
+		for _, k := range sortedKeys(outputs) {
+			v := outputs[k]
 			fmt.Printf("%s = %s\n", k, formatValue(v))
 		}
 	}

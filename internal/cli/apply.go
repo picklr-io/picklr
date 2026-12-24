@@ -297,8 +297,9 @@ func runApply(cmd *cobra.Command, args []string) error {
 
 	if len(newState.Outputs) > 0 {
 		fmt.Println("\nOutputs:")
-		for _, k := range sortedKeys(newState.Outputs) {
-			fmt.Printf("  %s = %s\n", k, formatValue(newState.Outputs[k]))
+		outputs := maskValues(newState.Outputs, newState.SensitiveOutputs)
+		for _, k := range sortedKeys(outputs) {
+			fmt.Printf("  %s = %s\n", k, formatValue(outputs[k]))
 		}
 	}
 

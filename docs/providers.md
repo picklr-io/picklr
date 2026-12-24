@@ -555,6 +555,21 @@ plugin in:
 The plugin is started for the command and stopped when it ends. Anything it
 writes to stderr is logged at debug level (`--log-level debug`).
 
+### Plugin checksums
+
+The first time a project uses a plugin, Picklr records the executable's SHA-256
+in `.picklr/providers.lock` (commit it with your configuration). After that, a
+plugin whose checksum differs is refused, so a different binary on the search
+path can't silently change what an apply does. After installing a plugin
+version you trust, record it:
+
+```bash
+picklr providers lock          # Every plugin the configuration and state use
+picklr providers lock file     # Just the file provider's plugin
+```
+
+While developing a plugin, `PICKLR_PLUGIN_LOCK=off` skips the check.
+
 ### Writing a plugin
 
 Implement `ProviderServer` (from `github.com/picklr-io/picklr/pkg/proto/provider`)

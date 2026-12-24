@@ -14,6 +14,10 @@ import (
 // provider plugins after the project's .picklr/plugins.
 const PluginPathEnv = "PICKLR_PLUGIN_PATH"
 
+// PluginLockEnv set to "off" skips checking (and recording) plugin
+// checksums in the lock file, e.g. while developing a plugin.
+const PluginLockEnv = "PICKLR_PLUGIN_LOCK"
+
 // PluginDirs returns the directories searched for provider plugins, before
 // PATH: .picklr/plugins in the project directory dir, then each
 // PICKLR_PLUGIN_PATH directory.
@@ -29,10 +33,20 @@ func PluginDirs(dir string) []string {
 // naming where it looked when there is none.
 func (r *Registry) loadPlugin(name string) error {
 	dirs := PluginDirs(".") // --chdir has made the project directory current
+	var err error
 	path := plugin.Discover(name, dirs)
 	if path == "" {
 		return fmt.Errorf("unknown provider: %s (not compiled in, and no %s plugin in %s or on PATH)",
 			name, plugin.ExecutableName(name), strings.Join(dirs, ", "))
+	}
+	recorded := false
+	if os.Getenv(PluginLockEnv) != "off" {
+		if recorded, err = checkLock(".", name, path); err != nil {
+			return err
+		}
+	}
+	if recorded {
+		fmt.Fprintf(os.Stderr, "Recorded the checksum of provider plugin %s in %s.\n", path, LockFile)
 	}
 	logging.Logger().Debug("starting provider plugin", "provider", name, "path", path)
 	c, err := plugin.Start(path, pluginOutput{name: name})

@@ -199,6 +199,18 @@ Saved plans (`picklr plan -o plan.json`) are encrypted the same way while the ke
 
 Files written by Picklr before v0.58 start with `# PICKLR_ENCRYPTED_STATE` alone. That format used the passphrase itself as the key, zero-padded or cut to 32 bytes. Picklr still reads it, and writes the v2 format the next time it writes the file.
 
+### Checking Encryption
+
+`picklr state encryption` reports, for the current workspace's state and each backup, whether it is plain text, v1 or v2, and whether the current key opens it. With `--check` it fails unless every file is v2 and opens with the key (or, with no key set, is plain text), so CI can confirm that a rotation reached everything. `--json` prints the report.
+
+```bash
+$ picklr state encryption
+Workspace "default", encryption key set.
+  state      v2       ok
+  backup 12  v1       legacy v1 format
+Run 'picklr state rekey' to rewrite these with the current key (see 'picklr state rekey --help').
+```
+
 ### Key Management
 
 - Use a long random passphrase and store it in a secrets manager (AWS Secrets Manager, HashiCorp Vault, etc.)

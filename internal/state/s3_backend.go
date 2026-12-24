@@ -103,19 +103,31 @@ func (b *s3Backend) initClients() error {
 }
 
 func (b *s3Backend) Read(ctx context.Context) (*ir.State, error) {
+	content, err := b.ReadRaw(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if content == nil {
+		return &ir.State{Version: 1, Serial: 0}, nil
+	}
+	return loadStateBytes(ctx, b.evaluator, content)
+}
+
+// ReadRaw returns the stored state as it is, encrypted or not; nil when
+// there is none.
+func (b *s3Backend) ReadRaw(ctx context.Context) ([]byte, error) {
 	result, err := b.s3Client.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(b.bucket),
 		Key:    aws.String(b.key),
 	})
 	if err != nil {
-		// If the object doesn't exist, return empty state
 		var nsk *s3types.NoSuchKey
 		if errors.As(err, &nsk) {
-			return &ir.State{Version: 1, Serial: 0}, nil
+			return nil, nil
 		}
 		// Also handle 404 via the error message for S3 API variations
 		if strings.Contains(err.Error(), "NoSuchKey") || strings.Contains(err.Error(), "404") {
-			return &ir.State{Version: 1, Serial: 0}, nil
+			return nil, nil
 		}
 		return nil, fmt.Errorf("failed to read state from s3://%s/%s: %w", b.bucket, b.key, err)
 	}
@@ -125,9 +137,7 @@ func (b *s3Backend) Read(ctx context.Context) (*ir.State, error) {
 	if _, err := buf.ReadFrom(result.Body); err != nil {
 		return nil, fmt.Errorf("failed to read S3 object body: %w", err)
 	}
-	content := buf.Bytes()
-
-	return loadStateBytes(ctx, b.evaluator, content)
+	return buf.Bytes(), nil
 }
 
 func (b *s3Backend) Write(ctx context.Context, state *ir.State) error {

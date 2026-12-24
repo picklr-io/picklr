@@ -338,3 +338,31 @@ func TestProviderPluginReattach(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, out, "PICKLR_REATTACH_PROVIDERS")
 }
+
+// A plugin that dies mid-command is reported by path and RPC, with the
+// last lines it wrote to stderr (here, its panic).
+func TestProviderPluginCrash(t *testing.T) {
+	plugins := t.TempDir()
+	build := exec.Command("go", "build", "-o", filepath.Join(plugins, "picklr-provider-crash"+filepath.Ext(picklrBin)), "./testdata/crashplugin")
+	built, err := build.CombinedOutput()
+	require.NoError(t, err, string(built))
+
+	dir := t.TempDir()
+	writeConfig(t, dir, `amends "picklr:/Config.pkl"
+import "picklr:/Resource.pkl" as Core
+
+local class Thing extends Core.Resource {
+  provider = "crash"
+  resourceType = "crash_thing"
+}
+
+resources { new Thing { name = "boom" } }
+`)
+	env := []string{"PICKLR_PLUGIN_PATH=" + plugins, "PICKLR_PLUGIN_LOCK=off"}
+	out, err := runEnv(t, dir, env, "init")
+	require.NoError(t, err, out)
+	out, err = runEnv(t, dir, env, "apply", "--auto-approve")
+	require.Error(t, err)
+	assert.Contains(t, out, "picklr-provider-crash exited unexpectedly during Apply")
+	assert.Contains(t, out, "panic: crashplugin: deliberate crash")
+}

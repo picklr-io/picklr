@@ -59,7 +59,10 @@ type Client struct {
 // service. Plugin and go-plugin messages are written to logOutput, when it
 // isn't nil. Call Kill when done with it.
 func Start(path string, logOutput io.Writer) (*Client, error) {
+	stderr := &stderrTail{}
 	c := goplugin.NewClient(&goplugin.ClientConfig{
+		Stderr:           stderr, // the process's own stderr: panics
+		SyncStderr:       stderr, // what the plugin writes to os.Stderr
 		HandshakeConfig:  Handshake,
 		Plugins:          goplugin.PluginSet{pluginName: &grpcPlugin{}},
 		Cmd:              exec.Command(path),
@@ -77,7 +80,12 @@ func Start(path string, logOutput io.Writer) (*Client, error) {
 		c.Kill()
 		return nil, err
 	}
-	return &Client{client: c, Provider: raw.(provider.ProviderServer)}, nil
+	return &Client{client: c, Provider: crashAware{
+		inner:  raw.(provider.ProviderServer),
+		client: c,
+		path:   path,
+		stderr: stderr,
+	}}, nil
 }
 
 // Kill stops the plugin.

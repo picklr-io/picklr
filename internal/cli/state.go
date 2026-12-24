@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 
 	"github.com/picklr-io/picklr/internal/engine"
 	"github.com/picklr-io/picklr/internal/eval"
@@ -33,10 +34,15 @@ only those selected by one of them: an exact address, a resource type
 var stateListID string
 
 var stateShowCmd = &cobra.Command{
-	Use:   "show <address>",
-	Short: "Show attributes of a single resource",
-	Args:  cobra.ExactArgs(1),
-	RunE:  runStateShow,
+	Use:   "show <address>...",
+	Short: "Show attributes of resources",
+	Long: `Shows the recorded attributes of resources and data sources.
+
+Each argument is an address, a resource type or a glob pattern, and must
+match something in state. A single exact address prints one resource (an
+object with --json); otherwise every match is printed (an array with --json).`,
+	Args: cobra.MinimumNArgs(1),
+	RunE: runStateShow,
 }
 
 var stateMvCmd = &cobra.Command{
@@ -211,25 +217,92 @@ func runStateShow(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to read state: %w", err)
 	}
 
-	target := args[0]
-	res, isData := findInState(s, target)
-	if res == nil {
-		return fmt.Errorf("resource %s not found in state", target)
-	}
-	if stateJSON {
-		m := maskedResourceState(res)
-		out := stateResourceJSON{
-			Address: m.Address(), Type: m.Type, Name: m.Name, Provider: m.Provider,
-			Inputs:       stringKeyed(m.Inputs),
-			Outputs:      stringKeyed(m.Outputs),
-			Dependencies: m.Dependencies, Sensitive: m.Sensitive,
+	// A single exact address prints one object; anything else (several
+	// arguments, a type or a pattern) prints every match, as an array with
+	// --json.
+	if len(args) == 1 {
+		if res, isData := findInState(s, args[0]); res != nil {
+			if stateJSON {
+				return printJSON(stateShowJSON(res, isData))
+			}
+			printStateResource(res, isData)
+			return nil
 		}
-		if isData {
-			out.Mode = "data"
+	}
+
+	type match struct {
+		res    *ir.ResourceState
+		isData bool
+	}
+	var matches []match
+	seen := make(map[*ir.ResourceState]bool)
+	for _, p := range args {
+		matched := false
+		for _, r := range s.Resources {
+			if ir.MatchAddress(p, r.Type, r.Name) {
+				matched = true
+				if !seen[r] {
+					seen[r] = true
+					matches = append(matches, match{r, false})
+				}
+			}
+		}
+		for _, d := range s.Data {
+			if ir.MatchAddress(p, d.Type, d.Name) {
+				matched = true
+				if !seen[d] {
+					seen[d] = true
+					matches = append(matches, match{d, true})
+				}
+			}
+		}
+		if !matched {
+			return fmt.Errorf("resource %s not found in state", p)
+		}
+	}
+
+	// Resources first, then data sources, each by address.
+	sort.SliceStable(matches, func(i, j int) bool {
+		if matches[i].isData != matches[j].isData {
+			return !matches[i].isData
+		}
+		return matches[i].res.Address() < matches[j].res.Address()
+	})
+
+	if stateJSON {
+		out := make([]stateResourceJSON, 0, len(matches))
+		for _, m := range matches {
+			out = append(out, stateShowJSON(m.res, m.isData))
 		}
 		return printJSON(out)
 	}
+	for i, m := range matches {
+		if i > 0 {
+			fmt.Println()
+		}
+		printStateResource(m.res, m.isData)
+	}
+	return nil
+}
 
+// stateShowJSON is one resource or data source as state show --json prints
+// it, with sensitive values masked.
+func stateShowJSON(res *ir.ResourceState, isData bool) stateResourceJSON {
+	m := maskedResourceState(res)
+	out := stateResourceJSON{
+		Address: m.Address(), Type: m.Type, Name: m.Name, Provider: m.Provider,
+		Inputs:       stringKeyed(m.Inputs),
+		Outputs:      stringKeyed(m.Outputs),
+		Dependencies: m.Dependencies, Sensitive: m.Sensitive,
+	}
+	if isData {
+		out.Mode = "data"
+	}
+	return out
+}
+
+// printStateResource prints one resource or data source as state show does.
+func printStateResource(res *ir.ResourceState, isData bool) {
 	if isData {
 		fmt.Printf("# %s (data source)\n", res.Address())
 	} else {
@@ -258,8 +331,6 @@ func runStateShow(cmd *cobra.Command, args []string) error {
 	if res.InputsHash != "" && !isData {
 		fmt.Printf("\n  inputs_hash = %s\n", res.InputsHash)
 	}
-
-	return nil
 }
 
 // stateDryRun makes state mv and state rm print what they would change

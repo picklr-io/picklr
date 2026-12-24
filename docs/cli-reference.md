@@ -260,6 +260,14 @@ picklr workspace show          # Show current workspace
 
 Each workspace has its own state (`state.<name>.pkl`, or `<key>.<name>.pkl` in an S3 or GCS bucket) and lineage UUID. The commands list, create and delete workspaces in the configured backend.
 
+Set `PICKLR_WORKSPACE` to select the workspace for every command without changing `.picklr/workspace`, so parallel CI jobs sharing a checkout don't race:
+
+```bash
+PICKLR_WORKSPACE=pr-123 picklr apply --auto-approve
+```
+
+A workspace it names that doesn't exist yet starts with empty state. While it is set, `workspace select` refuses, `workspace new` creates without switching, and `workspace show` notes `(selected by PICKLR_WORKSPACE)` on stderr.
+
 ### `picklr policy-check [plan-file]`
 
 Check a plan against policy rules.

@@ -32,6 +32,9 @@ It provides a clean, deterministic way to manage cloud infrastructure with:
 		if err := checkLockFlags(); err != nil {
 			return err
 		}
+		if err := checkWorkspaceEnv(); err != nil {
+			return err
+		}
 		return loadExternalProps()
 	},
 }

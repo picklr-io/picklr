@@ -26,6 +26,14 @@ Example:
 	RunE: runImport,
 }
 
+// importDryRun makes import check the resource and print what it would
+// record, without writing state or taking the lock.
+var importDryRun bool
+
+func init() {
+	importCmd.Flags().BoolVar(&importDryRun, "dry-run", false, "Check the resource exists and print what would be recorded, without writing state")
+}
+
 func runImport(cmd *cobra.Command, args []string) error {
 	addr, cloudID := args[0], args[1]
 	if _, _, err := ir.ParseAddress(addr); err != nil {
@@ -51,11 +59,13 @@ func runImport(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	unlock, err := lockState(stateMgr)
-	if err != nil {
-		return err
+	if !importDryRun {
+		unlock, err := lockState(stateMgr)
+		if err != nil {
+			return err
+		}
+		defer unlock()
 	}
-	defer unlock()
 	currentState, err := stateMgr.Read(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to read state: %w", err)
@@ -78,6 +88,12 @@ func runImport(cmd *cobra.Command, args []string) error {
 	imported, err := engine.NewEngine(registry).ImportResource(ctx, res, cloudID)
 	if err != nil {
 		return err
+	}
+	if importDryRun {
+		fmt.Println("\nWould record:")
+		printStateResource(imported, false)
+		fmt.Println("\nDry run: state not changed.")
+		return nil
 	}
 	currentState.Resources = append(currentState.Resources, imported)
 	currentState.Serial++

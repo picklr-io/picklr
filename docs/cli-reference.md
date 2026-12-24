@@ -271,6 +271,7 @@ Bring a resource that already exists under Picklr's management.
 ```bash
 picklr import aws:S3.Bucket.logs my-logs-bucket
 picklr import docker_container.web 3f2a9c...
+picklr import --dry-run aws:S3.Bucket.logs my-logs-bucket   # Check it exists and print what would be recorded; state is untouched
 ```
 
 Declare the resource in `main.pkl` first. The ID is the value of the attribute Picklr identifies the resource by: a bucket's name, a queue's URL, a topic's ARN, an EC2 resource's ID. Import looks the resource up with the provider settings from `main.pkl` and fails if it doesn't exist; types Picklr can't look up by a single ID (WAF resources, for example) can't be imported.

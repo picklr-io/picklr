@@ -214,7 +214,7 @@ All ANSI color goes through `colorize` (`internal/cli/helpers.go`); root's `Pers
 
 ## Audit log
 
-`openState` wraps every backend in `auditedBackend` (`internal/cli/audit.go`), whose `Write` starts the running command's `pendingAudit` entry (`noteAudit`; operation from root's `PersistentPreRunE`, e.g. `state.rm`) and records the serial; `Execute` writes it with `finishAudit`, adding the error if the command failed. Apply and destroy wrap their callbacks in `auditCallback` for per-resource changes; commands that change state without writing it (`workspace delete`, `force-unlock`) call `noteAudit` themselves. A failed apply or destroy bumps the serial of the partial state it writes, so earlier saved plans are stale.
+`openState` wraps every backend in `auditedBackend` (`internal/cli/audit.go`), whose `Write` starts the running command's `pendingAudit` entry (`noteAudit`; operation from root's `PersistentPreRunE`, e.g. `state.rm`) and records the serial; `Execute` writes it with `finishAudit`, adding the error if the command failed. Apply and destroy wrap their callbacks in `auditCallback` for per-resource changes; commands that change state without writing it (`workspace delete`, `force-unlock`) call `noteAudit` themselves. A failed apply or destroy bumps the serial of the partial state it writes, so earlier saved plans are stale. `picklr audit` (`internal/cli/audit_cmd.go`) reads it back (`readAuditLog`, `filterAudit`).
 
 ## State locking
 

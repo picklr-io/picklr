@@ -326,6 +326,23 @@ Policies are defined in a JSON file (`--policy`, default `.picklr/policies.json`
 
 A rule's condition goes in `type` (or `condition`). `property` is a key or a dotted path into nested values (`tags.Name`). A rule with an unknown condition, or without the property or action it needs, is an error rather than being skipped. See [CI/CD](ci-cd.md#policy-file-format) for the file format.
 
+### `picklr audit`
+
+Print the audit log: one line per command that changed state, oldest first, with its time, operation, workspace, user, the serial it wrote, its change counts, failed resources and error.
+
+```bash
+picklr audit --last 10
+picklr audit --operation apply --operation destroy --since 24h
+picklr audit --json
+```
+
+| Flag | Description |
+|------|-------------|
+| `--operation` | Only these operations (`apply`, `destroy`, `state.rm`, ...; repeatable) |
+| `--since` | Only entries at or after a time: a duration back from now (`24h`) or an RFC 3339 time |
+| `--last` | Only the last N matching entries |
+| `--json` | Print the entries as a JSON array (`[]` when none match) |
+
 ### `picklr version`
 
 Print the version and platform. With `--json`, print `version`, `commit` and `modified` (from the Go build's VCS stamp, when present), `go_version`, `platform` and the built-in `providers`, for scripts:

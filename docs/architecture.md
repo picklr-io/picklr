@@ -175,7 +175,7 @@ Every command that changes state appends one JSON line to `.picklr/audit.log`: a
  "error":"apply failed: ..."}
 ```
 
-`operation` is the command path with dots (`state.rm`). `serial` is the serial of the last state the command wrote, so an entry can be matched to a state version. Apply and destroy list each resource they completed or failed in `changes`, with the planned counts in `summary`. A command that fails after changing state is logged with its `error`. `user` is `$USER`, `$USERNAME` or the OS account.
+`operation` is the command path with dots (`state.rm`). `serial` is the serial of the last state the command wrote, so an entry can be matched to a state version. Apply and destroy list each resource they completed or failed in `changes`, with the planned counts in `summary`. A command that fails after changing state is logged with its `error`. `user` is `$USER`, `$USERNAME` or the OS account. `picklr audit` prints the log, filtered by `--operation`, `--since` and `--last`.
 
 ## Structured Logging
 

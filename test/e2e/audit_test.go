@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -115,4 +116,41 @@ func TestFailedApplyStalesSavedPlans(t *testing.T) {
 	out, err := run(t, dir, "apply", "saved.plan")
 	require.Error(t, err)
 	assert.Contains(t, out, "saved plan is stale")
+}
+
+// picklr audit prints the log, filtered by operation, time and count.
+func TestAuditCommand(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	out := mustRun(t, dir, "audit")
+	assert.Contains(t, out, "No audit entries.")
+
+	writeConfig(t, dir, fmt.Sprintf(nullConfig, "1"))
+	mustRun(t, dir, "apply", "--auto-approve")
+	mustRun(t, dir, "taint", "null_resource.db")
+	mustRun(t, dir, "apply", "--auto-approve")
+
+	out = mustRun(t, dir, "audit")
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	require.Len(t, lines, 3)
+	assert.Contains(t, lines[0], "  apply  workspace=default  user=")
+	assert.Contains(t, lines[0], "create=2")
+	assert.Contains(t, lines[1], "  taint  ")
+	assert.Contains(t, lines[2], "replace=2", "db and app, which references it")
+
+	out = mustRun(t, dir, "audit", "--operation", "taint")
+	assert.Equal(t, 1, strings.Count(out, "\n"))
+	out = mustRun(t, dir, "audit", "--operation", "apply", "--last", "1", "--json")
+	var entries []auditEntry
+	require.NoError(t, json.Unmarshal([]byte(out), &entries), out)
+	require.Len(t, entries, 1)
+	assert.Equal(t, 2, entries[0].Summary["replace"])
+	out = mustRun(t, dir, "audit", "--since", "1h", "--json")
+	require.NoError(t, json.Unmarshal([]byte(out), &entries), out)
+	assert.Len(t, entries, 3)
+	out = mustRun(t, dir, "audit", "--since", "2000-01-01T00:00:00Z", "--operation", "import", "--json")
+	assert.Equal(t, "[]\n", out)
+
+	_, err := run(t, dir, "audit", "--since", "yesterday")
+	require.Error(t, err)
 }

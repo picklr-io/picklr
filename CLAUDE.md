@@ -247,7 +247,7 @@ Files that can hold secrets (state via `state.Manager`, backups, `plan -o`, `ini
 
 ## State locking
 
-The local lock file records `pid` and `host`; `lockIsStale` (`internal/state/lock.go`, `processAlive` in `process_unix.go`/`process_windows.go`) clears it only when its holder on this host has exited (host-less legacy files after a day). Commands that change state call `lockState` (`internal/cli/lock.go`), which retries for `--lock-timeout` and returns the release function; it warns once (`warnUnlocked`, via `state.UnlockedReason`, which looks through wrappers' `Unwrap`) when the backend has no locking configured (S3 without `useLockfile`/`dynamodbTable`, HTTP without `lockAddress`); defer that, never `Backend.Unlock` directly, because with `--lock=false` nothing is taken and a lock another process holds must be left alone.
+The local lock file records `pid` and `host`; `lockIsStale` (`internal/state/lock.go`, `processAlive` in `process_unix.go`/`process_windows.go`) clears it only when its holder on this host has exited (host-less legacy files after a day). `state lock-info` (`internal/cli/state_lock_info.go`) reads `state.LockStatus` through `state.InspectLock` (local, S3 lock object/DynamoDB, GCS; `internal/state/lock_status.go`). Commands that change state call `lockState` (`internal/cli/lock.go`), which retries for `--lock-timeout` and returns the release function; it warns once (`warnUnlocked`, via `state.UnlockedReason`, which looks through wrappers' `Unwrap`) when the backend has no locking configured (S3 without `useLockfile`/`dynamodbTable`, HTTP without `lockAddress`); defer that, never `Backend.Unlock` directly, because with `--lock=false` nothing is taken and a lock another process holds must be left alone.
 
 ## External properties
 

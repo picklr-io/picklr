@@ -331,6 +331,8 @@ Error: state is locked by another process (pid 4242 on ci@runner-7, since 2026-1
 If no picklr command is running, release it with: picklr force-unlock 1b2c...
 ```
 
+`picklr state lock-info` shows whether the state is locked, where the lock lives, and its ID, holder and start time (local, S3 and GCS backends; `--json`, and `--check` to exit 1 while it is locked).
+
 `picklr force-unlock <id>` releases that lock on any backend, after asking for confirmation (`--force` skips it). It only removes the lock with that ID, so it can't release a lock someone took in the meantime. Make sure the other command really has stopped: two writers can corrupt state.
 
 ## Workspaces

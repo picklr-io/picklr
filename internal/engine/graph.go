@@ -16,6 +16,9 @@ type DAG struct {
 	// triggers maps a resource to the resources that replace it when they
 	// change (lifecycle.replaceTriggeredBy), resolved to addresses.
 	triggers map[string][]string
+	// dependsOn maps a resource to its explicit dependsOn entries, resolved
+	// to addresses.
+	dependsOn map[string][]string
 }
 
 type dagNode struct {
@@ -28,8 +31,9 @@ type dagNode struct {
 // It resolves both explicit DependsOn and implicit ptr:// references.
 func BuildDAG(resources []*ir.Resource) (*DAG, error) {
 	dag := &DAG{
-		nodes:    make(map[string]*dagNode),
-		triggers: make(map[string][]string),
+		nodes:     make(map[string]*dagNode),
+		triggers:  make(map[string][]string),
+		dependsOn: make(map[string][]string),
 	}
 
 	// Build address map for lookups
@@ -58,6 +62,7 @@ func BuildDAG(resources []*ir.Resource) (*DAG, error) {
 				return nil, fmt.Errorf("%s: %w", addr, err)
 			}
 			node.addEdge(resolved)
+			dag.dependsOn[addr] = append(dag.dependsOn[addr], resolved)
 		}
 
 		// Triggers are planned first, like dependencies.

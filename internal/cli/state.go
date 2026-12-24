@@ -20,10 +20,17 @@ var stateCmd = &cobra.Command{
 }
 
 var stateListCmd = &cobra.Command{
-	Use:   "list",
+	Use:   "list [address...]",
 	Short: "List resources in state",
-	RunE:  runStateList,
+	Long: `Lists the resources and data sources in state. Given addresses, lists
+only those selected by one of them: an exact address, a resource type
+(aws:S3.Bucket), or a glob pattern (null_resource.web-*, aws:EC2.*).
+--id lists the resource whose id output is the given value.`,
+	RunE: runStateList,
 }
+
+// stateListID selects resources by their id output (state list --id).
+var stateListID string
 
 var stateShowCmd = &cobra.Command{
 	Use:   "show <address>",
@@ -52,6 +59,7 @@ func init() {
 	stateCmd.AddCommand(stateMvCmd)
 	stateCmd.AddCommand(stateRmCmd)
 	stateListCmd.Flags().BoolVar(&stateJSON, "json", false, "Output in JSON format")
+	stateListCmd.Flags().StringVar(&stateListID, "id", "", "List only the resource whose id output is this value")
 	stateShowCmd.Flags().BoolVar(&stateJSON, "json", false, "Output in JSON format")
 }
 
@@ -109,33 +117,64 @@ func runStateList(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to read state: %w", err)
 	}
 
+	selected := func(r *ir.ResourceState) bool {
+		if stateListID != "" && fmt.Sprint(r.Outputs["id"]) != stateListID {
+			return false
+		}
+		if len(args) == 0 {
+			return true
+		}
+		for _, p := range args {
+			if ir.MatchAddress(p, r.Type, r.Name) {
+				return true
+			}
+		}
+		return false
+	}
+	var resources, data []*ir.ResourceState
+	for _, r := range s.Resources {
+		if selected(r) {
+			resources = append(resources, r)
+		}
+	}
+	for _, d := range s.Data {
+		if selected(d) {
+			data = append(data, d)
+		}
+	}
+	filtered := len(args) > 0 || stateListID != ""
+
 	if stateJSON {
-		list := make([]stateResourceJSON, 0, len(s.Resources)+len(s.Data))
-		for _, res := range s.Resources {
+		list := make([]stateResourceJSON, 0, len(resources)+len(data))
+		for _, res := range resources {
 			list = append(list, stateResourceJSON{Address: res.Address(), Type: res.Type, Name: res.Name, Provider: res.Provider})
 		}
-		for _, d := range s.Data {
+		for _, d := range data {
 			list = append(list, stateResourceJSON{Address: d.Address(), Type: d.Type, Name: d.Name, Provider: d.Provider, Mode: "data"})
 		}
 		return printJSON(list)
 	}
 
-	if len(s.Resources) == 0 && len(s.Data) == 0 {
-		fmt.Println("No resources in state.")
+	if len(resources) == 0 && len(data) == 0 {
+		if filtered && (len(s.Resources) > 0 || len(s.Data) > 0) {
+			fmt.Println("No resources in state match.")
+		} else {
+			fmt.Println("No resources in state.")
+		}
 		return nil
 	}
 
 	fmt.Printf("State version: %d, serial: %d, lineage: %s\n\n", s.Version, s.Serial, s.Lineage)
-	for _, res := range s.Resources {
+	for _, res := range resources {
 		fmt.Printf("  %s (provider: %s)\n", res.Address(), res.Provider)
 	}
-	for _, d := range s.Data {
+	for _, d := range data {
 		fmt.Printf("  %s (data source, provider: %s)\n", d.Address(), d.Provider)
 	}
-	if len(s.Data) > 0 {
-		fmt.Printf("\nTotal: %d resource(s), %d data source(s)\n", len(s.Resources), len(s.Data))
+	if len(data) > 0 {
+		fmt.Printf("\nTotal: %d resource(s), %d data source(s)\n", len(resources), len(data))
 	} else {
-		fmt.Printf("\nTotal: %d resource(s)\n", len(s.Resources))
+		fmt.Printf("\nTotal: %d resource(s)\n", len(resources))
 	}
 
 	return nil

@@ -2,6 +2,7 @@ package ir
 
 import (
 	"fmt"
+	"path"
 	"strings"
 )
 
@@ -32,4 +33,29 @@ func ParseAddress(addr string) (typ, name string, err error) {
 // Address is a resource's address, <type>.<name>.
 func (r *ResourceState) Address() string {
 	return r.Type + "." + r.Name
+}
+
+// IsAddressPattern reports whether p is a glob pattern (it holds *, ? or [)
+// rather than an address or a type.
+func IsAddressPattern(p string) bool {
+	return strings.ContainsAny(p, "*?[")
+}
+
+// MatchAddress reports whether the resource with type typ and name name is
+// selected by p: its exact address, its type (aws:S3.Bucket selects every
+// bucket), or a glob pattern matched against the address or the type
+// (null_resource.web-*, aws:EC2.*). A malformed pattern matches nothing.
+func MatchAddress(p, typ, name string) bool {
+	addr := typ + "." + name
+	if p == addr || p == typ {
+		return true
+	}
+	if !IsAddressPattern(p) {
+		return false
+	}
+	if ok, _ := path.Match(p, addr); ok {
+		return true
+	}
+	ok, _ := path.Match(p, typ)
+	return ok
 }

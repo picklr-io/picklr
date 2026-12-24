@@ -23,3 +23,27 @@ func TestParseAddress(t *testing.T) {
 		assert.Error(t, err, bad)
 	}
 }
+
+func TestMatchAddress(t *testing.T) {
+	for _, c := range []struct {
+		pattern, typ, name string
+		want               bool
+	}{
+		{"null_resource.web", "null_resource", "web", true},
+		{"null_resource.web", "null_resource", "web-2", false},
+		{"null_resource", "null_resource", "web", true},
+		{"null_resource.web-*", "null_resource", "web-2", true},
+		{"null_resource.web-*", "null_resource", "api", false},
+		{"aws:S3.Bucket", "aws:S3.Bucket", "logs", true},
+		{"aws:S3.Bucket", "aws:S3.BucketPolicy", "logs", false},
+		{"aws:EC2.*", "aws:EC2.Vpc", "main", true},
+		{"aws:EC2.*", "aws:S3.Bucket", "main", false},
+		{"*.logs", "aws:S3.Bucket", "logs", true},
+		{"null_resource.web-[0-9]", "null_resource", "web-3", true},
+		{"null_resource.[", "null_resource", "web", false},
+	} {
+		if got := MatchAddress(c.pattern, c.typ, c.name); got != c.want {
+			t.Errorf("MatchAddress(%q, %q, %q) = %v, want %v", c.pattern, c.typ, c.name, got, c.want)
+		}
+	}
+}

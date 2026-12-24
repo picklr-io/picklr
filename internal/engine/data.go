@@ -5,14 +5,17 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/picklr-io/picklr/internal/ir"
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
 )
 
 // readData reads a data source. References in its settings resolve
-// against state and the data sources read before it; a reference to a
-// resource that doesn't exist yet can't be read at plan time.
+// against state and the data sources read before it. A data source that
+// references a resource being created or replaced (or another data source
+// read during apply) can't be read yet: readData returns nil, and the
+// plan reads it during apply instead.
 func (e *Engine) readData(ctx context.Context, res *ir.Resource, state *ir.State, data map[string]*ir.ResourceState, pending map[string]bool) (*ir.DataRead, error) {
 	addr := resourceAddr(res)
 	props, err := substituteData(normalizeValue(res.Properties), data)
@@ -22,11 +25,21 @@ func (e *Engine) readData(ctx context.Context, res *ir.Resource, state *ir.State
 	resolved, _ := resolveReferences(props, state).(map[string]any)
 	if ref := unresolvedReference(resolved); ref != "" {
 		dep := ptrRefToAddr(ref)
-		if pending[dep] || !stateHas(state, dep) {
-			return nil, fmt.Errorf("data source %s references %s, which doesn't exist yet: data sources are read while planning", addr, ref)
+		if pending[dep] {
+			return nil, nil
+		}
+		if !stateHas(state, dep) {
+			return nil, fmt.Errorf("data source %s references %s, but %s isn't in state or the configuration", addr, ref, dep)
 		}
 		return nil, fmt.Errorf("data source %s: reference %s doesn't resolve: %s has no attribute %q", addr, ref, dep, refAttribute(ref))
 	}
+	return e.callReadData(ctx, res, resolved)
+}
+
+// callReadData asks the provider to read a data source with resolved
+// settings.
+func (e *Engine) callReadData(ctx context.Context, res *ir.Resource, resolved map[string]any) (*ir.DataRead, error) {
+	addr := resourceAddr(res)
 	prov, err := e.registry.Get(res.Provider)
 	if err != nil {
 		return nil, err
@@ -48,6 +61,32 @@ func (e *Engine) readData(ctx context.Context, res *ir.Resource, state *ir.State
 	read := *res
 	read.Properties = resolved
 	return &ir.DataRead{Address: addr, Resource: &read, Outputs: outputs}, nil
+}
+
+// applyRead reads a data source the plan deferred to apply, now that the
+// resources it references exist, and records it in state.
+func (e *Engine) applyRead(ctx context.Context, change *ir.ResourceChange, state *ir.State, mu *sync.Mutex) error {
+	mu.Lock()
+	resolved, _ := resolveReferences(normalizeValue(change.Desired.Properties), state).(map[string]any)
+	mu.Unlock()
+	if ref := unresolvedReference(resolved); ref != "" {
+		return fmt.Errorf("data source %s: reference %s didn't resolve", change.Address, ref)
+	}
+	read, err := e.callReadData(ctx, change.Desired, resolved)
+	if err != nil {
+		return err
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	rs := dataState(read)
+	for i, d := range state.Data {
+		if d.Address() == change.Address {
+			state.Data[i] = rs
+			return nil
+		}
+	}
+	state.Data = append(state.Data, rs)
+	return nil
 }
 
 // dataState is a data source's read as it is recorded in state.

@@ -74,6 +74,8 @@ func renderPlanChanges(plan *ir.Plan) {
 			symbol, color = "-", colorize("\033[31m")
 		case "REPLACE":
 			symbol = "-/+"
+		case "READ":
+			symbol, color = "<=", colorize("\033[36m")
 		case "NOOP":
 			symbol, color = " ", ""
 		}
@@ -92,12 +94,16 @@ func renderPlanChanges(plan *ir.Plan) {
 			because = fmt.Sprintf(", because %s changes (replaceTriggeredBy)", strings.Join(change.TriggeredBy, ", "))
 		}
 		fmt.Printf("\n%s  # %s will be %s%s%s\n", color, change.Address, actionVerb(change.Action), because, reset)
-		fmt.Printf("%s  %s resource %q %q {%s\n", color, symbol, resourceType, resourceName, reset)
+		kind := "resource"
+		if change.Action == "READ" {
+			kind = "data"
+		}
+		fmt.Printf("%s  %s %s %q %q {%s\n", color, symbol, kind, resourceType, resourceName, reset)
 
 		switch {
 		case len(change.Diff) > 0:
 			renderPropertyDiff(change)
-		case change.Action == "CREATE" && change.Desired != nil:
+		case (change.Action == "CREATE" || change.Action == "READ") && change.Desired != nil:
 			renderInlineDiff(nil, change.Desired.Properties)
 		case change.Action == "DELETE" && change.Prior != nil:
 			renderInlineDiff(change.Prior.Properties, nil)
@@ -137,6 +143,8 @@ func actionVerb(action string) string {
 		return "updated in-place"
 	case "REPLACE":
 		return "replaced"
+	case "READ":
+		return "read during apply"
 	default:
 		return strings.ToLower(action)
 	}

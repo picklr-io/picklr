@@ -194,6 +194,13 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 			if err != nil {
 				return nil, err
 			}
+			if read == nil {
+				// Read during apply; what it finds is known after apply.
+				pending[addr] = true
+				changed[addr] = true
+				plan.Changes = append(plan.Changes, &ir.ResourceChange{Address: addr, Action: "READ", Desired: d})
+				continue
+			}
 			plan.Data = append(plan.Data, read)
 			dataRead[addr] = dataState(read)
 			continue

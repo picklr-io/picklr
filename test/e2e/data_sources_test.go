@@ -66,10 +66,42 @@ outputs { ["version"] = settings.output("version") }
 	require.Error(t, err)
 	assert.Contains(t, out, `data source null_data.settings has no attribute "nope"`)
 
-	// A resource that doesn't exist yet can't be read at plan time.
-	writeConfig(t, dir, fmt.Sprintf(cfg, "2", `new Null.Data { name = "of_new"; values { ["id"] = new_.output("id") } }`, "new_")+`local new_ = new Null.Resource { name = "new" }
+}
+
+// TestDataSourcesReadDuringApply checks that a data source referencing a
+// resource being created is read during apply, after that resource and
+// before the resources using it, which record what it found.
+func TestDataSourcesReadDuringApply(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	writeConfig(t, dir, `amends "picklr:/Config.pkl"
+import "picklr:/null/Resource.pkl" as Null
+
+local base = new Null.Resource { name = "base" }
+local ofBase = new Null.Data { name = "of_base"; values { ["id"] = base.output("id") } }
+local chained = new Null.Data { name = "chained"; values { ["id"] = ofBase.output("id") } }
+data { ofBase; chained }
+resources {
+  base
+  new Null.Resource { name = "user"; triggers { ["id"] = chained.output("id") } }
+}
+outputs { ["base_id"] = ofBase.output("id") }
 `)
-	out, err = run(t, dir, "plan")
-	require.Error(t, err)
-	assert.Contains(t, out, "data source null_data.of_new references ptr://null_resource/new/id, which doesn't exist yet")
+	out := mustRun(t, dir, "plan")
+	assert.Contains(t, out, "null_data.of_base will be read during apply")
+	assert.Contains(t, out, `<= data "null_data" "of_base"`)
+	assert.Contains(t, out, "null_data.chained will be read during apply")
+	assert.Contains(t, out, "+ base_id = (known after apply)")
+	mustRun(t, dir, "apply", "--auto-approve")
+
+	out = mustRun(t, dir, "state", "show", "null_resource.user")
+	assert.Contains(t, out, "null-base")
+	assert.NotContains(t, out, "ptr://")
+	out = mustRun(t, dir, "output", "base_id")
+	assert.Contains(t, out, "null-base")
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "No changes")
+
+	// Once the resource exists, the plan reads the data source itself.
+	assert.NotContains(t, out, "read during apply")
 }

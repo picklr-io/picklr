@@ -122,7 +122,7 @@ resources {
 }
 ```
 
-Every plan reads each data source again, after the resources and data sources it references. References to data sources resolve while planning, so the plan shows the values they found, and a lookup that finds something new is a change to the resources and outputs that use it. State records what each data source read (`data`); a saved plan keeps its reads, and apply records them. A data source can reference resources already in state.
+Every plan reads each data source again, after the resources and data sources it references. References to data sources resolve while planning, so the plan shows the values they found, and a lookup that finds something new is a change to the resources and outputs that use it. State records what each data source read (`data`); a saved plan keeps its reads, and apply records them. A data source that references a resource being created or replaced (or another data source read during apply) can't be read while planning: the plan shows it as `<= data ... will be read during apply`, what it finds is `(known after apply)`, and apply reads it after the resources it references and before the ones that use it.
 
 `null_data` (`Null.Data`) reads back the `values` it is given, as attributes and as `values`; it is for trying things out and for tests.
 

@@ -369,6 +369,9 @@ func (e *Engine) applyParallel(ctx context.Context, changes []*ir.ResourceChange
 func (e *Engine) applyChange(ctx context.Context, change *ir.ResourceChange, state *ir.State, stateIndex *map[string]int, mu *sync.Mutex) error {
 	addr := change.Address
 	logging.Debug("applying change", "address", addr, "action", change.Action)
+	if change.Action == "READ" {
+		return e.applyRead(ctx, change, state, mu)
+	}
 
 	// Apply per-resource timeout if configured
 	var timeout time.Duration
@@ -505,11 +508,25 @@ func (e *Engine) applyChange(ctx context.Context, change *ir.ResourceChange, sta
 			}
 		}
 
+		// References to data sources read during apply are recorded with
+		// the values found, as the next plan substitutes them.
+		inputs := change.Desired.Properties
+		mu.Lock()
+		if len(state.Data) > 0 {
+			read := make(map[string]*ir.ResourceState, len(state.Data))
+			for _, d := range state.Data {
+				read[d.Address()] = d
+			}
+			if sub, err := substituteData(normalizeValue(inputs), read); err == nil {
+				inputs, _ = sub.(map[string]any)
+			}
+		}
+		mu.Unlock()
 		newResState := &ir.ResourceState{
 			Type:           typ,
 			Name:           name,
 			Provider:       provName,
-			Inputs:         change.Desired.Properties,
+			Inputs:         inputs,
 			Outputs:        outputs,
 			Dependencies:   ResourceDependencies(change.Desired),
 			Sensitive:      change.Desired.SensitiveProperties,
@@ -567,7 +584,7 @@ func resolveReferences(val any, state *ir.State) any {
 	switch v := val.(type) {
 	case string:
 		if len(v) > 6 && v[:6] == "ptr://" {
-			for _, res := range state.Resources {
+			for _, res := range append(append([]*ir.ResourceState(nil), state.Resources...), state.Data...) {
 				matchPrefix := fmt.Sprintf("ptr://%s/%s/", res.Type, res.Name)
 				if len(v) > len(matchPrefix) && v[:len(matchPrefix)] == matchPrefix {
 					attr := v[len(matchPrefix):]

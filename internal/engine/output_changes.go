@@ -12,7 +12,7 @@ import (
 func planOutputChanges(plan *ir.Plan, cfg *ir.Config, state *ir.State) []*ir.OutputChange {
 	pending := map[string]bool{}
 	for _, c := range plan.Changes {
-		if c.Action == "CREATE" || c.Action == "REPLACE" {
+		if c.Action == "CREATE" || c.Action == "REPLACE" || c.Action == "READ" {
 			pending[c.Address] = true
 		}
 	}

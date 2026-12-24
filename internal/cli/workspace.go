@@ -232,11 +232,12 @@ func runWorkspaceDelete(cmd *cobra.Command, args []string) (err error) {
 	if err != nil {
 		return err
 	}
-	if err := lockState(backend); err != nil {
+	unlock, err := lockState(backend)
+	if err != nil {
 		return err
 	}
 	defer func() {
-		if uerr := backend.Unlock(); uerr != nil && err == nil {
+		if uerr := unlock(); uerr != nil && err == nil {
 			err = uerr
 		}
 	}()

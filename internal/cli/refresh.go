@@ -40,10 +40,11 @@ func runRefresh(cmd *cobra.Command, args []string) error {
 	registry := provider.NewRegistry()
 
 	// Lock state
-	if err := lockState(stateMgr); err != nil {
+	unlock, err := lockState(stateMgr)
+	if err != nil {
 		return err
 	}
-	defer stateMgr.Unlock()
+	defer unlock()
 
 	// Read state
 	fmt.Print("Reading state... ")

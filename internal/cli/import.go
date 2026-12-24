@@ -51,10 +51,11 @@ func runImport(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := lockState(stateMgr); err != nil {
+	unlock, err := lockState(stateMgr)
+	if err != nil {
 		return err
 	}
-	defer stateMgr.Unlock()
+	defer unlock()
 	currentState, err := stateMgr.Read(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to read state: %w", err)

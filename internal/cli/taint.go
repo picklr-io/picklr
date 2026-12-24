@@ -38,10 +38,11 @@ func runTaint(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	if err := lockState(stateMgr); err != nil {
+	unlock, err := lockState(stateMgr)
+	if err != nil {
 		return err
 	}
-	defer stateMgr.Unlock()
+	defer unlock()
 
 	s, err := stateMgr.Read(ctx)
 	if err != nil {
@@ -84,10 +85,11 @@ func runUntaint(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	if err := lockState(stateMgr); err != nil {
+	unlock, err := lockState(stateMgr)
+	if err != nil {
 		return err
 	}
-	defer stateMgr.Unlock()
+	defer unlock()
 
 	s, err := stateMgr.Read(ctx)
 	if err != nil {

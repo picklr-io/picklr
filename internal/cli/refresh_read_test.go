@@ -98,6 +98,13 @@ func TestRefreshAllOrderAndResults(t *testing.T) {
 	assert.Less(t, strings.Index(text, "fake_thing.a: OK"), strings.Index(text, "fake_thing.gone-b: DELETED"))
 	assert.Less(t, strings.Index(text, "fake_thing.gone-b: DELETED"), strings.Index(text, "fake_thing.c: OK"))
 	assert.Contains(t, text, "fake_thing.bad-d: ERROR (access denied)")
+
+	var statuses []string
+	for _, e := range res.resources {
+		statuses = append(statuses, e.Address+"="+e.Status)
+	}
+	assert.Equal(t, []string{"fake_thing.a=ok", "fake_thing.gone-b=deleted", "fake_thing.c=ok", "fake_thing.bad-d=error", "fake_thing.e=ok"}, statuses)
+	assert.Equal(t, "access denied", res.resources[3].Error)
 }
 
 func TestRefreshReadFailures(t *testing.T) {

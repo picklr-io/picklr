@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -111,4 +112,45 @@ func TestMigrateFromTerraform_Configured(t *testing.T) {
 	assert.Contains(t, out, "null_resource.old will be destroyed")
 	assert.Contains(t, out, "Delete:  1")
 	assert.Contains(t, out, "NoOp:    4")
+}
+
+// --dry-run prints what a migration would record without writing state,
+// even when no .picklr directory exists yet; --json prints it for scripts.
+func TestMigrateFromTerraform_DryRunJSON(t *testing.T) {
+	dir := t.TempDir()
+	writeConfig(t, dir, migrateInstancesConfig)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "terraform.tfstate"), []byte(tfStateInstances), 0o644))
+
+	out := mustRun(t, dir, "migrate-from-terraform", "--dry-run")
+	assert.Contains(t, out, `null_resource.web[1] -> null_resource.web[1] (configured)`)
+	assert.Contains(t, out, `null_resource.each["a"] -> null_resource.each["a"] (configured)`)
+	assert.Contains(t, out, "null_resource.old -> null_resource.old (not configured)")
+	assert.Contains(t, out, "state not changed")
+	assert.NoDirExists(t, filepath.Join(dir, ".picklr"))
+
+	out = mustRun(t, dir, "migrate-from-terraform", "--dry-run", "--json")
+	var result struct {
+		DryRun    bool   `json:"dry_run"`
+		Workspace string `json:"workspace"`
+		Resources []struct {
+			Address    string `json:"address"`
+			TFAddress  string `json:"terraform_address"`
+			Configured bool   `json:"configured"`
+		} `json:"resources"`
+		Unconfigured []string `json:"unconfigured"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &result), out)
+	assert.True(t, result.DryRun)
+	assert.Equal(t, "default", result.Workspace)
+	require.Len(t, result.Resources, 5)
+	assert.Equal(t, "null_resource.db", result.Resources[0].Address)
+	assert.True(t, result.Resources[0].Configured)
+	assert.Equal(t, []string{"null_resource.old"}, result.Unconfigured)
+
+	// A real run with --json writes the state and prints the same shape.
+	out = mustRun(t, dir, "migrate-from-terraform", "--json")
+	require.NoError(t, json.Unmarshal([]byte(out), &result), out)
+	assert.False(t, result.DryRun)
+	out = mustRun(t, dir, "state", "list")
+	assert.Contains(t, out, "null_resource.old")
 }

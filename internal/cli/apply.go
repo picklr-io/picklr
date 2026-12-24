@@ -356,6 +356,7 @@ func runApply(cmd *cobra.Command, args []string) error {
 		}
 	}
 
+	saveAsYouGo(ctx, eng, stateMgr, currentState.Serial+1)
 	newState, err := eng.ApplyPlanWithCallback(ctx, plan, currentState, auditCallback(plan, callback))
 	if err != nil {
 		// Write partial state on failure so successful changes aren't lost

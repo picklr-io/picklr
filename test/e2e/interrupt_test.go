@@ -107,3 +107,34 @@ func TestInterruptApplyTwice(t *testing.T) {
 	_, err = os.Stat(filepath.Join(dir, ".picklr", "state.pkl"))
 	require.NoError(t, err)
 }
+
+// TestKilledApplyKeepsCompletedChanges checks that state is saved as each
+// change completes, so killing apply outright loses only the change in
+// progress, and that the dead process's lock doesn't block the next run.
+func TestKilledApplyKeepsCompletedChanges(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	writeConfig(t, dir, slowConfig)
+
+	cmd := exec.Command(picklrBin, "--no-color", "apply", "--auto-approve")
+	cmd.Dir = dir
+	stdout, err := cmd.StdoutPipe()
+	require.NoError(t, err)
+	require.NoError(t, cmd.Start())
+	scanner := bufio.NewScanner(stdout)
+	for scanner.Scan() {
+		if strings.Contains(scanner.Text(), "null_resource.slow: Creating...") {
+			break
+		}
+	}
+	require.NoError(t, cmd.Process.Kill())
+	_ = cmd.Wait()
+
+	list := mustRun(t, dir, "state", "list")
+	assert.Contains(t, list, "null_resource.fast", "saved before the kill")
+	assert.NotContains(t, list, "null_resource.slow")
+
+	out := mustRun(t, dir, "apply", "--auto-approve")
+	assert.Contains(t, out, "2 added")
+	assert.NotContains(t, out, "null_resource.fast: Creating")
+}

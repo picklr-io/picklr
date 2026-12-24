@@ -202,6 +202,7 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 		}
 	}
 
+	saveAsYouGo(ctx, eng, stateMgr, currentState.Serial+1)
 	newState, err := eng.ApplyPlanWithCallback(ctx, plan, currentState, auditCallback(plan, callback))
 	if err != nil {
 		// The resources that were changed are in currentState: a new serial

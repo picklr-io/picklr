@@ -46,6 +46,13 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 		Changes: []*ir.ResourceChange{},
 		Summary: &ir.PlanSummary{},
 		Outputs: cfg.Outputs,
+
+		SensitiveOutputs: cfg.SensitiveOutputs,
+	}
+	for _, name := range cfg.SensitiveOutputs {
+		if _, ok := cfg.Outputs[name]; !ok {
+			return nil, fmt.Errorf("sensitiveOutputs names %q, which isn't an output", name)
+		}
 	}
 
 	// 1. Load all required providers

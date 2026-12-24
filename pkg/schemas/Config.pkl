@@ -53,6 +53,11 @@ stateBackend: Mapping<String, String>? = backend?.settings
 /// Output values to expose.
 outputs: Mapping<String, Any>?
 
+/// Outputs whose values are secret. Apply, `picklr output` and the other
+/// commands print `(sensitive value)` for them, except `picklr output <name>`,
+/// which prints the one asked for so scripts can read it.
+sensitiveOutputs: Listing<String>?
+
 /// Resources the configuration now names differently. Picklr moves each
 /// one in state instead of destroying it and creating it again. A move
 /// whose `from` isn't in state is skipped, so an entry can stay until every

@@ -145,6 +145,18 @@ picklr state push state.pkl       # Replace the state with a file (--force for a
 picklr state migrate              # Copy state to the backend main.pkl now names (--force to overwrite)
 ```
 
+### `picklr output [name]`
+
+Print the outputs recorded by the last apply.
+
+```bash
+picklr output                  # All outputs
+picklr output --json           # All outputs as JSON
+picklr output db_password      # One value, unquoted (--json for JSON)
+```
+
+Outputs listed in `sensitiveOutputs` print as `(sensitive value)`, except when asked for by name, so scripts can still read them.
+
 ### `picklr force-unlock <lock-id>`
 
 Release a state lock left behind by a command that was killed. The ID comes from the "state is locked" error. Asks for confirmation unless `--force` is given.

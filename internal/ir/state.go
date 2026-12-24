@@ -8,6 +8,8 @@ type State struct {
 	Resources []*ResourceState `pkl:"resources"`
 	Outputs   map[string]any   `pkl:"outputs"`
 	Providers map[string]any   `pkl:"providers"`
+	// SensitiveOutputs names outputs whose values are masked in output.
+	SensitiveOutputs []string `pkl:"sensitiveOutputs"`
 }
 
 type ResourceState struct {

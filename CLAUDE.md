@@ -82,7 +82,7 @@ ptr://<resourceType>/<name>/<attribute>
 Example: `ptr://aws:EC2.Vpc/my-vpc/id` resolves at apply time from state outputs.
 When planning, a reference to a resource being created or replaced is *known after apply* (`internal/engine/known_after_apply.go`): the engine plans its dependents again with those references replaced by `(known after apply)`, so the provider picks an update or a replacement, and this cascades through replaced dependents. Destroy-first replacements that depend on each other are split (`replace_order.go`): all destroyed in reverse dependency order, then created.
 `plan`/`apply --replace <address>` sets `Engine.Replace`, planned like a taint without writing state.
-`sensitiveProperties` on a resource (recorded as `sensitive` in state) sets `PropertyDiff.Sensitive` (`internal/engine/sensitive.go`); the CLI renders through `maskedPlan`/`maskedState` (`internal/cli/sensitive.go`), while saved plans and state keep real values. AWS schemas set defaults for their secrets (`sensitiveProperties = new Listing {...}`, so a config can add to them).
+`sensitiveProperties` on a resource (recorded as `sensitive` in state) sets `PropertyDiff.Sensitive` (`internal/engine/sensitive.go`); the CLI renders through `maskedPlan`/`maskedState` (`internal/cli/sensitive.go`), while saved plans and state keep real values. AWS schemas set defaults for their secrets (`sensitiveProperties = new Listing {...}`, so a config can add to them). Config.pkl `sensitiveOutputs` flows through `Plan`/`State.SensitiveOutputs`; `picklr output <name>` still prints the value.
 
 ### PKL Schema Pattern
 

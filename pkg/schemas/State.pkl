@@ -8,6 +8,9 @@ lineage: String
 resources: Listing<ResourceState> = new {}
 outputs: Mapping<String, Any>?
 
+/// Outputs whose values are masked wherever Picklr prints them.
+sensitiveOutputs: Listing<String>?
+
 /// Provider settings used by the last apply, keyed by provider name.
 providers: Mapping<String, Mapping<String, Any>>?
 

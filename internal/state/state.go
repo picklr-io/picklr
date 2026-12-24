@@ -132,6 +132,14 @@ func SerializeState(state *ir.State) string {
 		b.WriteString("outputs {}\n\n")
 	}
 
+	if len(state.SensitiveOutputs) > 0 {
+		b.WriteString("sensitiveOutputs {\n")
+		for _, k := range state.SensitiveOutputs {
+			fmt.Fprintf(&b, "  %s\n", pklString(k))
+		}
+		b.WriteString("}\n\n")
+	}
+
 	if len(state.Providers) > 0 {
 		b.WriteString("providers {\n")
 		writeEntries(&b, state.Providers, 1)

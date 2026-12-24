@@ -277,7 +277,7 @@ func renderApplyResultJSON(plan *ir.Plan, state *ir.State, w io.Writer) error {
 			"delete":  plan.Summary.Delete,
 			"replace": plan.Summary.Replace,
 		},
-		"outputs":   state.Outputs,
+		"outputs":   maskValues(state.Outputs, state.SensitiveOutputs),
 		"resources": len(state.Resources),
 	}
 	data, err := json.MarshalIndent(result, "", "  ")

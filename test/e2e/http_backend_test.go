@@ -95,3 +95,49 @@ func TestRemoteState_HTTPHeaders(t *testing.T) {
 	assert.Zero(t, rejected, "every request carried the headers")
 	mu.Unlock()
 }
+
+// TestRemoteState_HTTPRetries checks that 5xx answers are retried up to
+// retryMax times.
+func TestRemoteState_HTTPRetries(t *testing.T) {
+	store := &stateServer{}
+	var mu sync.Mutex
+	failures := 0 // the next this many requests get a 503
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		fail := failures > 0
+		if fail {
+			failures--
+		}
+		mu.Unlock()
+		if fail {
+			http.Error(w, "upstream unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		store.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+	setFailures := func(n int) {
+		mu.Lock()
+		failures = n
+		mu.Unlock()
+	}
+
+	dir := t.TempDir()
+	writeConfig(t, dir, httpBackendWith(srv.URL, "  retryMax = 2\n  retryWaitMin = 0\n"))
+	setFailures(2)
+	out := mustRun(t, dir, "apply", "--auto-approve", "--log-level", "warn")
+	assert.Contains(t, out, "1 added")
+	assert.Contains(t, out, "retrying http backend request")
+	assert.Contains(t, store.state(), `name = "db"`)
+
+	// More failures than retries fail the command with the server's answer.
+	setFailures(3)
+	out, err := run(t, dir, "plan")
+	require.Error(t, err)
+	assert.Contains(t, out, "503 Service Unavailable: upstream unavailable")
+
+	writeConfig(t, dir, httpBackendWith(srv.URL, "  retryMax = 0\n"))
+	setFailures(1)
+	_, err = run(t, dir, "plan")
+	require.Error(t, err, "no retries")
+}

@@ -290,6 +290,7 @@ checks {
 - `plan` tests the checks whose values it knows: ones referring to resources it creates or changes say `known after apply`.
 - `apply` tests them all against the new state and prints `Checks: 3 passed, 1 failed.` with a warning for each failure. A failing check doesn't fail the apply, which has already happened; use [postconditions](#lifecycle-rules) for that.
 - `--json` output includes the results (see [JSON output](json-output.md#plan)). Values referring to sensitive attributes are never printed.
+- `picklr check` tests them against current state at any time (`--refresh` reads the resources first), exiting 1 when any fails: see [the CLI reference](cli-reference.md#picklr-check-path).
 
 ## External Properties
 

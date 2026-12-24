@@ -144,6 +144,24 @@ picklr refresh --parallelism 20                    # Read up to 20 resources at 
 
 A resource or data source that can't be read (e.g. access denied) prints `ERROR`. `refresh` still records what it could read and then exits 1, naming the failures; `plan --refresh`, `apply --refresh` and `--refresh-only` stop before planning, since planning would use stale state.
 
+### `picklr check [path]`
+
+Test the configuration's [checks](configuration.md#checks) against the current state, without planning or changing anything: for a scheduled monitoring job, or to confirm the infrastructure still looks right.
+
+```bash
+picklr check                 # Checks against state as recorded
+picklr check --refresh       # Read every resource first (state isn't written)
+picklr check --json          # A JSON array of results
+```
+
+| Flag | Description |
+|------|-------------|
+| `--refresh` | Read every resource from its provider first, so the checks see the infrastructure as it is now. Nothing is written |
+| `--parallelism <n>` | With `--refresh`, read at most n resources at once (default 10) |
+| `--json` | Print the results as an array: `name`, `status` (`pass`, `fail` or `unknown`), `value` (left out for sensitive attributes) and `message` |
+
+It exits 1 when any check fails or can't be tested, for example because it refers to a resource that isn't in state (or, with `--refresh`, was deleted). It takes no lock.
+
 ### `picklr fmt [path]`
 
 Format PKL configuration files.
@@ -435,5 +453,5 @@ picklr apply --auto-approve --json-events | jq -r 'select(.type == "resource" an
 | Code | Meaning |
 |------|---------|
 | 0 | Success |
-| 1 | Error (configuration, provider, or apply failure) |
+| 1 | Error (configuration, provider, or apply failure; `picklr check` with a failing check) |
 | 2 | `picklr plan --detailed-exitcode` found changes (with `--refresh`, drift counts). Without the flag a plan with changes exits 0 |

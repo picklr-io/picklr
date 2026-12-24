@@ -32,6 +32,8 @@ Creates:
 - `.picklr/state.pkl` with a generated lineage UUID
 - `main.pkl` configuration template
 
+When an existing `main.pkl` declares `requiredProviders`, `init` also installs those plugins, as `picklr providers install` does.
+
 ### `picklr validate [path]`
 
 Validate the configuration without state or credentials: Pkl syntax and types, that every provider it uses exists, that resource and data source addresses are unique, and that dependencies resolve without a cycle.
@@ -177,6 +179,8 @@ A provider listed only under state still has resources to destroy. Each provider
 | Flag | Description |
 |------|-------------|
 | `--json` | Print `{"providers": [{"name", "builtin", "source" ("builtin", "plugin" or "missing"), "plugin" (the plugin's path), "settings", "config": {"resources", "data"}, "state": {"resources", "data"}}]}` |
+
+`picklr providers install [provider...]` downloads the plugins `main.pkl` names in `requiredProviders` into `.picklr/plugins`, checks each download against its configured SHA-256 for this platform (printing the checksum to add when there is none), and records the executable in `.picklr/providers.lock`. Installed plugins are kept and checked against the lock; `--upgrade` downloads them again. `--json` prints what it did. See [Required providers](providers.md#required-providers).
 
 `picklr providers lock [provider...]` records the SHA-256 of provider plugins in `.picklr/providers.lock` (every plugin the configuration and state use, or the named ones). Picklr records a plugin on first use and refuses one whose checksum no longer matches; see [Plugin checksums](providers.md#plugin-checksums). `PICKLR_PLUGIN_LOCK=off` skips the check. `PICKLR_REATTACH_PROVIDERS` connects to plugins already running under a debugger; see [Debugging a plugin](providers.md#debugging-a-plugin).
 

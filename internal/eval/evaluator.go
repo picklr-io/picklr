@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/apple/pkl-go/pkl"
 	"github.com/picklr-io/picklr/internal/ir"
@@ -130,7 +131,12 @@ func (e *Evaluator) LoadRequiredProviders(ctx context.Context, entryPoint string
 	}
 	defer evaluator.Close()
 	var required map[string]*ir.RequiredProvider
-	if err := evaluator.EvaluateExpression(ctx, pkl.FileSource(entryPoint), "requiredProviders", &required); err != nil {
+	err = evaluator.EvaluateExpression(ctx, pkl.FileSource(entryPoint), "requiredProviders ?? new Mapping {}", &required)
+	if err != nil {
+		// A configuration amending a Config.pkl from before requiredProviders.
+		if strings.Contains(err.Error(), "Cannot find property `requiredProviders`") {
+			return nil, nil
+		}
 		return nil, fmt.Errorf("failed to evaluate requiredProviders: %w", err)
 	}
 	return required, nil

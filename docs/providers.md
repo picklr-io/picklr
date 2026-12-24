@@ -578,6 +578,13 @@ platform (`linux`, `darwin`, `windows`; `amd64`, `arm64`). `checksums` holds the
 SHA-256 of the download per platform. `picklr providers` shows each entry's
 source.
 
+`picklr providers install` (which `picklr init` runs too) downloads each one
+into `.picklr/plugins`, refuses a download whose checksum differs, and records
+the executable in `.picklr/providers.lock`. A platform with no checksum is
+trusted on first install, and the command prints the checksum to add. An
+installed plugin is kept unless `--upgrade` is given, so commit
+`.picklr/providers.lock` and leave `.picklr/plugins` out of version control.
+
 ### Plugin checksums
 
 The first time a project uses a plugin, Picklr records the executable's SHA-256

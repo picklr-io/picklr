@@ -345,7 +345,7 @@ func renderApplyResultJSON(plan *ir.Plan, state *ir.State, w io.Writer) error {
 		return nil
 	}
 	result := map[string]any{
-		"summary": planSummaryMap(plan),
+		"summary":   planSummaryMap(plan),
 		"outputs":   maskValues(state.Outputs, state.SensitiveOutputs),
 		"resources": len(state.Resources),
 	}

@@ -91,3 +91,32 @@ var (
 	_ RawReader = (*gcsBackend)(nil)
 	_ RawReader = (*httpBackend)(nil)
 )
+
+// unlockedReporter is a Backend that can be configured without locking.
+type unlockedReporter interface {
+	// UnlockedReason says why the backend doesn't lock state, or "" when it
+	// does.
+	UnlockedReason() string
+}
+
+// Unwrapper is a Backend that wraps another, such as the CLI's audit and
+// backup layers.
+type Unwrapper interface {
+	Unwrap() Backend
+}
+
+// UnlockedReason says why b doesn't lock state ("" when it does), looking
+// through wrappers.
+func UnlockedReason(b Backend) string {
+	for b != nil {
+		if r, ok := b.(unlockedReporter); ok {
+			return r.UnlockedReason()
+		}
+		u, ok := b.(Unwrapper)
+		if !ok {
+			return ""
+		}
+		b = u.Unwrap()
+	}
+	return ""
+}

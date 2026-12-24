@@ -321,3 +321,12 @@ func (b *s3Backend) unlockDynamoDB() error {
 
 	return nil
 }
+
+// UnlockedReason says the state isn't locked when neither a lock file nor a
+// DynamoDB table is configured.
+func (b *s3Backend) UnlockedReason() string {
+	if b.useLockfile || b.dynamoDBTable != "" {
+		return ""
+	}
+	return "the s3 backend has no locking configured, so two commands can change state at the same time: set useLockfile = true (or dynamodbTable) in Backend.S3"
+}

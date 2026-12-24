@@ -37,6 +37,7 @@ func lockState(b state.Backend) (unlock func() error, err error) {
 		err := b.Lock()
 		var locked *state.LockedError
 		if err == nil {
+			warnUnlocked(b)
 			logging.Logger().Debug("state lock taken", "workspace", currentWorkspace())
 			return func() error {
 				err := b.Unlock()
@@ -60,6 +61,18 @@ func lockState(b state.Backend) (unlock func() error, err error) {
 }
 
 var lockWarned bool
+
+// warnUnlocked says once per command when the backend is configured without
+// locking, so taking the lock locked nothing.
+func warnUnlocked(b state.Backend) {
+	if lockWarned {
+		return
+	}
+	if reason := state.UnlockedReason(b); reason != "" {
+		lockWarned = true
+		fmt.Fprintf(os.Stderr, "Warning: %s.\n", reason)
+	}
+}
 
 // warnLockDisabled says once per command that the state isn't locked.
 func warnLockDisabled() {

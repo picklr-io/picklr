@@ -272,7 +272,7 @@ Local state uses file-based locking (`.picklr/state.pkl.lock`). The lock file ho
 
 ### Remote Locking
 
-The S3 backend locks with a lock object (`useLockfile`) or a DynamoDB table (`dynamodbTable`; see above). With neither, no locking is performed — this is safe for single-operator use but not recommended for teams. The GCS backend always locks with a lock object, and the HTTP backend locks when `lockAddress` is set.
+The S3 backend locks with a lock object (`useLockfile`) or a DynamoDB table (`dynamodbTable`; see above). With neither, no locking is performed — this is safe for single-operator use but not recommended for teams. The GCS backend always locks with a lock object, and the HTTP backend locks when `lockAddress` is set. Commands that take the lock then print a warning saying so (an HTTP backend without `lockAddress` does too); `--lock=false` runs print their own warning instead.
 
 ### Conditional Writes
 

@@ -73,7 +73,31 @@ func workspaceFile() string {
 	return filepath.Join(picklrDir(), "workspace")
 }
 
+// workspaceEnv overrides the selected workspace for every command, so
+// parallel CI jobs sharing a checkout don't race on .picklr/workspace.
+const workspaceEnv = "PICKLR_WORKSPACE"
+
+// envWorkspace is the workspace PICKLR_WORKSPACE names, or "".
+func envWorkspace() string {
+	return strings.TrimSpace(os.Getenv(workspaceEnv))
+}
+
+// checkWorkspaceEnv rejects a PICKLR_WORKSPACE that isn't a valid name.
+func checkWorkspaceEnv() error {
+	ws := envWorkspace()
+	if ws == "" || ws == state.DefaultWorkspace {
+		return nil
+	}
+	if err := validWorkspaceName(ws); err != nil {
+		return fmt.Errorf("%s: %w", workspaceEnv, err)
+	}
+	return nil
+}
+
 func currentWorkspace() string {
+	if ws := envWorkspace(); ws != "" {
+		return ws
+	}
 	data, err := os.ReadFile(workspaceFile())
 	if err != nil {
 		return "default"
@@ -167,6 +191,10 @@ func runWorkspaceNew(cmd *cobra.Command, args []string) error {
 	if err := backend.Write(ctx, &ir.State{Version: 1, Lineage: state.NewLineage()}); err != nil {
 		return fmt.Errorf("failed to create workspace state: %w", err)
 	}
+	if ws := envWorkspace(); ws != "" {
+		fmt.Printf("Created workspace %q (%s=%s still selects the workspace)\n", name, workspaceEnv, ws)
+		return nil
+	}
 	if err := switchWorkspace(name); err != nil {
 		return err
 	}
@@ -187,6 +215,9 @@ func switchWorkspace(name string) error {
 
 func runWorkspaceSelect(cmd *cobra.Command, args []string) error {
 	name := args[0]
+	if ws := envWorkspace(); ws != "" {
+		return fmt.Errorf("%s is set (to %q), which selects the workspace; unset it to use workspace select", workspaceEnv, ws)
+	}
 	wd, evaluator, settings, err := workspaceBackend(cmd)
 	if err != nil {
 		return err
@@ -260,5 +291,8 @@ func runWorkspaceDelete(cmd *cobra.Command, args []string) (err error) {
 
 func runWorkspaceShow(cmd *cobra.Command, args []string) error {
 	fmt.Println(currentWorkspace())
+	if envWorkspace() != "" {
+		fmt.Fprintf(os.Stderr, "(selected by %s)\n", workspaceEnv)
+	}
 	return nil
 }

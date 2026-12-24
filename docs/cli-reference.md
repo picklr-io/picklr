@@ -228,9 +228,12 @@ picklr state push state.pkl       # Replace the state with a file (--force for a
 picklr state migrate              # Copy state to the backend main.pkl now names (--force to overwrite)
 picklr state backups              # Backups of the current workspace's state, newest first (--json)
 picklr state restore 12           # Make backup 12 the current state, under a new serial (--auto-approve; --force for another lineage)
+picklr state replace-provider file files  # Record provider "files" instead of "file" (--dry-run, --auto-approve, --json)
 ```
 
 Every command that writes state first keeps the state it replaces as a backup (see [State Backups](state-management.md#state-backups)). `state restore` changes only state, not infrastructure: run `picklr plan` afterwards to see the difference. The state it replaces is backed up too, so a restore can be undone.
+
+`state replace-provider <from> <to>` changes the provider every resource and data source managed by `<from>` records, and moves the provider settings state keeps for `<from>` (which `destroy`, `refresh` and `import` use) to `<to>`. It refuses when `<to>` already has different settings recorded, or when nothing uses `<from>`. Change the configuration to name the new provider too. It asks first unless `--auto-approve` is given; `--json` needs `--auto-approve` (or `--dry-run`).
 
 ### `picklr taint <address>...` / `picklr untaint <address>...`
 
@@ -244,7 +247,7 @@ picklr untaint --dry-run null_resource            # Print what would change with
 
 Each argument is an address, a resource type or a glob pattern; if any matches no resource in state, nothing changes. Data sources can't be tainted: every plan reads them again.
 
-`state mv`, `state rm`, `state restore`, `taint` and `untaint` each move the state serial on, so a plan saved before them is refused as stale.
+`state mv`, `state rm`, `state restore`, `state replace-provider`, `taint` and `untaint` each move the state serial on, so a plan saved before them is refused as stale.
 
 ### `picklr show [plan-file]`
 

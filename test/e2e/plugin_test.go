@@ -394,3 +394,56 @@ local class Thing extends Core.Resource {
 
 resources { new Thing { name = "boom" } }
 `
+
+// state replace-provider moves resources and their recorded settings to
+// another provider name, which destroy then uses.
+func TestStateReplaceProvider(t *testing.T) {
+	dir := t.TempDir()
+	copyPluginExample(t, dir)
+	// The same plugin under a second name, as if it had been renamed.
+	plugins := t.TempDir()
+	exe := filepath.Ext(picklrBin)
+	data, err := os.ReadFile(filepath.Join(pluginDir, "picklr-provider-file"+exe))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(plugins, "picklr-provider-files"+exe), data, 0o755))
+	env := []string{"PICKLR_PLUGIN_PATH=" + pluginDir + string(os.PathListSeparator) + plugins, "PICKLR_PLUGIN_LOCK=off"}
+	runP := func(args ...string) string {
+		t.Helper()
+		out, err := runEnv(t, dir, env, args...)
+		require.NoError(t, err, "picklr %s:\n%s", strings.Join(args, " "), out)
+		return out
+	}
+	runP("init")
+	runP("apply", "--auto-approve")
+
+	out := runP("state", "replace-provider", "file", "files", "--dry-run")
+	assert.Contains(t, out, "Would change the provider of 2 resource(s) and 0 data source(s) from file to files")
+	assert.Contains(t, out, "file.greeting")
+	assert.Contains(t, out, "move the provider settings")
+	assert.Contains(t, runP("state", "show", "file.greeting", "--json"), `"provider": "file"`, "dry run changed nothing")
+
+	_, err = runEnv(t, dir, env, "state", "replace-provider", "file", "files", "--json")
+	require.Error(t, err, "--json needs --auto-approve")
+	out, err = runEnv(t, dir, env, "state", "replace-provider", "nope", "files", "--auto-approve")
+	require.Error(t, err)
+	assert.Contains(t, out, "nothing in state uses provider nope")
+
+	out = runP("state", "replace-provider", "file", "files", "--auto-approve", "--json")
+	var res struct {
+		Resources     []string `json:"resources"`
+		SettingsMoved bool     `json:"settings_moved"`
+		Serial        int      `json:"serial"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &res), out)
+	assert.Len(t, res.Resources, 2)
+	assert.True(t, res.SettingsMoved)
+	assert.Contains(t, runP("state", "show", "file.greeting", "--json"), `"provider": "files"`)
+
+	// destroy works from state: it runs the "files" plugin with the moved
+	// settings (the root directory), so the files go.
+	// Only the renamed plugin is available now.
+	out, err = runEnv(t, dir, []string{"PICKLR_PLUGIN_PATH=" + plugins, "PICKLR_PLUGIN_LOCK=off"}, "destroy", "--auto-approve")
+	require.NoError(t, err, out)
+	_, err = os.Stat(filepath.Join(dir, "out", "greeting.txt"))
+	assert.True(t, os.IsNotExist(err), "destroy removed the file through the renamed provider")
+}

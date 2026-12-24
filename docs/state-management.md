@@ -200,6 +200,10 @@ Local state uses file-based locking (`.picklr/state.pkl.lock`). The lock file ho
 
 The S3 backend uses DynamoDB for distributed locking (see above). Without a `dynamodbTable` configured, no locking is performed — this is safe for single-operator use but not recommended for teams. The GCS backend always locks with a lock object, and the HTTP backend locks when `lockAddress` is set.
 
+### Waiting for a lock
+
+By default a command that finds state locked fails at once. In CI, where pipelines can overlap, pass `--lock-timeout` (e.g. `--lock-timeout 5m`): the command retries every second until the lock is free or the time is up.
+
 ### Releasing a stuck lock
 
 A command that finds state locked says who holds the lock and since when, and gives its ID:

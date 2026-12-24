@@ -51,7 +51,7 @@ func runImport(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := stateMgr.Lock(); err != nil {
+	if err := lockState(stateMgr); err != nil {
 		return err
 	}
 	defer stateMgr.Unlock()

@@ -70,7 +70,7 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 	eng.ContinueOnError = destroyOnError == "continue"
 
 	// 2. Lock state
-	if err := stateMgr.Lock(); err != nil {
+	if err := lockState(stateMgr); err != nil {
 		return err
 	}
 	defer stateMgr.Unlock()

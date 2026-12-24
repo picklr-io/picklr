@@ -40,6 +40,7 @@ without recalculating the plan.`,
 func init() {
 	applyCmd.Flags().BoolVar(&applyAutoApprove, "auto-approve", false, "Skip interactive approval of plan before applying")
 	applyCmd.Flags().BoolVar(&applyJSON, "json", false, "Output in JSON format")
+	applyCmd.Flags().BoolVar(&applyJSONEvents, "json-events", false, "Stream progress as JSON lines, one object per event")
 	applyCmd.Flags().BoolVar(&applyRefreshOnly, "refresh-only", false, "Record changes made outside Picklr in state, changing no resources")
 	applyCmd.Flags().BoolVar(&applyRefresh, "refresh", false, "Refresh state before applying")
 	applyCmd.Flags().StringSliceVar(&replace, "replace", nil, "Replace this resource even if its configuration is unchanged (can be specified multiple times)")
@@ -47,7 +48,14 @@ func init() {
 	applyCmd.Flags().StringVar(&applyOnError, "on-error", "fail", "Error handling mode: 'fail' (stop on first error) or 'continue' (apply remaining resources)")
 }
 
+var applyJSONEvents bool
+
 func runApply(cmd *cobra.Command, args []string) error {
+	stopEvents, err := startJSONEvents(applyJSONEvents, &applyJSON)
+	if err != nil {
+		return err
+	}
+	defer stopEvents()
 	wd, err := os.Getwd()
 	if err != nil {
 		return fmt.Errorf("failed to get working directory: %w", err)
@@ -293,8 +301,14 @@ func runApply(cmd *cobra.Command, args []string) error {
 	if !applyJSON {
 		fmt.Printf("\nApplying %d changes...\n", len(plan.Changes))
 	}
+	if jsonEvents != nil {
+		jsonEvents.start("apply", plan)
+	}
 
 	callback := func(event engine.ApplyEvent) {
+		if jsonEvents != nil {
+			jsonEvents.resource(event)
+		}
 		if applyJSON {
 			return // Suppress progress in JSON mode
 		}
@@ -343,7 +357,11 @@ func runApply(cmd *cobra.Command, args []string) error {
 		// marks plans saved before this run stale, so they can't redo them.
 		currentState.Serial++
 		_ = stateMgr.Write(ctx, currentState)
-		return fmt.Errorf("apply failed: %w", err)
+		err = fmt.Errorf("apply failed: %w", err)
+		if jsonEvents != nil {
+			jsonEvents.result(plan, currentState, err)
+		}
+		return err
 	}
 
 	// 6. Persist state

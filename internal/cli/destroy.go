@@ -33,11 +33,19 @@ tracked in the state file.`,
 func init() {
 	destroyCmd.Flags().BoolVar(&destroyAutoApprove, "auto-approve", false, "Skip interactive approval before destroying")
 	destroyCmd.Flags().BoolVar(&destroyJSON, "json", false, "Output in JSON format")
+	destroyCmd.Flags().BoolVar(&destroyJSONEvents, "json-events", false, "Stream progress as JSON lines, one object per event")
 	destroyCmd.Flags().IntVar(&destroyParallelism, "parallelism", 10, "Run at most this many resource operations at once")
 	destroyCmd.Flags().StringVar(&destroyOnError, "on-error", "fail", "Error handling mode: 'fail' (stop on first error) or 'continue' (apply remaining resources)")
 }
 
+var destroyJSONEvents bool
+
 func runDestroy(cmd *cobra.Command, args []string) error {
+	stopEvents, err := startJSONEvents(destroyJSONEvents, &destroyJSON)
+	if err != nil {
+		return err
+	}
+	defer stopEvents()
 	wd, err := os.Getwd()
 	if err != nil {
 		return fmt.Errorf("failed to get working directory: %w", err)
@@ -102,9 +110,10 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 	}
 
 	if len(currentState.Resources) == 0 {
-		if !destroyJSON {
-			fmt.Println("No resources to destroy. State is empty.")
+		if destroyJSON {
+			return renderApplyResultJSON(&ir.Plan{Summary: &ir.PlanSummary{}}, currentState, cliOutput())
 		}
+		fmt.Println("No resources to destroy. State is empty.")
 		return nil
 	}
 
@@ -143,9 +152,10 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 	}
 
 	if len(plan.Changes) == 0 {
-		if !destroyJSON {
-			fmt.Println("No resources to destroy.")
+		if destroyJSON {
+			return renderApplyResultJSON(&ir.Plan{Summary: &ir.PlanSummary{}}, currentState, cliOutput())
 		}
+		fmt.Println("No resources to destroy.")
 		return nil
 	}
 
@@ -168,7 +178,13 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 		fmt.Printf("\nDestroying %d resources...\n", len(plan.Changes))
 	}
 
+	if jsonEvents != nil {
+		jsonEvents.start("destroy", plan)
+	}
 	callback := func(event engine.ApplyEvent) {
+		if jsonEvents != nil {
+			jsonEvents.resource(event)
+		}
 		if destroyJSON {
 			return
 		}
@@ -188,7 +204,11 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 		// marks plans saved before this run stale, so they can't redo them.
 		currentState.Serial++
 		_ = stateMgr.Write(ctx, currentState)
-		return fmt.Errorf("destroy failed: %w", err)
+		err = fmt.Errorf("destroy failed: %w", err)
+		if jsonEvents != nil {
+			jsonEvents.result(plan, currentState, err)
+		}
+		return err
 	}
 
 	// 8. Write state

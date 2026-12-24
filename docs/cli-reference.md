@@ -134,6 +134,23 @@ picklr graph --json                    # {"nodes": [...], "edges": [...], "order
 
 With `--json`, each node has `address`, `type`, `name`, `provider` and `mode` (`resource` or `data`); each edge goes `from` a dependent `to` what it depends on, with `kind` `reference`, `dependsOn` or `replaceTriggeredBy`; `order` is the creation order (destroy runs it backwards). `count`/`forEach` resources appear expanded.
 
+### `picklr providers [path]`
+
+List the providers the configuration uses or state records. For each it shows the names of its settings (never their values, which can hold credentials) and the resource and data source types it manages, counted in the configuration and in state:
+
+```
+aws
+  settings: profile, region
+  configuration: aws:EC2.Vpc (1), aws:S3.Bucket (2)
+  state: aws:S3.Bucket (2)
+```
+
+A provider listed only under state still has resources to destroy. One marked `(not available in this Picklr)` was recorded by a build with a provider this one doesn't have. With no configuration it lists what state records.
+
+| Flag | Description |
+|------|-------------|
+| `--json` | Print `{"providers": [{"name", "builtin", "settings", "config": {"resources", "data"}, "state": {"resources", "data"}}]}` |
+
 ### `picklr console`
 
 Launch an interactive REPL for inspecting state and configuration.

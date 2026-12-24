@@ -28,6 +28,11 @@ func NewRegistry() *Registry {
 	}
 }
 
+// Builtin lists the providers compiled into Picklr, which LoadProvider can load.
+func Builtin() []string {
+	return []string{"aws", "docker", "null"}
+}
+
 // LoadProvider initializes and registers a provider.
 // For MVP, we only support built-in providers like "null".
 // In the future, this would load plugins via go-plugin.

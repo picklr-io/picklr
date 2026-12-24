@@ -57,7 +57,7 @@ func runRefresh(cmd *cobra.Command, args []string) error {
 	registry := provider.NewRegistry()
 
 	// Lock state
-	unlock, err := lockState(stateMgr)
+	unlock, err := lockState(cmd.Context(), stateMgr)
 	if err != nil {
 		return err
 	}

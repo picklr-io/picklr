@@ -129,7 +129,7 @@ func runStateRestore(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	unlock, err := lockState(mgr)
+	unlock, err := lockState(cmd.Context(), mgr)
 	if err != nil {
 		return err
 	}

@@ -343,7 +343,7 @@ func runStateMv(cmd *cobra.Command, args []string) error {
 	}
 
 	if !stateDryRun {
-		unlock, err := lockState(mgr)
+		unlock, err := lockState(cmd.Context(), mgr)
 		if err != nil {
 			return err
 		}
@@ -385,7 +385,7 @@ func runStateRm(cmd *cobra.Command, args []string) error {
 	}
 
 	if !stateDryRun {
-		unlock, err := lockState(mgr)
+		unlock, err := lockState(cmd.Context(), mgr)
 		if err != nil {
 			return err
 		}

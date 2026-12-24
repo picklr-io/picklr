@@ -131,7 +131,7 @@ func rekeyWorkspace(ctx context.Context, wd string, evaluator *eval.Evaluator, o
 	if err != nil {
 		return "", err
 	}
-	unlock, err := lockState(mgr)
+	unlock, err := lockState(ctx, mgr)
 	if err != nil {
 		return "", err
 	}

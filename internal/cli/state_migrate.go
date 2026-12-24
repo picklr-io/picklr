@@ -83,12 +83,12 @@ func runStateMigrate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to open %s: %w", describeBackend(next), err)
 	}
 
-	unlockFrom, err := lockState(from)
+	unlockFrom, err := lockState(cmd.Context(), from)
 	if err != nil {
 		return err
 	}
 	defer unlockFrom()
-	unlockTo, err := lockState(to)
+	unlockTo, err := lockState(cmd.Context(), to)
 	if err != nil {
 		return err
 	}
@@ -166,7 +166,7 @@ func runStatePush(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	unlock, err := lockState(mgr)
+	unlock, err := lockState(cmd.Context(), mgr)
 	if err != nil {
 		return err
 	}

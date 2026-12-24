@@ -223,7 +223,7 @@ JSON object documents go through `marshalVersioned` (`internal/cli/json_format.g
 
 ## Interrupts
 
-`Execute` runs commands with `interruptContext` (`internal/cli/interrupt.go`): the first SIGINT/SIGTERM requests a stop (`engine.WithStop`; apply's between-change checks use `stopErr` and return `engine.ErrInterrupted`), the second cancels the context. Apply and destroy write the partial state with `context.WithoutCancel`. They also save state after each completed change: `saveAsYouGo` (`internal/cli/checkpoint.go`) sets `Engine.Checkpoint`, which apply calls with `ir.State.Clone()` copies, serialized, newest last. `null_resource` `delay` makes a slow resource for tests (`test/e2e/interrupt_test.go`).
+`Execute` runs commands with `interruptContext` (`internal/cli/interrupt.go`): while `makingChanges` marks an apply or destroy as changing (otherwise the first signal cancels at once; `lockState(ctx, b)` stops waiting), the first SIGINT/SIGTERM requests a stop (`engine.WithStop`; apply's between-change checks use `stopErr` and return `engine.ErrInterrupted`), the second cancels the context. Apply and destroy write the partial state with `context.WithoutCancel`. They also save state after each completed change: `saveAsYouGo` (`internal/cli/checkpoint.go`) sets `Engine.Checkpoint`, which apply calls with `ir.State.Clone()` copies, serialized, newest last. `null_resource` `delay` makes a slow resource for tests (`test/e2e/interrupt_test.go`).
 
 ## Approval
 

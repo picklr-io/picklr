@@ -60,7 +60,7 @@ func runImport(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	if !importDryRun {
-		unlock, err := lockState(stateMgr)
+		unlock, err := lockState(cmd.Context(), stateMgr)
 		if err != nil {
 			return err
 		}

@@ -181,10 +181,12 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 	if jsonEvents != nil {
 		jsonEvents.start("destroy", plan)
 	}
+	var changes changeLog
 	callback := func(event engine.ApplyEvent) {
 		if jsonEvents != nil {
 			jsonEvents.resource(event)
 		}
+		changes.record(event)
 		if destroyJSON {
 			return
 		}
@@ -207,6 +209,8 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 		err = fmt.Errorf("destroy failed: %w", err)
 		if jsonEvents != nil {
 			jsonEvents.result(plan, currentState, err)
+		} else if destroyJSON {
+			renderFailedResultJSON(plan, currentState, &changes, err, cliOutput())
 		}
 		return err
 	}

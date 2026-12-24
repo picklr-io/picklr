@@ -216,7 +216,7 @@ All ANSI color goes through `colorize` (`internal/cli/helpers.go`); root's `Pers
 
 ## JSON events
 
-`apply`/`destroy --json-events` stream JSON lines through `eventStream` (`internal/cli/json_events.go`; `start`, `resource` per `engine.ApplyEvent`, `result`); `startJSONEvents` sets the command's `--json` flag for quiet output, and `renderApplyResultJSON` writes the `result` line while `jsonEvents` is set.
+`apply`/`destroy --json-events` stream JSON lines through `eventStream` (`internal/cli/json_events.go`; `start`, `resource` per `engine.ApplyEvent`, `result`); `startJSONEvents` sets the command's `--json` flag for quiet output, and `renderApplyResultJSON` writes the `result` line while `jsonEvents` is set. A failed `--json` run prints `renderFailedResultJSON` (the `changeLog` the callback recorded).
 
 ## Approval
 

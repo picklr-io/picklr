@@ -305,10 +305,12 @@ func runApply(cmd *cobra.Command, args []string) error {
 		jsonEvents.start("apply", plan)
 	}
 
+	var changes changeLog
 	callback := func(event engine.ApplyEvent) {
 		if jsonEvents != nil {
 			jsonEvents.resource(event)
 		}
+		changes.record(event)
 		if applyJSON {
 			return // Suppress progress in JSON mode
 		}
@@ -360,6 +362,8 @@ func runApply(cmd *cobra.Command, args []string) error {
 		err = fmt.Errorf("apply failed: %w", err)
 		if jsonEvents != nil {
 			jsonEvents.result(plan, currentState, err)
+		} else if applyJSON {
+			renderFailedResultJSON(plan, currentState, &changes, err, cliOutput())
 		}
 		return err
 	}

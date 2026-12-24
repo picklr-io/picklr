@@ -27,6 +27,9 @@ func TestEveryTaggedTypeUpdatesTagsInPlace(t *testing.T) {
 	found := 0
 	for _, f := range files {
 		module := strings.TrimSuffix(filepath.Base(f), ".pkl")
+		if module == "Data" {
+			continue // data sources: tags there filter lookups, nothing is updated
+		}
 		fh, err := os.Open(f)
 		require.NoError(t, err)
 		current := ""

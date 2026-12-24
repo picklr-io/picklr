@@ -1,0 +1,99 @@
+module picklr.aws.Data
+
+import "../Resource.pkl"
+
+/// Base class for AWS data sources.
+abstract class AwsData extends Resource.Data {
+  provider = "aws"
+}
+
+/// The account, identity and region Picklr is using.
+///
+/// Attributes: `account_id`, `arn`, `user_id`, `region`.
+class CallerIdentity extends AwsData {}
+
+/// The availability zones of the region.
+///
+/// Attributes: `names` and `zone_ids` (sorted lists).
+class AvailabilityZones extends AwsData {
+  /// Only zones in this state, e.g. "available".
+  state: String?
+
+  properties = new {
+    ["state"] = state
+  }
+}
+
+/// A VPC found by ID, as the region's default VPC, or by tags. Exactly one
+/// VPC must match.
+///
+/// Attributes: `id`, `cidr_block`, `is_default`, `tags`.
+class Vpc extends AwsData {
+  id: String?
+  default: Boolean?
+  tags: Mapping<String, String>?
+
+  properties = new {
+    ["id"] = id
+    ["default"] = default
+    ["tags"] = tags
+  }
+}
+
+/// The subnets of a VPC, optionally only those with the given tags.
+///
+/// Attributes: `ids` (sorted) and `cidr_blocks` (in the same order).
+class Subnets extends AwsData {
+  vpcId: String?
+  tags: Mapping<String, String>?
+
+  properties = new {
+    ["vpc_id"] = vpcId
+    ["tags"] = tags
+  }
+}
+
+/// The most recent AMI matching the filters.
+///
+/// Attributes: `id`, `name`, `creation_date`, `architecture`, `owner_id`.
+class Ami extends AwsData {
+  /// Account IDs or aliases ("amazon", "self") that own the image.
+  owners: Listing<String>
+
+  /// Image name pattern; `*` matches any characters.
+  namePattern: String?
+
+  architecture: String?
+
+  properties = new {
+    ["owners"] = owners
+    ["name_pattern"] = namePattern
+    ["architecture"] = architecture
+  }
+}
+
+/// An SSM parameter's current value.
+///
+/// Attributes: `value`, `type`, `version`, `arn`.
+class SsmParameter extends AwsData {
+  parameterName: String
+
+  /// Decrypt SecureString values.
+  withDecryption: Boolean = true
+
+  properties = new {
+    ["name"] = parameterName
+    ["with_decryption"] = withDecryption
+  }
+}
+
+/// An existing S3 bucket.
+///
+/// Attributes: `id`, `arn`, `region`, `bucket_domain_name`.
+class Bucket extends AwsData {
+  bucket: String
+
+  properties = new {
+    ["bucket"] = bucket
+  }
+}

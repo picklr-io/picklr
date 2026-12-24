@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/picklr-io/picklr/internal/ir"
@@ -58,9 +59,80 @@ type PolicyRule struct {
 	Description  string `json:"description"`
 	ResourceType string `json:"resource_type"` // empty = all types
 	Condition    string `json:"condition"`     // deny_action, property_equals, property_not_equals, require_property
-	Property     string `json:"property"`
+	Property     string `json:"property"`      // a key, or a dotted path into nested values (tags.Name)
 	Value        string `json:"value"`
 	Severity     string `json:"severity"` // "error", "warning"
+	// Type and Action are the spellings the CI/CD docs use for Condition
+	// and, with deny_action, Value.
+	Type   string `json:"type"`
+	Action string `json:"action"`
+}
+
+// policyConditions are the conditions a rule can use.
+var policyConditions = []string{"deny_action", "property_equals", "property_not_equals", "require_property"}
+
+// condition is the rule's condition, from condition or type.
+func (r PolicyRule) condition() string {
+	if r.Condition != "" {
+		return r.Condition
+	}
+	return r.Type
+}
+
+// value is what the rule compares with: value, or action for deny_action.
+func (r PolicyRule) value() string {
+	if r.Value == "" && r.condition() == "deny_action" {
+		return r.Action
+	}
+	return r.Value
+}
+
+// validatePolicies rejects rules that would silently check nothing.
+func validatePolicies(policies *PolicyFile) error {
+	for i, r := range policies.Rules {
+		name := r.Name
+		if name == "" {
+			name = fmt.Sprintf("#%d", i+1)
+		}
+		if !slices.Contains(policyConditions, r.condition()) {
+			return fmt.Errorf("policy rule %s: unknown condition %q (want one of %s)", name, r.condition(), strings.Join(policyConditions, ", "))
+		}
+		if r.condition() != "deny_action" && r.Property == "" {
+			return fmt.Errorf("policy rule %s: %s needs a property", name, r.condition())
+		}
+		if r.condition() == "deny_action" && r.value() == "" {
+			return fmt.Errorf("policy rule %s: deny_action needs an action (CREATE, UPDATE, DELETE or REPLACE)", name)
+		}
+	}
+	return nil
+}
+
+// propertyValue looks up a property by key or, failing that, by a dotted
+// path into nested maps (tags.Name).
+func propertyValue(props map[string]any, path string) (any, bool) {
+	if v, ok := props[path]; ok {
+		return v, true
+	}
+	var cur any = props
+	for _, part := range strings.Split(path, ".") {
+		switch m := cur.(type) {
+		case map[string]any:
+			v, ok := m[part]
+			if !ok {
+				return nil, false
+			}
+			cur = v
+		case map[any]any:
+			v, ok := m[part]
+			if !ok {
+				return nil, false
+			}
+			cur = v
+		default:
+			return nil, false
+		}
+	}
+	return cur, true
 }
 
 // PolicyViolation represents a policy check failure.
@@ -93,6 +165,10 @@ func runPolicyCheck(cmd *cobra.Command, args []string) error {
 	var policies PolicyFile
 	if err := json.Unmarshal(policyData, &policies); err != nil {
 		return fmt.Errorf("failed to parse policy file: %w", err)
+	}
+
+	if err := validatePolicies(&policies); err != nil {
+		return err
 	}
 
 	// Evaluate policies
@@ -139,9 +215,10 @@ func evaluatePolicies(plan *ir.Plan, policies *PolicyFile) []PolicyViolation {
 				}
 			}
 
-			switch rule.Condition {
+			value := rule.value()
+			switch rule.condition() {
 			case "deny_action":
-				if strings.EqualFold(change.Action, rule.Value) {
+				if strings.EqualFold(change.Action, value) {
 					violations = append(violations, PolicyViolation{
 						Rule:     rule,
 						Resource: change.Address,
@@ -150,34 +227,38 @@ func evaluatePolicies(plan *ir.Plan, policies *PolicyFile) []PolicyViolation {
 				}
 
 			case "property_equals":
+				// The property must have the value; a missing property
+				// doesn't.
 				if change.Desired != nil {
-					if val, ok := change.Desired.Properties[rule.Property]; ok {
-						if fmt.Sprintf("%v", val) == rule.Value {
-							violations = append(violations, PolicyViolation{
-								Rule:     rule,
-								Resource: change.Address,
-								Message:  fmt.Sprintf("Resource %s: property %s=%v violates policy %q", change.Address, rule.Property, val, rule.Description),
-							})
+					val, ok := propertyValue(change.Desired.Properties, rule.Property)
+					if !ok || fmt.Sprintf("%v", val) != value {
+						got := "unset"
+						if ok {
+							got = fmt.Sprintf("%v", val)
 						}
+						violations = append(violations, PolicyViolation{
+							Rule:     rule,
+							Resource: change.Address,
+							Message:  fmt.Sprintf("Resource %s: property %s is %s, but policy %q requires %s", change.Address, rule.Property, got, rule.Description, value),
+						})
 					}
 				}
 
 			case "property_not_equals":
+				// The property must not have the value.
 				if change.Desired != nil {
-					if val, ok := change.Desired.Properties[rule.Property]; ok {
-						if fmt.Sprintf("%v", val) != rule.Value {
-							violations = append(violations, PolicyViolation{
-								Rule:     rule,
-								Resource: change.Address,
-								Message:  fmt.Sprintf("Resource %s: property %s=%v violates policy %q (expected %s)", change.Address, rule.Property, val, rule.Description, rule.Value),
-							})
-						}
+					if val, ok := propertyValue(change.Desired.Properties, rule.Property); ok && fmt.Sprintf("%v", val) == value {
+						violations = append(violations, PolicyViolation{
+							Rule:     rule,
+							Resource: change.Address,
+							Message:  fmt.Sprintf("Resource %s: property %s=%v violates policy %q", change.Address, rule.Property, val, rule.Description),
+						})
 					}
 				}
 
 			case "require_property":
-				if change.Desired != nil && (change.Action == "CREATE" || change.Action == "UPDATE") {
-					if _, ok := change.Desired.Properties[rule.Property]; !ok {
+				if change.Desired != nil && (change.Action == "CREATE" || change.Action == "UPDATE" || change.Action == "REPLACE") {
+					if _, ok := propertyValue(change.Desired.Properties, rule.Property); !ok {
 						violations = append(violations, PolicyViolation{
 							Rule:     rule,
 							Resource: change.Address,

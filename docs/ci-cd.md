@@ -146,9 +146,11 @@ picklr policy-check plan.json
 | Type | Description |
 |------|-------------|
 | `deny_action` | Block specific actions (CREATE, UPDATE, DELETE, REPLACE) |
-| `property_equals` | Require a property to have a specific value |
+| `property_equals` | Require a property to have a specific value (an unset property fails) |
 | `property_not_equals` | Require a property to NOT have a specific value |
-| `require_property` | Require a property to be present |
+| `require_property` | Require a property to be present on creates, updates and replacements |
+
+`property` can be a dotted path into nested values (`tags.Name`). An unknown `type` (also accepted as `condition`) is an error, so a typo can't silently disable a rule.
 
 ### Severity Levels
 

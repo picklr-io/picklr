@@ -88,6 +88,10 @@ When a resource is created or replaced, its attributes get new values, so a refe
 
 A dependent that is replaced in turn re-plans its own dependents. When a resource and resources depending on it are all replaced, apply destroys them first, dependents before the resources they depend on (as `destroy` does), and then creates them in dependency order, so AWS never sees a VPC deleted while its subnets still exist. Replacements with `createBeforeDestroy` keep their order. A reference to a resource that is only updated in place keeps its value and doesn't re-plan anything. Explicit `dependsOn` only orders resources.
 
+### Checking references
+
+A reference must name an attribute the resource has: its outputs (IDs, ARNs and so on, as `picklr state show` lists them) or its configured properties. When the referenced resource already exists and isn't changing, `plan` fails on an attribute it doesn't have and lists the ones it does; for a resource being created, apply refuses to send a reference that didn't resolve.
+
 ### Explicit Dependencies
 
 Use `dependsOn` for dependencies that aren't captured by references:

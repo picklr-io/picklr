@@ -176,6 +176,13 @@ func (e *Engine) ApplyPlanWithCallback(ctx context.Context, plan *ir.Plan, state
 	state.Serial++
 	if plan.Outputs != nil {
 		if resolved, ok := resolveReferences(normalizeValue(plan.Outputs), state).(map[string]any); ok {
+			for _, name := range sortedNames(resolved) {
+				// A resource a targeted apply skipped resolves later; one in
+				// state without the attribute never will.
+				if ref := unresolvedReference(resolved[name]); ref != "" && stateHas(state, ptrRefToAddr(ref)) {
+					errs = append(errs, fmt.Errorf("output %s: reference %s didn't resolve: %s has no attribute %q", name, ref, ptrRefToAddr(ref), refAttribute(ref)))
+				}
+			}
 			state.Outputs = resolved
 		}
 		state.SensitiveOutputs = plan.SensitiveOutputs
@@ -369,6 +376,9 @@ func (e *Engine) applyChange(ctx context.Context, change *ir.ResourceChange, sta
 		mu.Lock()
 		resolvedProps := resolveReferences(props, state)
 		mu.Unlock()
+		if ref := unresolvedReference(resolvedProps); ref != "" {
+			return fmt.Errorf("%s: reference %s didn't resolve: its resource isn't in state or has no attribute %q", addr, ref, refAttribute(ref))
+		}
 		desiredJSON, _ = json.Marshal(resolvedProps)
 	} else if change.Prior != nil {
 		name = change.Prior.Name

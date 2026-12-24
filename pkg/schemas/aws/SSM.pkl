@@ -30,6 +30,9 @@ class Parameter extends Resource.Resource {
   /// Tags for the parameter.
   tags: Mapping<String, String>?
 
+  /// Masked wherever Picklr prints it.
+  sensitiveProperties = new Listing { when (parameterType == "SecureString") { "value" } }
+
   properties = new Mapping {
     ["parameter_name"] = parameterName
     ["parameter_type"] = parameterType

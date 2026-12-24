@@ -15,6 +15,9 @@ class EmailIdentity extends Resource.Resource {
   /// Tags for the email identity.
   tags: Mapping<String, String>?
 
+  /// Masked wherever Picklr prints it.
+  sensitiveProperties = new Listing { "dkim_signing_attributes" } // holds the private key
+
   properties = new Mapping {
     ["email_identity"] = emailIdentity
     ["dkim_signing_attributes"] =

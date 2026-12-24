@@ -129,12 +129,15 @@ new S3.Bucket {
 Plans print every property, so a password in the configuration would end up in terminal and CI logs. List secret properties in `sensitiveProperties` and Picklr prints `(sensitive value)` in their place in `plan` and `apply` output, `plan --json`, `show`, `state show`, the console and refresh's drift report:
 
 ```pkl
-new RDS.Instance {
-  name = "db"
-  masterUserPassword = read("env:DB_PASSWORD")
-  sensitiveProperties { "master_user_password" }
+new SSM.Parameter {
+  name = "endpoint"
+  parameterName = "/app/endpoint"
+  value = "internal.example.com"
+  sensitiveProperties { "value" }
 }
 ```
+
+The AWS schemas already mark their secrets: RDS instance and cluster and Redshift master passwords, Secrets Manager secret values, `SecureString` SSM parameter values and SES DKIM signing keys. `sensitiveProperties { ... }` adds to those; `sensitiveProperties = new Listing { ... }` replaces them.
 
 Use the property names the plan shows (the keys of `properties`). State records which properties are sensitive, so a value stays masked until a configuration that no longer lists it has been applied, and outputs of the same name (providers often echo inputs) are masked too. State itself holds the real values, as does a plan saved with `plan -o`, since apply needs them: protect both like any other secret.
 

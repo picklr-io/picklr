@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -103,7 +102,7 @@ func runGraph(cmd *cobra.Command, args []string) error {
 				doc.Edges = append(doc.Edges, graphEdge{From: addr, To: dep, Kind: dag.EdgeKind(addr, dep)})
 			}
 		}
-		data, err := json.MarshalIndent(doc, "", "  ")
+		data, err := marshalVersioned(doc)
 		if err != nil {
 			return err
 		}

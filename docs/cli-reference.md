@@ -398,12 +398,7 @@ Resources `main.pkl` configures (at the same address) are recorded with their co
 
 ## JSON Output
 
-All plan/apply/destroy commands support `--json` for structured output suitable for CI pipelines and tooling integration. The JSON output includes:
-
-- Plan changes with actions and property diffs
-- Summary counts (create, update, delete, replace, noop)
-- Resource state after apply
-- Outputs
+Most commands support `--json` for CI pipelines and tooling. Every object they print starts with `format_version`. [JSON output](json-output.md) describes each document and how the versions change.
 
 `apply --json` and `destroy --json` print one document with `status` (`succeeded`), `summary`, `resources` (the count in state) and `outputs`. When the run fails they still print one, with `status` `failed`, the `error`, and `changes`: each resource that completed or failed (`address`, `action`, `status`, `duration_ms`, `error`), so a pipeline can see what changed before the failure; `resources` and `outputs` describe the partial state that was written. The exit code is 1 and the error is also printed to stderr.
 

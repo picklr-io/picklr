@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -94,7 +93,7 @@ func runValidate(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			res.Error = err.Error()
 		}
-		data, _ := json.MarshalIndent(res, "", "  ")
+		data, _ := marshalVersioned(res)
 		fmt.Fprintln(cliOutput(), string(data))
 		if err != nil {
 			return &ExitCodeError{Code: 1}

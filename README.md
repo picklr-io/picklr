@@ -60,6 +60,7 @@ Schemas are bundled in the binary and imported through the `picklr:` scheme, for
 - [Providers](docs/providers.md)
 - [State management](docs/state-management.md) (local, S3 backend, locking, encryption)
 - [CI/CD and the GitHub Action](docs/ci-cd.md)
+- [JSON output](docs/json-output.md)
 - [Architecture](docs/architecture.md)
 
 Examples for every provider live in [`examples/`](examples/).

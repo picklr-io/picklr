@@ -214,6 +214,10 @@ A provider can be a plugin instead (see `docs/providers.md`, Provider Plugins, a
 
 All ANSI color goes through `colorize` (`internal/cli/helpers.go`); root's `PersistentPreRunE` sets `noColor` from `resolveColor` (`internal/cli/color.go`): `--no-color` or `NO_COLOR` off, `FORCE_COLOR` on, otherwise on only when stdout is a terminal.
 
+## JSON output
+
+JSON object documents go through `marshalVersioned` (`internal/cli/json_format.go`; `printJSON` uses it), which puts `format_version` (`jsonFormatVersion`) first; arrays and `output --json` are left alone. `ir.State` has snake_case json tags. Formats are documented in `docs/json-output.md`: bump the minor version when adding fields, the major one when removing or changing them.
+
 ## JSON events
 
 `apply`/`destroy --json-events` stream JSON lines through `eventStream` (`internal/cli/json_events.go`; `start`, `resource` per `engine.ApplyEvent`, `result`); `startJSONEvents` sets the command's `--json` flag for quiet output, and `renderApplyResultJSON` writes the `result` line while `jsonEvents` is set. A failed `--json` run prints `renderFailedResultJSON` (the `changeLog` the callback recorded).

@@ -65,7 +65,7 @@ outputs { ["version"] = settings.output("version") }
 	assert.Contains(t, out, "Data sources: 1")
 	assert.Contains(t, out, "# null_data.settings (data source)")
 	out = mustRun(t, dir, "show", "--json")
-	assert.Contains(t, out, `"Data": [`)
+	assert.Contains(t, out, `"data": [`)
 	console := exec.Command(picklrBin, "--no-color", "console")
 	console.Dir = dir
 	console.Stdin = strings.NewReader("state\nstate.data\ndata null_data.settings\ndata null_resource.app\nresource null_data.settings\nconfig.data\njson state.data\nexit\n")

@@ -330,7 +330,7 @@ func renderPlanSummary(plan *ir.Plan) {
 
 // renderPlanJSON outputs the plan as structured JSON.
 func renderPlanJSON(plan *ir.Plan, w io.Writer) error {
-	data, err := json.MarshalIndent(maskedPlan(plan), "", "  ")
+	data, err := marshalVersioned(maskedPlan(plan))
 	if err != nil {
 		return fmt.Errorf("failed to marshal plan: %w", err)
 	}
@@ -350,7 +350,7 @@ func renderApplyResultJSON(plan *ir.Plan, state *ir.State, w io.Writer) error {
 		"outputs":   maskValues(state.Outputs, state.SensitiveOutputs),
 		"resources": len(state.Resources),
 	}
-	data, err := json.MarshalIndent(result, "", "  ")
+	data, err := marshalVersioned(result)
 	if err != nil {
 		return fmt.Errorf("failed to marshal result: %w", err)
 	}

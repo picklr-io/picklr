@@ -99,7 +99,7 @@ func runStateReplaceProvider(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	if !replaceProviderDryRun {
-		unlock, err := lockState(mgr)
+		unlock, err := lockState(cmd.Context(), mgr)
 		if err != nil {
 			return err
 		}

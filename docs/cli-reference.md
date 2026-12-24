@@ -105,7 +105,7 @@ When `--on-error continue` is set, Picklr will attempt to apply all independent 
 
 Apply and destroy save the state after each change they complete, not only at the end, so even a process that is killed outright (a lost CI runner, an out-of-memory kill) loses only the changes that were in progress. The lock it held is cleared by the next command, since its holder has exited (with a remote backend, use `picklr force-unlock`).
 
-Pressing Ctrl-C (or sending SIGTERM, as CI does when it cancels a job) during `apply` or `destroy` stops gracefully: no further change starts, the ones in progress finish, the changes made so far are written to state, the lock is released, and Picklr exits with code 1 saying the run was interrupted. Run the command again to make the rest. A second Ctrl-C cancels the changes in progress too, so their results may not be recorded in state; a third ends the process at once.
+Ctrl-C (or SIGTERM) stops any command at once while nothing is being changed: planning, refreshing, importing, or waiting for the lock (another process's lock is left alone). Pressing it (or sending SIGTERM, as CI does when it cancels a job) while `apply` or `destroy` is making changes stops gracefully: no further change starts, the ones in progress finish, the changes made so far are written to state, the lock is released, and Picklr exits with code 1 saying the run was interrupted. Run the command again to make the rest. A second Ctrl-C cancels the changes in progress too, so their results may not be recorded in state; a third ends the process at once.
 
 ### `picklr destroy`
 

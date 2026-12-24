@@ -171,7 +171,7 @@ func runMigrate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	if !migrateDryRun {
-		unlock, err := lockState(stateMgr)
+		unlock, err := lockState(cmd.Context(), stateMgr)
 		if err != nil {
 			return err
 		}

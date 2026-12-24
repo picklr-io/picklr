@@ -90,7 +90,7 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 	eng.Parallelism = destroyParallelism
 
 	// 2. Lock state
-	unlock, err := lockState(stateMgr)
+	unlock, err := lockState(cmd.Context(), stateMgr)
 	if err != nil {
 		return err
 	}
@@ -203,7 +203,9 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 	}
 
 	saveAsYouGo(ctx, eng, stateMgr, currentState.Serial+1)
+	doneChanging := makingChanges()
 	newState, err := eng.ApplyPlanWithCallback(ctx, plan, currentState, auditCallback(plan, callback))
+	doneChanging()
 	if err != nil {
 		// The resources that were changed are in currentState: a new serial
 		// marks plans saved before this run stale, so they can't redo them.
@@ -226,7 +228,7 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 	}
 
 	// 8. Write state
-	if err := stateMgr.Write(ctx, newState); err != nil {
+	if err := stateMgr.Write(context.WithoutCancel(ctx), newState); err != nil { // even after an interrupt
 		return fmt.Errorf("failed to write state: %w", err)
 	}
 

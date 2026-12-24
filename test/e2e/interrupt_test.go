@@ -3,11 +3,13 @@ package e2e
 import (
 	"bufio"
 	"bytes"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -137,4 +139,57 @@ func TestKilledApplyKeepsCompletedChanges(t *testing.T) {
 	out := mustRun(t, dir, "apply", "--auto-approve")
 	assert.Contains(t, out, "2 added")
 	assert.NotContains(t, out, "null_resource.fast: Creating")
+}
+
+// TestInterruptLockWait checks that Ctrl-C stops a command waiting for the
+// lock at once.
+func TestInterruptLockWait(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	writeConfig(t, dir, fmt.Sprintf(nullConfig, "v1"))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".picklr", "state.pkl.lock"),
+		[]byte(fmt.Sprintf("id=held\npid=%d\nhost=%s\n", os.Getpid(), hostname(t))), 0o600))
+
+	cmd := exec.Command(picklrBin, "--no-color", "apply", "--auto-approve", "--lock-timeout", "1m")
+	cmd.Dir = dir
+	out := &syncBuffer{}
+	cmd.Stdout, cmd.Stderr = out, out
+	require.NoError(t, cmd.Start())
+	deadline := time.Now().Add(20 * time.Second)
+	for !strings.Contains(out.String(), "waiting up to") && time.Now().Before(deadline) {
+		time.Sleep(50 * time.Millisecond)
+	}
+	require.Contains(t, out.String(), "waiting up to")
+	sent := time.Now()
+	require.NoError(t, cmd.Process.Signal(syscall.SIGINT))
+	require.Error(t, cmd.Wait())
+	assert.Less(t, time.Since(sent), 3*time.Second)
+	assert.Contains(t, out.String(), "Interrupted.")
+	assert.Contains(t, out.String(), "stopped waiting for the state lock")
+	assert.FileExists(t, filepath.Join(dir, ".picklr", "state.pkl.lock"), "another process's lock is left alone")
+}
+
+func hostname(t *testing.T) string {
+	t.Helper()
+	h, err := os.Hostname()
+	require.NoError(t, err)
+	return h
+}
+
+// syncBuffer is a bytes.Buffer safe to read while a process writes to it.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }

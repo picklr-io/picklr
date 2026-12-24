@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"github.com/picklr-io/picklr/internal/logging"
 
 	"errors"
@@ -23,10 +24,11 @@ var lockEnabled = true
 var lockRetryInterval = time.Second
 
 // lockState takes the state lock, retrying while another process holds it
-// until lockTimeout has passed, and returns the function that releases it.
+// until lockTimeout has passed or ctx is done (an interrupt), and returns
+// the function that releases it.
 // With --lock=false it takes nothing and the release does nothing, so a
 // lock another process holds is left alone.
-func lockState(b state.Backend) (unlock func() error, err error) {
+func lockState(ctx context.Context, b state.Backend) (unlock func() error, err error) {
 	if !lockEnabled {
 		warnLockDisabled()
 		return func() error { return nil }, nil
@@ -56,7 +58,11 @@ func lockState(b state.Backend) (unlock func() error, err error) {
 		if left := time.Until(deadline); left < wait {
 			wait = left
 		}
-		time.Sleep(wait)
+		select {
+		case <-ctx.Done():
+			return nil, fmt.Errorf("stopped waiting for the state lock: %w", ctx.Err())
+		case <-time.After(wait):
+		}
 	}
 }
 

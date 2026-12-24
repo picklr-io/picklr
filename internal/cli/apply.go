@@ -142,7 +142,7 @@ func runApply(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	unlock, err := lockState(stateMgr)
+	unlock, err := lockState(cmd.Context(), stateMgr)
 	if err != nil {
 		return err
 	}
@@ -357,7 +357,9 @@ func runApply(cmd *cobra.Command, args []string) error {
 	}
 
 	saveAsYouGo(ctx, eng, stateMgr, currentState.Serial+1)
+	doneChanging := makingChanges()
 	newState, err := eng.ApplyPlanWithCallback(ctx, plan, currentState, auditCallback(plan, callback))
+	doneChanging()
 	if err != nil {
 		// Write partial state on failure so successful changes aren't lost
 		// The resources that were changed are in currentState: a new serial
@@ -381,7 +383,7 @@ func runApply(cmd *cobra.Command, args []string) error {
 	}
 
 	// 6. Persist state
-	if err := stateMgr.Write(ctx, newState); err != nil {
+	if err := stateMgr.Write(context.WithoutCancel(ctx), newState); err != nil { // even after an interrupt
 		return fmt.Errorf("failed to write state: %w", err)
 	}
 

@@ -73,7 +73,7 @@ func unresolvedReference(v any) string {
 // references to it aren't checked; apply refuses any that still don't
 // resolve. Resources outside a targeted plan, and outputs in one, are
 // skipped.
-func checkPlanReferences(plan *ir.Plan, cfg *ir.Config, state map[string]*ir.ResourceState, targeted bool) error {
+func checkPlanReferences(plan *ir.Plan, cfg *ir.Config, state map[string]*ir.ResourceState, data map[string]*ir.ResourceState, targeted bool) error {
 	pending := map[string]bool{}
 	inPlan := map[string]bool{}
 	for _, c := range plan.Changes {
@@ -87,7 +87,12 @@ func checkPlanReferences(plan *ir.Plan, cfg *ir.Config, state map[string]*ir.Res
 		if !inPlan[addr] && state[addr] == nil {
 			continue
 		}
-		if err := checkReferences(addr, res.Properties, state, pending); err != nil {
+		// References to data sources were checked when they were read.
+		props, err := substituteData(normalizeValue(res.Properties), data)
+		if err != nil {
+			return err
+		}
+		if err := checkReferences(addr, props, state, pending); err != nil {
 			return err
 		}
 	}

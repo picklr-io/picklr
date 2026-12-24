@@ -73,7 +73,7 @@ func (x PlanResponse_Action) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PlanResponse_Action.Descriptor instead.
 func (PlanResponse_Action) EnumDescriptor() ([]byte, []int) {
-	return file_proto_provider_provider_proto_rawDescGZIP(), []int{5, 0}
+	return file_proto_provider_provider_proto_rawDescGZIP(), []int{7, 0}
 }
 
 type Diagnostic_Severity int32
@@ -119,7 +119,113 @@ func (x Diagnostic_Severity) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Diagnostic_Severity.Descriptor instead.
 func (Diagnostic_Severity) EnumDescriptor() ([]byte, []int) {
-	return file_proto_provider_provider_proto_rawDescGZIP(), []int{12, 0}
+	return file_proto_provider_provider_proto_rawDescGZIP(), []int{14, 0}
+}
+
+type ReadDataRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Type  string                 `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
+	// The data source's configuration, with references resolved.
+	ConfigJson    []byte `protobuf:"bytes,2,opt,name=config_json,json=configJson,proto3" json:"config_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadDataRequest) Reset() {
+	*x = ReadDataRequest{}
+	mi := &file_proto_provider_provider_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadDataRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadDataRequest) ProtoMessage() {}
+
+func (x *ReadDataRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_provider_provider_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadDataRequest.ProtoReflect.Descriptor instead.
+func (*ReadDataRequest) Descriptor() ([]byte, []int) {
+	return file_proto_provider_provider_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ReadDataRequest) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *ReadDataRequest) GetConfigJson() []byte {
+	if x != nil {
+		return x.ConfigJson
+	}
+	return nil
+}
+
+type ReadDataResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The attributes the lookup found.
+	StateJson     []byte        `protobuf:"bytes,1,opt,name=state_json,json=stateJson,proto3" json:"state_json,omitempty"`
+	Diagnostics   []*Diagnostic `protobuf:"bytes,2,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadDataResponse) Reset() {
+	*x = ReadDataResponse{}
+	mi := &file_proto_provider_provider_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadDataResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadDataResponse) ProtoMessage() {}
+
+func (x *ReadDataResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_provider_provider_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadDataResponse.ProtoReflect.Descriptor instead.
+func (*ReadDataResponse) Descriptor() ([]byte, []int) {
+	return file_proto_provider_provider_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ReadDataResponse) GetStateJson() []byte {
+	if x != nil {
+		return x.StateJson
+	}
+	return nil
+}
+
+func (x *ReadDataResponse) GetDiagnostics() []*Diagnostic {
+	if x != nil {
+		return x.Diagnostics
+	}
+	return nil
 }
 
 type GetSchemaRequest struct {
@@ -130,7 +236,7 @@ type GetSchemaRequest struct {
 
 func (x *GetSchemaRequest) Reset() {
 	*x = GetSchemaRequest{}
-	mi := &file_proto_provider_provider_proto_msgTypes[0]
+	mi := &file_proto_provider_provider_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -142,7 +248,7 @@ func (x *GetSchemaRequest) String() string {
 func (*GetSchemaRequest) ProtoMessage() {}
 
 func (x *GetSchemaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_provider_provider_proto_msgTypes[0]
+	mi := &file_proto_provider_provider_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -155,7 +261,7 @@ func (x *GetSchemaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSchemaRequest.ProtoReflect.Descriptor instead.
 func (*GetSchemaRequest) Descriptor() ([]byte, []int) {
-	return file_proto_provider_provider_proto_rawDescGZIP(), []int{0}
+	return file_proto_provider_provider_proto_rawDescGZIP(), []int{2}
 }
 
 type GetSchemaResponse struct {
@@ -169,7 +275,7 @@ type GetSchemaResponse struct {
 
 func (x *GetSchemaResponse) Reset() {
 	*x = GetSchemaResponse{}
-	mi := &file_proto_provider_provider_proto_msgTypes[1]
+	mi := &file_proto_provider_provider_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -181,7 +287,7 @@ func (x *GetSchemaResponse) String() string {
 func (*GetSchemaResponse) ProtoMessage() {}
 
 func (x *GetSchemaResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_provider_provider_proto_msgTypes[1]
+	mi := &file_proto_provider_provider_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -194,7 +300,7 @@ func (x *GetSchemaResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSchemaResponse.ProtoReflect.Descriptor instead.
 func (*GetSchemaResponse) Descriptor() ([]byte, []int) {
-	return file_proto_provider_provider_proto_rawDescGZIP(), []int{1}
+	return file_proto_provider_provider_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GetSchemaResponse) GetPklSchema() string {
@@ -220,7 +326,7 @@ type ConfigureRequest struct {
 
 func (x *ConfigureRequest) Reset() {
 	*x = ConfigureRequest{}
-	mi := &file_proto_provider_provider_proto_msgTypes[2]
+	mi := &file_proto_provider_provider_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -232,7 +338,7 @@ func (x *ConfigureRequest) String() string {
 func (*ConfigureRequest) ProtoMessage() {}
 
 func (x *ConfigureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_provider_provider_proto_msgTypes[2]
+	mi := &file_proto_provider_provider_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -245,7 +351,7 @@ func (x *ConfigureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureRequest.ProtoReflect.Descriptor instead.
 func (*ConfigureRequest) Descriptor() ([]byte, []int) {
-	return file_proto_provider_provider_proto_rawDescGZIP(), []int{2}
+	return file_proto_provider_provider_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ConfigureRequest) GetConfigJson() []byte {
@@ -264,7 +370,7 @@ type ConfigureResponse struct {
 
 func (x *ConfigureResponse) Reset() {
 	*x = ConfigureResponse{}
-	mi := &file_proto_provider_provider_proto_msgTypes[3]
+	mi := &file_proto_provider_provider_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -276,7 +382,7 @@ func (x *ConfigureResponse) String() string {
 func (*ConfigureResponse) ProtoMessage() {}
 
 func (x *ConfigureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_provider_provider_proto_msgTypes[3]
+	mi := &file_proto_provider_provider_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -289,7 +395,7 @@ func (x *ConfigureResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureResponse.ProtoReflect.Descriptor instead.
 func (*ConfigureResponse) Descriptor() ([]byte, []int) {
-	return file_proto_provider_provider_proto_rawDescGZIP(), []int{3}
+	return file_proto_provider_provider_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ConfigureResponse) GetDiagnostics() []*Diagnostic {
@@ -314,7 +420,7 @@ type PlanRequest struct {
 
 func (x *PlanRequest) Reset() {
 	*x = PlanRequest{}
-	mi := &file_proto_provider_provider_proto_msgTypes[4]
+	mi := &file_proto_provider_provider_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -326,7 +432,7 @@ func (x *PlanRequest) String() string {
 func (*PlanRequest) ProtoMessage() {}
 
 func (x *PlanRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_provider_provider_proto_msgTypes[4]
+	mi := &file_proto_provider_provider_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -339,7 +445,7 @@ func (x *PlanRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanRequest.ProtoReflect.Descriptor instead.
 func (*PlanRequest) Descriptor() ([]byte, []int) {
-	return file_proto_provider_provider_proto_rawDescGZIP(), []int{4}
+	return file_proto_provider_provider_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *PlanRequest) GetType() string {
@@ -391,7 +497,7 @@ type PlanResponse struct {
 
 func (x *PlanResponse) Reset() {
 	*x = PlanResponse{}
-	mi := &file_proto_provider_provider_proto_msgTypes[5]
+	mi := &file_proto_provider_provider_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -403,7 +509,7 @@ func (x *PlanResponse) String() string {
 func (*PlanResponse) ProtoMessage() {}
 
 func (x *PlanResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_provider_provider_proto_msgTypes[5]
+	mi := &file_proto_provider_provider_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -416,7 +522,7 @@ func (x *PlanResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanResponse.ProtoReflect.Descriptor instead.
 func (*PlanResponse) Descriptor() ([]byte, []int) {
-	return file_proto_provider_provider_proto_rawDescGZIP(), []int{5}
+	return file_proto_provider_provider_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *PlanResponse) GetAction() PlanResponse_Action {
@@ -467,7 +573,7 @@ type ApplyRequest struct {
 
 func (x *ApplyRequest) Reset() {
 	*x = ApplyRequest{}
-	mi := &file_proto_provider_provider_proto_msgTypes[6]
+	mi := &file_proto_provider_provider_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -479,7 +585,7 @@ func (x *ApplyRequest) String() string {
 func (*ApplyRequest) ProtoMessage() {}
 
 func (x *ApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_provider_provider_proto_msgTypes[6]
+	mi := &file_proto_provider_provider_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -492,7 +598,7 @@ func (x *ApplyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyRequest.ProtoReflect.Descriptor instead.
 func (*ApplyRequest) Descriptor() ([]byte, []int) {
-	return file_proto_provider_provider_proto_rawDescGZIP(), []int{6}
+	return file_proto_provider_provider_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ApplyRequest) GetType() string {
@@ -540,7 +646,7 @@ type ApplyResponse struct {
 
 func (x *ApplyResponse) Reset() {
 	*x = ApplyResponse{}
-	mi := &file_proto_provider_provider_proto_msgTypes[7]
+	mi := &file_proto_provider_provider_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -552,7 +658,7 @@ func (x *ApplyResponse) String() string {
 func (*ApplyResponse) ProtoMessage() {}
 
 func (x *ApplyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_provider_provider_proto_msgTypes[7]
+	mi := &file_proto_provider_provider_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -565,7 +671,7 @@ func (x *ApplyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyResponse.ProtoReflect.Descriptor instead.
 func (*ApplyResponse) Descriptor() ([]byte, []int) {
-	return file_proto_provider_provider_proto_rawDescGZIP(), []int{7}
+	return file_proto_provider_provider_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ApplyResponse) GetNewStateJson() []byte {
@@ -595,7 +701,7 @@ type ReadRequest struct {
 
 func (x *ReadRequest) Reset() {
 	*x = ReadRequest{}
-	mi := &file_proto_provider_provider_proto_msgTypes[8]
+	mi := &file_proto_provider_provider_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -607,7 +713,7 @@ func (x *ReadRequest) String() string {
 func (*ReadRequest) ProtoMessage() {}
 
 func (x *ReadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_provider_provider_proto_msgTypes[8]
+	mi := &file_proto_provider_provider_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -620,7 +726,7 @@ func (x *ReadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadRequest.ProtoReflect.Descriptor instead.
 func (*ReadRequest) Descriptor() ([]byte, []int) {
-	return file_proto_provider_provider_proto_rawDescGZIP(), []int{8}
+	return file_proto_provider_provider_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ReadRequest) GetType() string {
@@ -666,7 +772,7 @@ type ReadResponse struct {
 
 func (x *ReadResponse) Reset() {
 	*x = ReadResponse{}
-	mi := &file_proto_provider_provider_proto_msgTypes[9]
+	mi := &file_proto_provider_provider_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -678,7 +784,7 @@ func (x *ReadResponse) String() string {
 func (*ReadResponse) ProtoMessage() {}
 
 func (x *ReadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_provider_provider_proto_msgTypes[9]
+	mi := &file_proto_provider_provider_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -691,7 +797,7 @@ func (x *ReadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadResponse.ProtoReflect.Descriptor instead.
 func (*ReadResponse) Descriptor() ([]byte, []int) {
-	return file_proto_provider_provider_proto_rawDescGZIP(), []int{9}
+	return file_proto_provider_provider_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ReadResponse) GetNewStateJson() []byte {
@@ -733,7 +839,7 @@ type DeleteRequest struct {
 
 func (x *DeleteRequest) Reset() {
 	*x = DeleteRequest{}
-	mi := &file_proto_provider_provider_proto_msgTypes[10]
+	mi := &file_proto_provider_provider_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -745,7 +851,7 @@ func (x *DeleteRequest) String() string {
 func (*DeleteRequest) ProtoMessage() {}
 
 func (x *DeleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_provider_provider_proto_msgTypes[10]
+	mi := &file_proto_provider_provider_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -758,7 +864,7 @@ func (x *DeleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRequest) Descriptor() ([]byte, []int) {
-	return file_proto_provider_provider_proto_rawDescGZIP(), []int{10}
+	return file_proto_provider_provider_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DeleteRequest) GetType() string {
@@ -791,7 +897,7 @@ type DeleteResponse struct {
 
 func (x *DeleteResponse) Reset() {
 	*x = DeleteResponse{}
-	mi := &file_proto_provider_provider_proto_msgTypes[11]
+	mi := &file_proto_provider_provider_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -803,7 +909,7 @@ func (x *DeleteResponse) String() string {
 func (*DeleteResponse) ProtoMessage() {}
 
 func (x *DeleteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_provider_provider_proto_msgTypes[11]
+	mi := &file_proto_provider_provider_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -816,7 +922,7 @@ func (x *DeleteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteResponse.ProtoReflect.Descriptor instead.
 func (*DeleteResponse) Descriptor() ([]byte, []int) {
-	return file_proto_provider_provider_proto_rawDescGZIP(), []int{11}
+	return file_proto_provider_provider_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *DeleteResponse) GetDiagnostics() []*Diagnostic {
@@ -837,7 +943,7 @@ type Diagnostic struct {
 
 func (x *Diagnostic) Reset() {
 	*x = Diagnostic{}
-	mi := &file_proto_provider_provider_proto_msgTypes[12]
+	mi := &file_proto_provider_provider_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -849,7 +955,7 @@ func (x *Diagnostic) String() string {
 func (*Diagnostic) ProtoMessage() {}
 
 func (x *Diagnostic) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_provider_provider_proto_msgTypes[12]
+	mi := &file_proto_provider_provider_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -862,7 +968,7 @@ func (x *Diagnostic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Diagnostic.ProtoReflect.Descriptor instead.
 func (*Diagnostic) Descriptor() ([]byte, []int) {
-	return file_proto_provider_provider_proto_rawDescGZIP(), []int{12}
+	return file_proto_provider_provider_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Diagnostic) GetSeverity() Diagnostic_Severity {
@@ -890,7 +996,15 @@ var File_proto_provider_provider_proto protoreflect.FileDescriptor
 
 const file_proto_provider_provider_proto_rawDesc = "" +
 	"\n" +
-	"\x1dproto/provider/provider.proto\x12\x0fpicklr.provider\"\x12\n" +
+	"\x1dproto/provider/provider.proto\x12\x0fpicklr.provider\"F\n" +
+	"\x0fReadDataRequest\x12\x12\n" +
+	"\x04type\x18\x01 \x01(\tR\x04type\x12\x1f\n" +
+	"\vconfig_json\x18\x02 \x01(\fR\n" +
+	"configJson\"p\n" +
+	"\x10ReadDataResponse\x12\x1d\n" +
+	"\n" +
+	"state_json\x18\x01 \x01(\fR\tstateJson\x12=\n" +
+	"\vdiagnostics\x18\x02 \x03(\v2\x1b.picklr.provider.DiagnosticR\vdiagnostics\"\x12\n" +
 	"\x10GetSchemaRequest\"S\n" +
 	"\x11GetSchemaResponse\x12\x1d\n" +
 	"\n" +
@@ -955,14 +1069,15 @@ const file_proto_provider_provider_proto_rawDesc = "" +
 	"\x06detail\x18\x03 \x01(\tR\x06detail\"\"\n" +
 	"\bSeverity\x12\t\n" +
 	"\x05ERROR\x10\x00\x12\v\n" +
-	"\aWARNING\x10\x012\xcf\x03\n" +
+	"\aWARNING\x10\x012\xa0\x04\n" +
 	"\bProvider\x12R\n" +
 	"\tGetSchema\x12!.picklr.provider.GetSchemaRequest\x1a\".picklr.provider.GetSchemaResponse\x12R\n" +
 	"\tConfigure\x12!.picklr.provider.ConfigureRequest\x1a\".picklr.provider.ConfigureResponse\x12C\n" +
 	"\x04Plan\x12\x1c.picklr.provider.PlanRequest\x1a\x1d.picklr.provider.PlanResponse\x12F\n" +
 	"\x05Apply\x12\x1d.picklr.provider.ApplyRequest\x1a\x1e.picklr.provider.ApplyResponse\x12C\n" +
 	"\x04Read\x12\x1c.picklr.provider.ReadRequest\x1a\x1d.picklr.provider.ReadResponse\x12I\n" +
-	"\x06Delete\x12\x1e.picklr.provider.DeleteRequest\x1a\x1f.picklr.provider.DeleteResponseB0Z.github.com/picklr-io/picklr/pkg/proto/providerb\x06proto3"
+	"\x06Delete\x12\x1e.picklr.provider.DeleteRequest\x1a\x1f.picklr.provider.DeleteResponse\x12O\n" +
+	"\bReadData\x12 .picklr.provider.ReadDataRequest\x1a!.picklr.provider.ReadDataResponseB0Z.github.com/picklr-io/picklr/pkg/proto/providerb\x06proto3"
 
 var (
 	file_proto_provider_provider_proto_rawDescOnce sync.Once
@@ -977,49 +1092,54 @@ func file_proto_provider_provider_proto_rawDescGZIP() []byte {
 }
 
 var file_proto_provider_provider_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_proto_provider_provider_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_proto_provider_provider_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_proto_provider_provider_proto_goTypes = []any{
 	(PlanResponse_Action)(0),  // 0: picklr.provider.PlanResponse.Action
 	(Diagnostic_Severity)(0),  // 1: picklr.provider.Diagnostic.Severity
-	(*GetSchemaRequest)(nil),  // 2: picklr.provider.GetSchemaRequest
-	(*GetSchemaResponse)(nil), // 3: picklr.provider.GetSchemaResponse
-	(*ConfigureRequest)(nil),  // 4: picklr.provider.ConfigureRequest
-	(*ConfigureResponse)(nil), // 5: picklr.provider.ConfigureResponse
-	(*PlanRequest)(nil),       // 6: picklr.provider.PlanRequest
-	(*PlanResponse)(nil),      // 7: picklr.provider.PlanResponse
-	(*ApplyRequest)(nil),      // 8: picklr.provider.ApplyRequest
-	(*ApplyResponse)(nil),     // 9: picklr.provider.ApplyResponse
-	(*ReadRequest)(nil),       // 10: picklr.provider.ReadRequest
-	(*ReadResponse)(nil),      // 11: picklr.provider.ReadResponse
-	(*DeleteRequest)(nil),     // 12: picklr.provider.DeleteRequest
-	(*DeleteResponse)(nil),    // 13: picklr.provider.DeleteResponse
-	(*Diagnostic)(nil),        // 14: picklr.provider.Diagnostic
+	(*ReadDataRequest)(nil),   // 2: picklr.provider.ReadDataRequest
+	(*ReadDataResponse)(nil),  // 3: picklr.provider.ReadDataResponse
+	(*GetSchemaRequest)(nil),  // 4: picklr.provider.GetSchemaRequest
+	(*GetSchemaResponse)(nil), // 5: picklr.provider.GetSchemaResponse
+	(*ConfigureRequest)(nil),  // 6: picklr.provider.ConfigureRequest
+	(*ConfigureResponse)(nil), // 7: picklr.provider.ConfigureResponse
+	(*PlanRequest)(nil),       // 8: picklr.provider.PlanRequest
+	(*PlanResponse)(nil),      // 9: picklr.provider.PlanResponse
+	(*ApplyRequest)(nil),      // 10: picklr.provider.ApplyRequest
+	(*ApplyResponse)(nil),     // 11: picklr.provider.ApplyResponse
+	(*ReadRequest)(nil),       // 12: picklr.provider.ReadRequest
+	(*ReadResponse)(nil),      // 13: picklr.provider.ReadResponse
+	(*DeleteRequest)(nil),     // 14: picklr.provider.DeleteRequest
+	(*DeleteResponse)(nil),    // 15: picklr.provider.DeleteResponse
+	(*Diagnostic)(nil),        // 16: picklr.provider.Diagnostic
 }
 var file_proto_provider_provider_proto_depIdxs = []int32{
-	14, // 0: picklr.provider.ConfigureResponse.diagnostics:type_name -> picklr.provider.Diagnostic
-	0,  // 1: picklr.provider.PlanResponse.action:type_name -> picklr.provider.PlanResponse.Action
-	14, // 2: picklr.provider.PlanResponse.diagnostics:type_name -> picklr.provider.Diagnostic
-	14, // 3: picklr.provider.ApplyResponse.diagnostics:type_name -> picklr.provider.Diagnostic
-	14, // 4: picklr.provider.ReadResponse.diagnostics:type_name -> picklr.provider.Diagnostic
-	14, // 5: picklr.provider.DeleteResponse.diagnostics:type_name -> picklr.provider.Diagnostic
-	1,  // 6: picklr.provider.Diagnostic.severity:type_name -> picklr.provider.Diagnostic.Severity
-	2,  // 7: picklr.provider.Provider.GetSchema:input_type -> picklr.provider.GetSchemaRequest
-	4,  // 8: picklr.provider.Provider.Configure:input_type -> picklr.provider.ConfigureRequest
-	6,  // 9: picklr.provider.Provider.Plan:input_type -> picklr.provider.PlanRequest
-	8,  // 10: picklr.provider.Provider.Apply:input_type -> picklr.provider.ApplyRequest
-	10, // 11: picklr.provider.Provider.Read:input_type -> picklr.provider.ReadRequest
-	12, // 12: picklr.provider.Provider.Delete:input_type -> picklr.provider.DeleteRequest
-	3,  // 13: picklr.provider.Provider.GetSchema:output_type -> picklr.provider.GetSchemaResponse
-	5,  // 14: picklr.provider.Provider.Configure:output_type -> picklr.provider.ConfigureResponse
-	7,  // 15: picklr.provider.Provider.Plan:output_type -> picklr.provider.PlanResponse
-	9,  // 16: picklr.provider.Provider.Apply:output_type -> picklr.provider.ApplyResponse
-	11, // 17: picklr.provider.Provider.Read:output_type -> picklr.provider.ReadResponse
-	13, // 18: picklr.provider.Provider.Delete:output_type -> picklr.provider.DeleteResponse
-	13, // [13:19] is the sub-list for method output_type
-	7,  // [7:13] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	16, // 0: picklr.provider.ReadDataResponse.diagnostics:type_name -> picklr.provider.Diagnostic
+	16, // 1: picklr.provider.ConfigureResponse.diagnostics:type_name -> picklr.provider.Diagnostic
+	0,  // 2: picklr.provider.PlanResponse.action:type_name -> picklr.provider.PlanResponse.Action
+	16, // 3: picklr.provider.PlanResponse.diagnostics:type_name -> picklr.provider.Diagnostic
+	16, // 4: picklr.provider.ApplyResponse.diagnostics:type_name -> picklr.provider.Diagnostic
+	16, // 5: picklr.provider.ReadResponse.diagnostics:type_name -> picklr.provider.Diagnostic
+	16, // 6: picklr.provider.DeleteResponse.diagnostics:type_name -> picklr.provider.Diagnostic
+	1,  // 7: picklr.provider.Diagnostic.severity:type_name -> picklr.provider.Diagnostic.Severity
+	4,  // 8: picklr.provider.Provider.GetSchema:input_type -> picklr.provider.GetSchemaRequest
+	6,  // 9: picklr.provider.Provider.Configure:input_type -> picklr.provider.ConfigureRequest
+	8,  // 10: picklr.provider.Provider.Plan:input_type -> picklr.provider.PlanRequest
+	10, // 11: picklr.provider.Provider.Apply:input_type -> picklr.provider.ApplyRequest
+	12, // 12: picklr.provider.Provider.Read:input_type -> picklr.provider.ReadRequest
+	14, // 13: picklr.provider.Provider.Delete:input_type -> picklr.provider.DeleteRequest
+	2,  // 14: picklr.provider.Provider.ReadData:input_type -> picklr.provider.ReadDataRequest
+	5,  // 15: picklr.provider.Provider.GetSchema:output_type -> picklr.provider.GetSchemaResponse
+	7,  // 16: picklr.provider.Provider.Configure:output_type -> picklr.provider.ConfigureResponse
+	9,  // 17: picklr.provider.Provider.Plan:output_type -> picklr.provider.PlanResponse
+	11, // 18: picklr.provider.Provider.Apply:output_type -> picklr.provider.ApplyResponse
+	13, // 19: picklr.provider.Provider.Read:output_type -> picklr.provider.ReadResponse
+	15, // 20: picklr.provider.Provider.Delete:output_type -> picklr.provider.DeleteResponse
+	3,  // 21: picklr.provider.Provider.ReadData:output_type -> picklr.provider.ReadDataResponse
+	15, // [15:22] is the sub-list for method output_type
+	8,  // [8:15] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_proto_provider_provider_proto_init() }
@@ -1033,7 +1153,7 @@ func file_proto_provider_provider_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_provider_provider_proto_rawDesc), len(file_proto_provider_provider_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   13,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

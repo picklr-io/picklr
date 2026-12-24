@@ -25,6 +25,7 @@ const (
 	Provider_Apply_FullMethodName     = "/picklr.provider.Provider/Apply"
 	Provider_Read_FullMethodName      = "/picklr.provider.Provider/Read"
 	Provider_Delete_FullMethodName    = "/picklr.provider.Provider/Delete"
+	Provider_ReadData_FullMethodName  = "/picklr.provider.Provider/ReadData"
 )
 
 // ProviderClient is the client API for Provider service.
@@ -42,6 +43,8 @@ type ProviderClient interface {
 	Apply(ctx context.Context, in *ApplyRequest, opts ...grpc.CallOption) (*ApplyResponse, error)
 	Read(ctx context.Context, in *ReadRequest, opts ...grpc.CallOption) (*ReadResponse, error)
 	Delete(ctx context.Context, in *DeleteRequest, opts ...grpc.CallOption) (*DeleteResponse, error)
+	// Data sources: read-only lookups of existing infrastructure.
+	ReadData(ctx context.Context, in *ReadDataRequest, opts ...grpc.CallOption) (*ReadDataResponse, error)
 }
 
 type providerClient struct {
@@ -112,6 +115,16 @@ func (c *providerClient) Delete(ctx context.Context, in *DeleteRequest, opts ...
 	return out, nil
 }
 
+func (c *providerClient) ReadData(ctx context.Context, in *ReadDataRequest, opts ...grpc.CallOption) (*ReadDataResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReadDataResponse)
+	err := c.cc.Invoke(ctx, Provider_ReadData_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ProviderServer is the server API for Provider service.
 // All implementations must embed UnimplementedProviderServer
 // for forward compatibility.
@@ -127,6 +140,8 @@ type ProviderServer interface {
 	Apply(context.Context, *ApplyRequest) (*ApplyResponse, error)
 	Read(context.Context, *ReadRequest) (*ReadResponse, error)
 	Delete(context.Context, *DeleteRequest) (*DeleteResponse, error)
+	// Data sources: read-only lookups of existing infrastructure.
+	ReadData(context.Context, *ReadDataRequest) (*ReadDataResponse, error)
 	mustEmbedUnimplementedProviderServer()
 }
 
@@ -154,6 +169,9 @@ func (UnimplementedProviderServer) Read(context.Context, *ReadRequest) (*ReadRes
 }
 func (UnimplementedProviderServer) Delete(context.Context, *DeleteRequest) (*DeleteResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Delete not implemented")
+}
+func (UnimplementedProviderServer) ReadData(context.Context, *ReadDataRequest) (*ReadDataResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReadData not implemented")
 }
 func (UnimplementedProviderServer) mustEmbedUnimplementedProviderServer() {}
 func (UnimplementedProviderServer) testEmbeddedByValue()                  {}
@@ -284,6 +302,24 @@ func _Provider_Delete_Handler(srv interface{}, ctx context.Context, dec func(int
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Provider_ReadData_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReadDataRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProviderServer).ReadData(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Provider_ReadData_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProviderServer).ReadData(ctx, req.(*ReadDataRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Provider_ServiceDesc is the grpc.ServiceDesc for Provider service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -314,6 +350,10 @@ var Provider_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Delete",
 			Handler:    _Provider_Delete_Handler,
+		},
+		{
+			MethodName: "ReadData",
+			Handler:    _Provider_ReadData_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

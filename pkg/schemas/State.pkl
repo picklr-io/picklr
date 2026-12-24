@@ -6,6 +6,9 @@ version: Int = 1
 serial: Int
 lineage: String
 resources: Listing<ResourceState> = new {}
+
+/// What each data source read at the last apply
+data: Listing<ResourceState>?
 outputs: Mapping<String, Any>?
 
 /// Outputs whose values are masked wherever Picklr prints them.

@@ -6,6 +6,8 @@ type State struct {
 	Serial    int              `pkl:"serial"`
 	Lineage   string           `pkl:"lineage"`
 	Resources []*ResourceState `pkl:"resources"`
+	// Data holds what each data source read at the last apply.
+	Data      []*ResourceState `pkl:"data"`
 	Outputs   map[string]any   `pkl:"outputs"`
 	Providers map[string]any   `pkl:"providers"`
 	// SensitiveOutputs names outputs whose values are masked in output.

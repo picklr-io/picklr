@@ -132,3 +132,28 @@ func equal(a, b map[string]string) bool {
 	}
 	return true
 }
+
+// ReadData reads a null_data source: its outputs are the values it is
+// given, each as an attribute and all together as "values".
+func (p *Provider) ReadData(ctx context.Context, req *pb.ReadDataRequest) (*pb.ReadDataResponse, error) {
+	if req.Type != "null_data" {
+		return nil, fmt.Errorf("unknown data source type %s", req.Type)
+	}
+	var cfg struct {
+		Values map[string]string `json:"values"`
+	}
+	if len(req.ConfigJson) > 0 {
+		if err := json.Unmarshal(req.ConfigJson, &cfg); err != nil {
+			return nil, fmt.Errorf("failed to parse config: %w", err)
+		}
+	}
+	out := map[string]any{"values": cfg.Values}
+	for k, v := range cfg.Values {
+		out[k] = v
+	}
+	data, err := json.Marshal(out)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ReadDataResponse{StateJson: data}, nil
+}

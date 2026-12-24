@@ -19,7 +19,7 @@ import (
 // loadRequiredProviders auto-loads all providers referenced by config resources.
 func loadRequiredProviders(registry *provider.Registry, cfg *ir.Config) error {
 	seen := make(map[string]bool)
-	for _, res := range cfg.Resources {
+	for _, res := range append(append([]*ir.Resource(nil), cfg.Resources...), cfg.Data...) {
 		if res.Provider != "" && !seen[res.Provider] {
 			seen[res.Provider] = true
 			if err := registry.LoadProvider(res.Provider); err != nil {

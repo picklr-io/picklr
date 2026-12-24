@@ -36,6 +36,30 @@ abstract class Resource {
   function output(attribute: String): String = "ptr://\(resourceType)/\(name)/\(attribute)"
 }
 
+/// Base class for data sources: lookups of existing infrastructure that
+/// Picklr reads but doesn't manage. List them under `data` in the
+/// configuration.
+abstract class Data {
+  /// The name of this data source. Must be unique among data sources of the same type.
+  name: String(!isEmpty)
+
+  /// The fully qualified data source type, for example "aws:Data.Vpc".
+  resourceType: String = let (cls = reflect.Class(this.getClass()))
+    "\(provider):\(cls.enclosingDeclaration.name.split(".").last).\(cls.name)"
+
+  /// Provider that reads this data source
+  provider: String
+
+  /// Explicit dependencies on other resources or data sources
+  dependsOn: Listing<String>?
+
+  /// The lookup's settings for the provider (mapped from typed fields)
+  properties: Mapping<String, Any> = new {}
+
+  /// Returns a pointer string to an attribute the lookup found.
+  function output(attribute: String): String = "ptr://\(resourceType)/\(name)/\(attribute)"
+}
+
 /// Control over how the resource is created, updated, and destroyed.
 class Lifecycle {
   /// Ensure the new resource is created before the old one is destroyed used for replacement.

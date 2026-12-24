@@ -2,8 +2,10 @@ package ir
 
 // Config represents the top-level configuration.
 type Config struct {
-	Resources []*Resource    `pkl:"resources"`
-	Outputs   map[string]any `pkl:"outputs"`
+	Resources []*Resource `pkl:"resources"`
+	// Data lists data sources: read-only lookups resources can reference.
+	Data    []*Resource    `pkl:"data"`
+	Outputs map[string]any `pkl:"outputs"`
 	// SensitiveOutputs names outputs whose values are masked in output.
 	SensitiveOutputs []string       `pkl:"sensitiveOutputs"`
 	Providers        map[string]any `pkl:"providers"`

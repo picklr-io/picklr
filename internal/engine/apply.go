@@ -92,6 +92,11 @@ func (e *Engine) ApplyPlanWithCallback(ctx context.Context, plan *ir.Plan, state
 		emit(ApplyEvent{Address: imp.Address(), Action: "IMPORT", Status: "completed"})
 	}
 
+	state.Data = nil
+	for _, d := range plan.Data {
+		state.Data = append(state.Data, dataState(d))
+	}
+
 	for _, p := range plan.Protect {
 		for _, r := range state.Resources {
 			if r.Address() == p.Address {

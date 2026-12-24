@@ -146,30 +146,42 @@ func SerializeState(state *ir.State) string {
 		b.WriteString("}\n\n")
 	}
 
-	b.WriteString("resources {\n")
-	for _, res := range state.Resources {
+	writeResourceStates(&b, "resources", state.Resources)
+	if len(state.Data) > 0 {
+		b.WriteString("\n")
+		writeResourceStates(&b, "data", state.Data)
+	}
+
+	return b.String()
+}
+
+// writeResourceStates writes a listing of resource states (resources, or
+// data source results) under field.
+func writeResourceStates(b *strings.Builder, field string, list []*ir.ResourceState) {
+	fmt.Fprintf(b, "%s {\n", field)
+	for _, res := range list {
 		b.WriteString("  new {\n")
-		fmt.Fprintf(&b, "    type = %s\n", pklString(res.Type))
-		fmt.Fprintf(&b, "    name = %s\n", pklString(res.Name))
-		fmt.Fprintf(&b, "    provider = %s\n", pklString(res.Provider))
-		writeDynamic(&b, "inputs", res.Inputs, 2)
+		fmt.Fprintf(b, "    type = %s\n", pklString(res.Type))
+		fmt.Fprintf(b, "    name = %s\n", pklString(res.Name))
+		fmt.Fprintf(b, "    provider = %s\n", pklString(res.Provider))
+		writeDynamic(b, "inputs", res.Inputs, 2)
 		hash := res.InputsHash
 		if hash == "" {
 			hash = HashInputs(res.Inputs)
 		}
-		fmt.Fprintf(&b, "    inputsHash = %s\n", pklString(hash))
-		writeDynamic(&b, "outputs", res.Outputs, 2)
+		fmt.Fprintf(b, "    inputsHash = %s\n", pklString(hash))
+		writeDynamic(b, "outputs", res.Outputs, 2)
 		if len(res.Dependencies) > 0 {
 			b.WriteString("    dependencies {\n")
 			for _, d := range res.Dependencies {
-				fmt.Fprintf(&b, "      %s\n", pklString(d))
+				fmt.Fprintf(b, "      %s\n", pklString(d))
 			}
 			b.WriteString("    }\n")
 		}
 		if len(res.Sensitive) > 0 {
 			b.WriteString("    sensitive {\n")
 			for _, k := range res.Sensitive {
-				fmt.Fprintf(&b, "      %s\n", pklString(k))
+				fmt.Fprintf(b, "      %s\n", pklString(k))
 			}
 			b.WriteString("    }\n")
 		}
@@ -180,7 +192,6 @@ func SerializeState(state *ir.State) string {
 	}
 	b.WriteString("}\n")
 
-	return b.String()
 }
 
 // NewLineage returns a random v4 UUID identifying a state's lineage.

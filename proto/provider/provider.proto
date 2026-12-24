@@ -16,6 +16,21 @@ service Provider {
   rpc Apply(ApplyRequest) returns (ApplyResponse);
   rpc Read(ReadRequest) returns (ReadResponse);
   rpc Delete(DeleteRequest) returns (DeleteResponse);
+
+  // Data sources: read-only lookups of existing infrastructure.
+  rpc ReadData(ReadDataRequest) returns (ReadDataResponse);
+}
+
+message ReadDataRequest {
+  string type = 1;
+  // The data source's configuration, with references resolved.
+  bytes config_json = 2;
+}
+
+message ReadDataResponse {
+  // The attributes the lookup found.
+  bytes state_json = 1;
+  repeated Diagnostic diagnostics = 2;
 }
 
 message GetSchemaRequest {}

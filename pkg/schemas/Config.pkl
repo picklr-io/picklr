@@ -17,6 +17,11 @@ resources: Listing<Resource.Resource> = new Listing {
   ...(if (docker != null) docker.allResources else new Listing {})
   ...(if (aws != null) aws.allResources else new Listing {})
 }
+
+/// Data sources: read-only lookups of existing infrastructure, read while
+/// planning. Reference their attributes with `output()`, like resources.
+data: Listing<Resource.Data> = new {}
+
 /// Provider settings passed to each provider before planning, keyed by provider name.
 /// Derived from the provider blocks above; it is also persisted in state so
 /// `destroy` and `refresh` use the same settings.

@@ -7,6 +7,7 @@ import (
 
 	"github.com/picklr-io/picklr/internal/engine"
 	"github.com/picklr-io/picklr/internal/eval"
+	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/spf13/cobra"
 )
 
@@ -52,7 +53,8 @@ func runGraph(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
 
-	dag, err := engine.BuildDAG(cfg.Resources)
+	all := append(append([]*ir.Resource(nil), cfg.Resources...), cfg.Data...)
+	dag, err := engine.BuildDAG(all)
 	if err != nil {
 		return fmt.Errorf("failed to build graph: %w", err)
 	}
@@ -63,14 +65,14 @@ func runGraph(cmd *cobra.Command, args []string) error {
 	fmt.Println("  node [shape = rect];")
 	fmt.Println()
 
-	for _, res := range cfg.Resources {
+	for _, res := range all {
 		addr := engine.ResourceAddrPublic(res)
 		fmt.Printf("  %q;\n", addr)
 	}
 	fmt.Println()
 
 	// Output edges from the DAG
-	for _, res := range cfg.Resources {
+	for _, res := range all {
 		addr := engine.ResourceAddrPublic(res)
 		deps := dag.Dependencies(addr)
 		for _, dep := range deps {

@@ -14,3 +14,15 @@ class Resource extends Core.Resource {
     ["triggers"] = triggers
   }
 }
+
+/// A data source that reads back the values it is given, for testing.
+class Data extends Core.Data {
+  provider = "null"
+  resourceType = "null_data"
+
+  values: Mapping<String, String>?
+
+  properties = new {
+    ["values"] = values
+  }
+}

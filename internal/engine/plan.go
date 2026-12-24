@@ -59,7 +59,7 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 	}
 
 	// 1. Load all required providers
-	for _, res := range cfg.Resources {
+	for _, res := range append(append([]*ir.Resource(nil), cfg.Resources...), cfg.Data...) {
 		if err := e.registry.LoadProvider(res.Provider); err != nil {
 			return nil, fmt.Errorf("failed to load provider %s: %w", res.Provider, err)
 		}
@@ -74,12 +74,13 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 	// 1.5 Expand for_each/count resources
 	cfg.Resources = ExpandForEach(cfg.Resources)
 
-	if err := validateResources(cfg.Resources); err != nil {
+	if err := validateResources(append(append([]*ir.Resource(nil), cfg.Resources...), cfg.Data...)); err != nil {
 		return nil, err
 	}
 
-	// 2. Build dependency graph for ordering
-	dag, err := BuildDAG(cfg.Resources)
+	// 2. Build dependency graph for ordering. Data sources are in it too,
+	// so each is read before the resources that reference it.
+	dag, err := BuildDAG(append(append([]*ir.Resource(nil), cfg.Resources...), cfg.Data...))
 	if err != nil {
 		return nil, fmt.Errorf("failed to build dependency graph: %w", err)
 	}
@@ -182,10 +183,28 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 	// only after apply and their dependents are planned again.
 	pending := make(map[string]bool)
 	changed := make(map[string]bool) // created, updated or replaced
+	dataByAddr := make(map[string]*ir.Resource)
+	for _, d := range cfg.Data {
+		dataByAddr[resourceAddr(d)] = d
+	}
+	dataRead := make(map[string]*ir.ResourceState)
 	for _, addr := range dag.CreationOrder() {
+		if d, ok := dataByAddr[addr]; ok {
+			read, err := e.readData(ctx, d, state, dataRead, pending)
+			if err != nil {
+				return nil, err
+			}
+			plan.Data = append(plan.Data, read)
+			dataRead[addr] = dataState(read)
+			continue
+		}
 		res, ok := configByAddr[addr]
 		if !ok {
 			continue
+		}
+		res, err = withDataValues(res, dataRead)
+		if err != nil {
+			return nil, err
 		}
 
 		// Skip non-targeted resources
@@ -366,11 +385,19 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 		}
 	}
 
+	if len(dataRead) > 0 && cfg.Outputs != nil {
+		outputs, err := substituteData(normalizeValue(cfg.Outputs), dataRead)
+		if err != nil {
+			return nil, fmt.Errorf("outputs: %w", err)
+		}
+		cfg.Outputs, _ = outputs.(map[string]any)
+		plan.Outputs = cfg.Outputs
+	}
 	if err := checkProtectedDeletes(plan, stateMap); err != nil {
 		return nil, err
 	}
 	plan.Protect = planProtection(cfg.Resources, stateMap, targetSet)
-	if err := checkPlanReferences(plan, cfg, stateMap, targetSet != nil); err != nil {
+	if err := checkPlanReferences(plan, cfg, stateMap, dataRead, targetSet != nil); err != nil {
 		return nil, err
 	}
 	if targetSet == nil {

@@ -106,6 +106,26 @@ new {
 }
 ```
 
+## Data sources
+
+Data sources read existing infrastructure that Picklr doesn't manage, so resources can use it. List them under `data` and reference what they find with `output()`, like a resource:
+
+```pkl
+import "picklr:/null/Resource.pkl" as Null
+
+local settings = new Null.Data { name = "settings"; values { ["version"] = "2" } }
+
+data { settings }
+
+resources {
+  new Null.Resource { name = "app"; triggers { ["version"] = settings.output("version") } }
+}
+```
+
+Every plan reads each data source again, after the resources and data sources it references. References to data sources resolve while planning, so the plan shows the values they found, and a lookup that finds something new is a change to the resources and outputs that use it. State records what each data source read (`data`); a saved plan keeps its reads, and apply records them. A data source can reference resources already in state.
+
+`null_data` (`Null.Data`) reads back the `values` it is given, as attributes and as `values`; it is for trying things out and for tests.
+
 ## Lifecycle Rules
 
 Control how Picklr handles resource changes:

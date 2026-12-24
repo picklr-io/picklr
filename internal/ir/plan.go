@@ -23,6 +23,16 @@ type Plan struct {
 	// Protect lists resources whose recorded preventDestroy setting apply
 	// changes.
 	Protect []*ProtectChange `pkl:"protect" json:"protect,omitempty"`
+	// Data holds what each data source read while planning; apply records
+	// it in state.
+	Data []*DataRead `pkl:"data" json:"data,omitempty"`
+}
+
+// DataRead is a data source and what reading it found.
+type DataRead struct {
+	Address  string         `pkl:"address" json:"address"`
+	Resource *Resource      `pkl:"resource" json:"resource"`
+	Outputs  map[string]any `pkl:"outputs" json:"outputs"`
 }
 
 // ProtectChange records a resource's new preventDestroy setting.

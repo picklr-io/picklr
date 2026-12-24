@@ -162,8 +162,12 @@ Print the outputs recorded by the last apply.
 ```bash
 picklr output                  # All outputs
 picklr output --json           # All outputs as JSON
-picklr output db_password      # One value, unquoted (--json for JSON)
+picklr output db_password      # One value: a string unquoted, a map or list as indented JSON
+picklr output ids --json       # One value as compact JSON
+URL=$(picklr output url --raw) # A string, number or boolean exactly, with no trailing newline
 ```
+
+`--raw` needs an output name and refuses maps and lists (use `--json` for those).
 
 Outputs listed in `sensitiveOutputs` print as `(sensitive value)`, except when asked for by name, so scripts can still read them.
 

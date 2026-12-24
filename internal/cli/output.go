@@ -11,6 +11,7 @@ import (
 
 var (
 	outputJSON bool
+	outputRaw  bool
 )
 
 var outputCmd = &cobra.Command{
@@ -25,6 +26,7 @@ only that output's value is printed.`,
 
 func init() {
 	outputCmd.Flags().BoolVar(&outputJSON, "json", false, "Output in JSON format")
+	outputCmd.Flags().BoolVar(&outputRaw, "raw", false, "Print a string, number or boolean output as-is, with no quotes or trailing newline, for scripts")
 }
 
 func runOutput(cmd *cobra.Command, args []string) error {
@@ -44,6 +46,10 @@ func runOutput(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to read state: %w", err)
 	}
 
+	if outputRaw && (outputJSON || len(args) == 0) {
+		return fmt.Errorf("--raw needs an output name and can't be used with --json")
+	}
+
 	if len(args) > 0 {
 		// Show specific output
 		name := args[0]
@@ -51,11 +57,31 @@ func runOutput(cmd *cobra.Command, args []string) error {
 		if !ok {
 			return fmt.Errorf("output %q not found", name)
 		}
-		if outputJSON {
-			data, _ := json.Marshal(val)
+		val = jsonFriendly(val)
+		switch {
+		case outputRaw:
+			switch val.(type) {
+			case string, bool, int, int64, float64:
+				fmt.Print(val)
+			default:
+				return fmt.Errorf("output %q is not a string, number or boolean: use --json", name)
+			}
+		case outputJSON:
+			data, err := json.Marshal(val)
+			if err != nil {
+				return fmt.Errorf("failed to marshal output %q: %w", name, err)
+			}
 			fmt.Println(string(data))
-		} else {
-			fmt.Println(val)
+		default:
+			if str, ok := val.(string); ok {
+				fmt.Println(str)
+				break
+			}
+			data, err := json.MarshalIndent(val, "", "  ")
+			if err != nil {
+				return fmt.Errorf("failed to marshal output %q: %w", name, err)
+			}
+			fmt.Println(string(data))
 		}
 		return nil
 	}
@@ -69,7 +95,10 @@ func runOutput(cmd *cobra.Command, args []string) error {
 	// Sensitive values print only when asked for by name.
 	outputs := maskValues(s.Outputs, s.SensitiveOutputs)
 	if outputJSON {
-		data, _ := json.MarshalIndent(outputs, "", "  ")
+		data, err := json.MarshalIndent(jsonFriendly(outputs), "", "  ")
+		if err != nil {
+			return fmt.Errorf("failed to marshal outputs: %w", err)
+		}
 		fmt.Println(string(data))
 	} else {
 		for _, k := range sortedKeys(outputs) {

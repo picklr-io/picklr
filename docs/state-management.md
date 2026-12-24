@@ -186,6 +186,13 @@ picklr apply
 
 The key must be provided on every operation. If the key is missing when reading an encrypted state, Picklr will return an error.
 
+To keep the key out of the environment, put it in a file and set `PICKLR_STATE_ENCRYPTION_KEY_FILE` to its path instead (a trailing newline is ignored). This suits secrets mounted as files, such as Kubernetes or Docker secrets. Setting both is an error. `state rekey` reads the old key from `PICKLR_STATE_ENCRYPTION_KEY_OLD_FILE` the same way.
+
+```bash
+export PICKLR_STATE_ENCRYPTION_KEY_FILE=/run/secrets/picklr-state-key
+picklr apply
+```
+
 Encrypted state files start with `# PICKLR_ENCRYPTED_STATE v2`, followed by base64 of a random 16-byte salt, the nonce and the ciphertext. The AES-256 key is derived from the passphrase and the salt with PBKDF2-SHA256 (600,000 iterations), so every character of the passphrase counts, whatever its length. Decrypted state is only ever held in memory.
 
 Saved plans (`picklr plan -o plan.json`) are encrypted the same way while the key is set, because they keep the real values of sensitive properties for `apply`. `apply`, `show` and `policy-check` decrypt them with the key, and refuse an encrypted plan without one. A plan saved with `plan --json > plan.json` is the masked plan and is never encrypted.

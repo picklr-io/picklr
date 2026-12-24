@@ -8,7 +8,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 )
@@ -92,11 +91,13 @@ func newGCM(key []byte) (cipher.AEAD, error) {
 	return gcm, nil
 }
 
-// EncryptState encrypts state content with the key from
-// PICKLR_STATE_ENCRYPTION_KEY. Returns the content unchanged if no key is
-// configured.
+// EncryptState encrypts state content with the key EncryptionKey returns.
+// Returns the content unchanged if no key is configured.
 func EncryptState(content []byte) ([]byte, error) {
-	passphrase := os.Getenv(EncryptionKeyEnvVar)
+	passphrase, err := EncryptionKey()
+	if err != nil {
+		return nil, err
+	}
 	if passphrase == "" {
 		return content, nil
 	}
@@ -127,16 +128,18 @@ func EncryptWith(content []byte, passphrase string) ([]byte, error) {
 	return []byte(encryptedHeaderV2 + base64.StdEncoding.EncodeToString(body) + "\n"), nil
 }
 
-// DecryptState decrypts state content if it's encrypted, with the key from
-// PICKLR_STATE_ENCRYPTION_KEY. Returns the original content if not
-// encrypted.
+// DecryptState decrypts state content if it's encrypted, with the key
+// EncryptionKey returns. Returns the original content if not encrypted.
 func DecryptState(content []byte) ([]byte, error) {
 	if !IsEncrypted(content) {
 		return content, nil
 	}
-	passphrase := os.Getenv(EncryptionKeyEnvVar)
+	passphrase, err := EncryptionKey()
+	if err != nil {
+		return nil, err
+	}
 	if passphrase == "" {
-		return nil, fmt.Errorf("state file is encrypted but %s is not set", EncryptionKeyEnvVar)
+		return nil, fmt.Errorf("state file is encrypted but %s is not set", KeyHint())
 	}
 	return DecryptWith(content, passphrase)
 }

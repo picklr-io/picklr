@@ -181,4 +181,4 @@ Every command that changes state appends one JSON line to `.picklr/audit.log`: a
 
 ## Structured Logging
 
-Internal logging uses Go's `slog` package with configurable levels (debug, info, warn, error). Log output goes to stderr to keep stdout clean for user-facing output. `--log-level debug` traces a command: `internal/provider/logging.go` wraps every provider `Registry.Get` hands out and logs each call with its duration; `auditedBackend` logs state reads and writes; `lockState` logs the lock. `RetryWithBackoff` logs each retry at warn.
+Internal logging uses Go's `slog` package with configurable levels (debug, info, warn, error). Log output goes to stderr to keep stdout clean for user-facing output. `--log-level debug` traces a command: `internal/provider/logging.go` wraps every provider `Registry.Get` hands out and logs each call with its duration; `auditedBackend` logs state reads and writes; `lockState` logs the lock. `RetryWithBackoff` logs each retry at warn. The AWS provider adds an SDK middleware (`providers/aws/call_logging.go`) that logs each API call's service, operation, status, duration, request ID and attempts at debug, never bodies.

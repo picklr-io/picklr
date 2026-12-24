@@ -210,7 +210,8 @@ func runApply(cmd *cobra.Command, args []string) error {
 		renderPlanSummary(plan)
 	}
 
-	if !applyAutoApprove && !applyJSON {
+	// A saved plan was reviewed when it was made: it runs without asking.
+	if !applyAutoApprove && !applyJSON && savedPlan == nil {
 		fmt.Print("\nDo you want to perform these actions? (y/n): ")
 		var response string
 		fmt.Scanln(&response)

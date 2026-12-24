@@ -630,6 +630,11 @@ go build -o .picklr/plugins/picklr-provider-file ./examples/plugin-file
 
 It embeds `File.pkl` and serves it from `GetSchema`.
 
+If a plugin process dies during a command (a panic, say), the command fails
+with an error naming the plugin and the call it was in, followed by the last
+lines the plugin wrote to stderr, which for a Go panic is its message and
+stack.
+
 ### Debugging a plugin
 
 Picklr normally starts a plugin for each command, which leaves no time to

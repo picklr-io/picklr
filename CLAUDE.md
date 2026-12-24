@@ -204,6 +204,10 @@ picklr validate examples/<example-name>/main.pkl
 
 `Config.pkl` derives a `providers` mapping (e.g. `["aws"] { ["region"] = ... }`; AWS also has profile, endpoint, accessKey, secretKey, sharedCredentialsFile) from the provider blocks. The engine calls `Registry.Configure` with it (falling back to the copy persisted in state) before planning; `destroy`, `refresh` and `import` configure from state. The AWS provider resolves region from that setting, then `AWS_REGION`/shared config, then `us-east-1`.
 
+## Approval
+
+`apply`, `destroy` and `force-unlock` ask through `confirm` (`internal/cli/confirm.go`): only y/yes goes on; a declined prompt is an error (exit 1), and closed stdin returns `errNoAnswer` naming `--auto-approve`. `--json` needs `--auto-approve` (`requireApprovalFlag`), except when applying a saved plan.
+
 ## State locking
 
 Commands that change state call `lockState` (`internal/cli/lock.go`), which retries for `--lock-timeout` and returns the release function; defer that, never `Backend.Unlock` directly, because with `--lock=false` nothing is taken and a lock another process holds must be left alone.

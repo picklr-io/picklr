@@ -66,9 +66,10 @@ docker {
 	// apply --refresh-only asks first; with no answer nothing is recorded.
 	b, err = exec.Command("docker", "volume", "rm", "picklr-ro-keep").CombinedOutput()
 	require.NoError(t, err, string(b))
-	out = mustRun(t, dir, "apply", "--refresh-only")
+	out, err = run(t, dir, "apply", "--refresh-only")
+	require.Error(t, err)
 	assert.Contains(t, out, "Record these 1 change(s) in state?")
-	assert.Contains(t, out, "Apply cancelled.")
+	assert.Contains(t, out, "--auto-approve")
 	assert.Contains(t, mustRun(t, dir, "state", "list"), "docker_volume.picklr-ro-keep")
 	out = mustRun(t, dir, "apply", "--refresh-only", "--auto-approve")
 	assert.Contains(t, out, "Refresh recorded")

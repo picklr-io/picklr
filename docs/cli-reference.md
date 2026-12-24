@@ -188,6 +188,7 @@ picklr state list --json          # Addresses, types, names and providers as JSO
 picklr state list 'null_resource.web-*' aws:S3.Bucket  # Only addresses an exact address, type or glob pattern selects
 picklr state list --id vpc-0abc   # The resource whose id output is vpc-0abc
 picklr state show <address> --json  # One resource as JSON (sensitive values masked); data sources have "mode": "data"
+picklr state show 'aws:EC2.Instance.web-*' aws:RDS.Instance  # Several resources by address, type or pattern (an array with --json)
 picklr state mv <from> <to>       # Rename a resource's address, keeping the resource; dependents' references follow
 picklr state rm <address>...      # Forget resources (does not destroy them) or data source reads; addresses, types or glob patterns, all must match
 picklr state mv <from> <to> --dry-run   # Print what would change without writing state (also state rm --dry-run)

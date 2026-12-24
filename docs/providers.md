@@ -603,6 +603,7 @@ import "picklr:/plugins/file.pkl" as File
 ```
 
 The schema should import Picklr's base classes as `picklr:/Resource.pkl`.
+`picklr providers schema <name>` prints it.
 
 Resource classes for the plugin are ordinary Pkl classes extending
 `Resource.Resource` (or `Resource.Data` for data sources) that set `provider` to

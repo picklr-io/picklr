@@ -180,6 +180,8 @@ A provider listed only under state still has resources to destroy. Each provider
 
 `picklr providers lock [provider...]` records the SHA-256 of provider plugins in `.picklr/providers.lock` (every plugin the configuration and state use, or the named ones). Picklr records a plugin on first use and refuses one whose checksum no longer matches; see [Plugin checksums](providers.md#plugin-checksums). `PICKLR_PLUGIN_LOCK=off` skips the check.
 
+`picklr providers schema <provider>` prints the Pkl schema a provider plugin serves (what `import "picklr:/plugins/<provider>.pkl"` loads). For a compiled-in provider it lists the schema modules under `picklr:/<provider>/`, and `--module S3` prints one of them.
+
 ### `picklr console`
 
 Launch an interactive REPL for inspecting state and configuration.

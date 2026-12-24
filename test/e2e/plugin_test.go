@@ -254,3 +254,28 @@ outputs { ["x"] = Aws.output }
 	require.Error(t, err)
 	assert.Contains(t, out, "compiled in", out)
 }
+
+// providers schema prints a plugin's served schema, or lists (and with
+// --module prints) a compiled-in provider's schema modules.
+func TestProvidersSchema(t *testing.T) {
+	dir := t.TempDir()
+	env := []string{"PICKLR_PLUGIN_PATH=" + pluginDir}
+	out, err := runEnv(t, dir, env, "providers", "schema", "file")
+	require.NoError(t, err, out)
+	assert.Contains(t, out, "class File extends Core.Resource")
+	assert.Contains(t, out, `import "picklr:/Resource.pkl" as Core`)
+
+	out = mustRun(t, dir, "providers", "schema", "aws")
+	assert.Contains(t, out, "picklr:/aws/S3.pkl\n")
+	assert.Contains(t, mustRun(t, dir, "providers", "schema", "aws", "--module", "S3"), "class Bucket")
+	assert.Equal(t, "picklr:/null/Resource.pkl\n", mustRun(t, dir, "providers", "schema", "null"))
+
+	out, err = run(t, dir, "providers", "schema", "aws", "--module", "Nope")
+	require.Error(t, err)
+	assert.Contains(t, out, "it has ACM")
+	_, err = runEnv(t, dir, env, "providers", "schema", "file", "--module", "File")
+	require.Error(t, err)
+	out, err = run(t, dir, "providers", "schema", "file")
+	require.Error(t, err)
+	assert.Contains(t, out, "picklr-provider-file")
+}

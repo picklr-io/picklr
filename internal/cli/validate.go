@@ -48,7 +48,7 @@ var validateCmd = &cobra.Command{
 	Long: `Validates the syntax and types of the configuration, that its providers
 exist, and that resource addresses are unique and dependencies resolve
 without a cycle.`,
-	RunE:  runValidate,
+	RunE: runValidate,
 }
 
 func runValidate(cmd *cobra.Command, args []string) error {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/aws/aws-sdk-go-v2/service/sts"
+	"github.com/aws/smithy-go/middleware"
 
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
@@ -136,6 +137,7 @@ func (p *Provider) ensureClient(ctx context.Context) error {
 	}
 
 	var opts []func(*config.LoadOptions) error
+	opts = append(opts, config.WithAPIOptions([]func(*middleware.Stack) error{logAPICalls}))
 	if p.region != "" {
 		opts = append(opts, config.WithRegion(p.region))
 	}

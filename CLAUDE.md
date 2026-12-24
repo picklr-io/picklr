@@ -218,7 +218,7 @@ All ANSI color goes through `colorize` (`internal/cli/helpers.go`); root's `Pers
 
 ## Logging
 
-`--log-level` (`logging.Configure`, rejecting unknown levels) sets the `slog` level; logs go to stderr. `Registry.Get` returns providers wrapped in `loggedProvider` (`internal/provider/logging.go`), which logs every RPC at debug; `auditedBackend` logs state reads/writes, `lockState` the lock, `RetryWithBackoff` each retry (warn). Log through `logging.Logger()`.
+`--log-level` (`logging.Configure`, rejecting unknown levels) sets the `slog` level; logs go to stderr. `Registry.Get` returns providers wrapped in `loggedProvider` (`internal/provider/logging.go`), which logs every RPC at debug; `auditedBackend` logs state reads/writes, `lockState` the lock, `RetryWithBackoff` each retry (warn). AWS SDK calls are logged by the `logAPICalls` middleware (`providers/aws/call_logging.go`, via `config.WithAPIOptions`), never with bodies. Log through `logging.Logger()`.
 
 ## State locking
 

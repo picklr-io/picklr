@@ -92,13 +92,20 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 		res.DependsOn = deps
 	}
 
-	// Resources to replace must be in the configuration.
+	// Resources to replace must be in the configuration. Each value is an
+	// address, a type or a glob pattern (ir.MatchAddress).
 	forceReplace := make(map[string]bool)
-	for _, addr := range e.Replace {
-		if _, ok := dag.nodes[addr]; !ok {
-			return nil, fmt.Errorf("--replace %s: no such resource in the configuration", addr)
+	for _, p := range e.Replace {
+		matched := false
+		for _, res := range cfg.Resources {
+			if ir.MatchAddress(p, res.Type, res.Name) {
+				forceReplace[resourceAddr(res)] = true
+				matched = true
+			}
 		}
-		forceReplace[addr] = true
+		if !matched {
+			return nil, fmt.Errorf("--replace %s: no such resource in the configuration", p)
+		}
 	}
 
 	// 2.5 Apply moved entries to state, so moved resources plan under their

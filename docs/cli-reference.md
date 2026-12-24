@@ -345,6 +345,8 @@ picklr migrate-from-terraform --state-file ./terraform.tfstate
 
 Reads `terraform.tfstate` in `tf-dir` (default: the current directory), or the file `--state-file` names, and converts it to Picklr state, mapping Terraform resource types to Picklr equivalents. The state is written through the configured backend, in the current workspace, under the state lock, with a serial above the one it replaces.
 
+Resources `main.pkl` configures (at the same address) are recorded with their configured settings, dependencies and lifecycle, as if Picklr had applied them, so the first plan is a no-op instead of a replacement; Terraform's attributes become their outputs. Run `picklr refresh` afterwards to read the live values Picklr checks for drift. Instances keep Terraform's addresses: `count` instances are named `web[0]`, `for_each` ones `each["key"]` (in Pkl, `name = "each[\"\(key)\"]"`). Resources the configuration doesn't have are listed in a warning, because the next plan deletes them. Data sources are skipped.
+
 | Flag | Description |
 |------|-------------|
 | `--state-file` | Terraform state to read instead of `<tf-dir>/terraform.tfstate` |

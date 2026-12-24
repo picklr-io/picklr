@@ -57,3 +57,58 @@ func TestMigrateFromTerraform_State(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, out, "nope.tfstate")
 }
+
+// tfStateInstances has a configured resource, count and for_each
+// instances, and a resource main.pkl doesn't configure.
+const tfStateInstances = `{"version":4,"serial":1,"lineage":"tf","resources":[
+{"mode":"managed","type":"null_resource","name":"db","provider":"provider[\"registry.terraform.io/hashicorp/null\"]","instances":[{"attributes":{"id":"1"}}]},
+{"mode":"managed","type":"null_resource","name":"web","provider":"provider[\"registry.terraform.io/hashicorp/null\"]","instances":[{"index_key":0,"attributes":{"id":"2"}},{"index_key":1,"attributes":{"id":"3"}}]},
+{"mode":"managed","type":"null_resource","name":"each","provider":"provider[\"registry.terraform.io/hashicorp/null\"]","instances":[{"index_key":"a","attributes":{"id":"4"}}]},
+{"mode":"managed","type":"null_resource","name":"old","provider":"provider[\"registry.terraform.io/hashicorp/null\"]","instances":[{"attributes":{"id":"5"}}]},
+{"mode":"data","type":"null_data_source","name":"d","provider":"provider[\"registry.terraform.io/hashicorp/null\"]","instances":[{"attributes":{"id":"6"}}]}
+]}`
+
+const migrateInstancesConfig = `amends "picklr:/Config.pkl"
+import "picklr:/null/Resource.pkl" as Null
+
+resources {
+  new Null.Resource { name = "db"; triggers { ["version"] = "1" } }
+  for (i in List(0, 1)) {
+    new Null.Resource { name = "web[\(i)]"; dependsOn { "db" }; triggers { ["n"] = "\(i)" } }
+  }
+  new Null.Resource { name = "each[\"a\"]"; triggers { ["k"] = "a" } }
+}
+`
+
+// Migrated resources main.pkl configures record its settings and
+// dependencies; instances are named web[0] and each["a"] like Terraform
+// addresses them; unconfigured ones are named in a warning.
+func TestMigrateFromTerraform_Configured(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	writeConfig(t, dir, migrateInstancesConfig)
+	writeTFState(t, filepath.Join(dir, "tf", "terraform.tfstate"))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "tf", "terraform.tfstate"), []byte(tfStateInstances), 0o644))
+
+	out := mustRun(t, dir, "migrate-from-terraform", "tf")
+	assert.Contains(t, out, "Converted 5 resources")
+	assert.Contains(t, out, "doesn't configure 1 migrated resource")
+	assert.Contains(t, out, "  null_resource.old\n")
+
+	out = mustRun(t, dir, "state", "list")
+	for _, addr := range []string{"null_resource.db", "null_resource.web[0]", "null_resource.web[1]", `null_resource.each["a"]`, "null_resource.old"} {
+		assert.Contains(t, out, addr)
+	}
+	assert.NotContains(t, out, "null_data_source")
+
+	out = mustRun(t, dir, "state", "show", "--json", "null_resource.web[1]")
+	assert.Contains(t, out, `"n": "1"`, "configured inputs are recorded")
+	assert.Contains(t, out, `"null_resource.db"`, "and its dependencies")
+	assert.Contains(t, out, `"id": "3"`, "Terraform's attributes are the outputs")
+
+	// Only the unconfigured resource changes.
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "null_resource.old will be destroyed")
+	assert.Contains(t, out, "Delete:  1")
+	assert.Contains(t, out, "NoOp:    4")
+}

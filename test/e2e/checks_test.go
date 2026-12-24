@@ -102,3 +102,33 @@ func TestPostconditions(t *testing.T) {
 	assert.Contains(t, out, "Apply complete!")
 	assert.Contains(t, mustRun(t, dir, "state", "list"), "null_resource.app")
 }
+
+func TestCheckCommand(t *testing.T) {
+	dir := t.TempDir()
+	mustRun(t, dir, "init")
+	writeConfig(t, dir, fmt.Sprintf(checksConfig, "running"))
+	mustRun(t, dir, "apply", "--auto-approve")
+
+	out := mustRun(t, dir, "check")
+	assert.Contains(t, out, "Checks: 4 passed.")
+	out = mustRun(t, dir, "check", "--refresh")
+	assert.Contains(t, out, "Reading resources... OK")
+	assert.Contains(t, out, "Checks: 4 passed.")
+
+	// The configuration changes but isn't applied: the checks see state.
+	writeConfig(t, dir, strings.Replace(fmt.Sprintf(checksConfig, "running"), `equals = "running"`, `equals = "stopped"`, 1))
+	out, err := run(t, dir, "check", "--json")
+	require.Error(t, err)
+	var results []map[string]any
+	require.NoError(t, json.Unmarshal([]byte(out[:strings.LastIndex(out, "]")+1]), &results), out)
+	require.Len(t, results, 4)
+	assert.Equal(t, "web-running", results[0]["name"])
+	assert.Equal(t, "fail", results[0]["status"])
+	assert.Equal(t, "running", results[0]["value"])
+
+	mustRun(t, dir, "state", "rm", "null_resource.web")
+	out, err = run(t, dir, "check")
+	require.Error(t, err)
+	assert.Contains(t, out, "check web-has-id: reference ptr://null_resource/web/id didn't resolve")
+	assert.Contains(t, out, "4 of 4 check(s) failed or couldn't be tested")
+}

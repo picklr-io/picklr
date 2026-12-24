@@ -39,6 +39,9 @@ func (e *Engine) readData(ctx context.Context, res *ir.Resource, state *ir.State
 // callReadData asks the provider to read a data source with resolved
 // settings.
 func (e *Engine) callReadData(ctx context.Context, res *ir.Resource, resolved map[string]any) (*ir.DataRead, error) {
+	if res.Type == RemoteStateType {
+		return e.readRemoteState(ctx, res, resolved)
+	}
 	addr := resourceAddr(res)
 	prov, err := e.registry.Get(res.Provider)
 	if err != nil {

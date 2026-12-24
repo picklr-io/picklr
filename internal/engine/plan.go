@@ -30,6 +30,9 @@ type Engine struct {
 	// Calls are made one at a time, newest state last; an error is logged
 	// and the apply goes on.
 	Checkpoint func(*ir.State) error
+	// RemoteState reads other configurations' state for
+	// picklr_remote_state data sources.
+	RemoteState RemoteStateReader
 }
 
 func NewEngine(registry *provider.Registry) *Engine {

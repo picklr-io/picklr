@@ -286,6 +286,9 @@ func refreshAll(ctx context.Context, st *ir.State, registry *provider.Registry, 
 	// Data sources are read again with the settings state recorded.
 	if len(st.Data) > 0 {
 		eng := engine.NewEngine(registry)
+		if wd, err := os.Getwd(); err == nil {
+			eng.RemoteState = remoteStateReader(wd, eval.NewEvaluator(wd))
+		}
 		fmt.Fprintf(w, "\nReading %d data source(s)...\n\n", len(st.Data))
 		for i, d := range st.Data {
 			addr := d.Address()

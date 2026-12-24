@@ -139,6 +139,7 @@ func runPlan(cmd *cobra.Command, args []string) error {
 	evaluator := eval.NewEvaluator(wd)
 	registry := provider.NewRegistry()
 	eng := engine.NewEngine(registry)
+	eng.RemoteState = remoteStateReader(wd, evaluator)
 	eng.Replace = replace
 
 	// 2. Load Config

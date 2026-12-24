@@ -23,7 +23,7 @@ func TestVersionJSON(t *testing.T) {
 	assert.NotEmpty(t, v.Version)
 	assert.Equal(t, runtime.Version(), v.GoVersion)
 	assert.Equal(t, runtime.GOOS+"/"+runtime.GOARCH, v.Platform)
-	assert.Equal(t, []string{"aws", "docker", "null"}, v.Providers)
+	assert.Equal(t, []string{"aws", "docker", "null", "picklr"}, v.Providers)
 
 	assert.Contains(t, mustRun(t, dir, "version"), "picklr version "+v.Version+" (")
 }

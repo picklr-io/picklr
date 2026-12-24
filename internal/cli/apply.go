@@ -101,6 +101,7 @@ func runApply(cmd *cobra.Command, args []string) error {
 	evaluator := eval.NewEvaluator(wd)
 	registry := provider.NewRegistry()
 	eng := engine.NewEngine(registry)
+	eng.RemoteState = remoteStateReader(wd, evaluator)
 	eng.ContinueOnError = applyOnError == "continue"
 	if applyParallelism < 1 {
 		return fmt.Errorf("--parallelism must be at least 1")

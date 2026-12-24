@@ -192,8 +192,6 @@ Saved plans (`picklr plan -o plan.json`) are encrypted the same way while the ke
 
 Files written by Picklr before v0.58 start with `# PICKLR_ENCRYPTED_STATE` alone. That format used the passphrase itself as the key, zero-padded or cut to 32 bytes. Picklr still reads it, and writes the v2 format the next time it writes the file.
 
-Saved plans (`picklr plan -o plan.json`) are encrypted the same way while the key is set, because they keep the real values of sensitive properties for `apply`. `apply`, `show` and `policy-check` decrypt them with the key, and refuse an encrypted plan without one. A plan saved with `plan --json > plan.json` is the masked plan and is never encrypted.
-
 ### Key Management
 
 - Use a long random passphrase and store it in a secrets manager (AWS Secrets Manager, HashiCorp Vault, etc.)

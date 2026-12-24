@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -305,7 +304,7 @@ func savePlan(plan *ir.Plan, announce bool) error {
 	if planOutFile == "" {
 		return nil
 	}
-	data, err := json.MarshalIndent(plan, "", "  ")
+	data, err := marshalVersioned(plan)
 	if err != nil {
 		return fmt.Errorf("failed to marshal plan: %w", err)
 	}

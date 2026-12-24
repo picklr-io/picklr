@@ -43,11 +43,12 @@ func (s *eventStream) emit(v map[string]any) {
 // start announces the run: the command and how many changes it will make.
 func (s *eventStream) start(command string, plan *ir.Plan) {
 	s.emit(map[string]any{
-		"type":    "start",
-		"command": command,
-		"changes": len(plan.Changes),
-		"imports": len(plan.Imports),
-		"summary": planSummaryMap(plan),
+		"type":           "start",
+		"format_version": jsonFormatVersion,
+		"command":        command,
+		"changes":        len(plan.Changes),
+		"imports":        len(plan.Imports),
+		"summary":        planSummaryMap(plan),
 	})
 }
 
@@ -157,7 +158,7 @@ func renderFailedResultJSON(plan *ir.Plan, state *ir.State, log *changeLog, runE
 		"outputs":   maskValues(state.Outputs, state.SensitiveOutputs),
 		"resources": len(state.Resources),
 	}
-	data, err := json.MarshalIndent(result, "", "  ")
+	data, err := marshalVersioned(result)
 	if err != nil {
 		return
 	}

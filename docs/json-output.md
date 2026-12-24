@@ -1,0 +1,94 @@
+# JSON output
+
+Most commands take `--json` for scripts and CI. This page describes what they print and how the formats are versioned.
+
+## Versioning
+
+Every JSON object a command prints starts with `format_version`, currently `"1.0"`. Saved plan files (`plan -o`) and the first `--json-events` line have it too.
+
+- The **minor** number goes up when fields are added. Ignore fields you don't know.
+- The **major** number goes up when a field is removed, renamed or changes meaning. Check it before relying on a field:
+
+```bash
+picklr plan --json | jq -e '.format_version | startswith("1.")' > /dev/null || { echo "unsupported plan format"; exit 1; }
+```
+
+There are two exceptions:
+
+- Commands that print a list print a bare JSON array, with no version: `state list`, `state show` with several matches, `state backups` and `audit`. The entries' fields follow the same rules.
+- `output --json` prints your outputs as they are, so no key is added to them.
+
+Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved plan files keep real values, because `apply` needs them, so treat them as secrets.
+
+## Documents
+
+| Command | Document |
+|---------|----------|
+| `plan --json`, `show <plan-file> --json`, `plan -o <file>` | [Plan](#plan) |
+| `show --json` | [State](#state) |
+| `apply --json`, `destroy --json` | [Apply result](#apply-result) |
+| `apply`/`destroy --json-events` | [Events](cli-reference.md#json-events), one object per line |
+| `validate --json` | `valid`, `resources`, `data_sources`, `outputs`, `error` (when invalid; exits 1) |
+| `refresh --json` | `resources` and `data_sources` (each `address`, `status`, details), `drifted`, `deleted`, `data_changed`, `failed`, `state_written` |
+| `state show <address> --json` | `address`, `type`, `name`, `provider`, `inputs`, `outputs` (data sources add `"mode": "data"`) |
+| `state list --json` | Array of `address`, `type`, `name`, `provider` |
+| `graph --json` | `nodes`, `edges` (`from`, `to`, `kind`), `order` |
+| `providers --json` | `providers` |
+| `providers install --json` | `providers` (one install result each) |
+| `workspace list --json`, `workspace show --json` | `workspaces`, `current`, `selected_by` / `name`, `selected_by` |
+| `policy-check --json` | `violations`, `errors`, `warnings`, `passed` |
+| `import --dry-run --json`, `migrate-from-terraform --json`, `state replace-provider --json` | Described with each command in the [CLI reference](cli-reference.md) |
+| `version --json` | `version`, `commit`, `modified`, `go_version`, `platform`, `providers` |
+
+## Plan
+
+```json
+{
+  "format_version": "1.0",
+  "metadata": {"timestamp": "2026-12-24T17:27:15Z", "state_lineage": "263d...", "state_serial": 0},
+  "changes": [
+    {
+      "address": "null_resource.db",
+      "action": "CREATE",
+      "resource": {"type": "null_resource", "name": "db", "provider": "null", "properties": {"triggers": {"version": "1"}}},
+      "diff": {"triggers": {"after": {"version": "1"}, "action": "create"}}
+    }
+  ],
+  "summary": {"create": 1, "update": 0, "delete": 0, "replace": 0, "noop": 0, "read": 0}
+}
+```
+
+- `action` is one of `CREATE`, `UPDATE`, `REPLACE`, `DELETE` or `READ` (a data source read during apply).
+- `resource` is the desired resource. `prior` is what state records, for updates, replacements and deletes.
+- `diff` maps each changed attribute to its `before`, `after` and `action`. Values not known until apply are `"(known after apply)"`.
+- `metadata.state_serial` is the state serial the plan was made against. `apply` refuses a saved plan when state has moved on.
+- When they apply, the plan also carries `output_changes`, `data` (reads made while planning), `imports`, `moves`, `forget` and `protect`; refresh-only plans have `refresh_only`, `drifted` and `refreshed_state` (a state document).
+
+## State
+
+`show --json` prints the state of the current workspace:
+
+```json
+{
+  "format_version": "1.0",
+  "version": 1,
+  "serial": 3,
+  "lineage": "263d...",
+  "resources": [
+    {"type": "null_resource", "name": "db", "provider": "null", "inputs": {...}, "inputs_hash": "c83b...", "outputs": {"id": "null-db"}, "dependencies": ["null_resource.base"]}
+  ],
+  "data": [],
+  "outputs": {"greeting": "hi"},
+  "providers": {}
+}
+```
+
+`sensitive`, `prevent_destroy` and `sensitive_outputs` appear when set. Before format 1.0 this document used Go field names (`Resources`, `InputsHash`, ...).
+
+## Apply result
+
+```json
+{"format_version": "1.0", "status": "succeeded", "summary": {"create": 2, ...}, "resources": 2, "outputs": {...}}
+```
+
+A failed run prints `status` `failed`, the `error`, and `changes`: each resource that completed or failed (`address`, `action`, `status`, `duration_ms`, `error`). It exits 1. `resources` and `outputs` then describe the partial state that was written.

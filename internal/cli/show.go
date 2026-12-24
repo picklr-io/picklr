@@ -56,7 +56,7 @@ func runShow(cmd *cobra.Command, args []string) error {
 	}
 
 	if showJSON {
-		data, err := json.MarshalIndent(maskedState(s), "", "  ")
+		data, err := marshalVersioned(maskedState(s))
 		if err != nil {
 			return fmt.Errorf("failed to marshal state: %w", err)
 		}

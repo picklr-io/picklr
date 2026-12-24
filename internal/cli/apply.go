@@ -15,6 +15,7 @@ import (
 )
 
 var (
+	applyParallelism int
 	applyAutoApprove bool
 	applyProperties  map[string]string
 	applyJSON        bool
@@ -38,6 +39,7 @@ func init() {
 	applyCmd.Flags().BoolVar(&applyJSON, "json", false, "Output in JSON format")
 	applyCmd.Flags().BoolVar(&applyRefresh, "refresh", false, "Refresh state before applying")
 	applyCmd.Flags().StringSliceVar(&replace, "replace", nil, "Replace this resource even if its configuration is unchanged (can be specified multiple times)")
+	applyCmd.Flags().IntVar(&applyParallelism, "parallelism", 10, "Run at most this many resource operations at once")
 	applyCmd.Flags().StringVar(&applyOnError, "on-error", "fail", "Error handling mode: 'fail' (stop on first error) or 'continue' (apply remaining resources)")
 }
 
@@ -84,6 +86,10 @@ func runApply(cmd *cobra.Command, args []string) error {
 	registry := provider.NewRegistry()
 	eng := engine.NewEngine(registry)
 	eng.ContinueOnError = applyOnError == "continue"
+	if applyParallelism < 1 {
+		return fmt.Errorf("--parallelism must be at least 1")
+	}
+	eng.Parallelism = applyParallelism
 	eng.Replace = replace
 	if savedPlan != nil && len(replace) > 0 {
 		return fmt.Errorf("--replace can't be used with a saved plan: pass it to plan instead")

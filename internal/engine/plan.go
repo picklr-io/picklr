@@ -20,6 +20,9 @@ type Engine struct {
 	// Replace lists addresses to replace even though their configuration
 	// hasn't changed (--replace), like tainting them without writing state.
 	Replace []string
+	// Parallelism caps concurrent resource operations during apply; 0 means
+	// the default (10).
+	Parallelism int
 }
 
 func NewEngine(registry *provider.Registry) *Engine {

@@ -245,6 +245,14 @@ aws {
 	assert.Equal(t, "eu-west-1", plan.Providers["aws"]["region"])
 }
 
+// namedEntry is a directory entry renamed to its path below examples/.
+type namedEntry struct {
+	os.DirEntry
+	name string
+}
+
+func (e namedEntry) Name() string { return e.name }
+
 // TestExamples plans every example configuration in the repository.
 func TestExamples(t *testing.T) {
 	t.Setenv("PICKLR_PLUGIN_PATH", pluginDir) // for examples/plugin-file
@@ -254,7 +262,27 @@ func TestExamples(t *testing.T) {
 	entries, err := os.ReadDir(root)
 	require.NoError(t, err)
 
+	// An example made of several configurations keeps each in its own
+	// subdirectory, e.g. examples/remote-state/network.
+	var nested []os.DirEntry
 	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(root, e.Name(), "main.pkl")); err == nil {
+			continue
+		}
+		subs, _ := os.ReadDir(filepath.Join(root, e.Name()))
+		for _, sub := range subs {
+			if sub.IsDir() {
+				if _, err := os.Stat(filepath.Join(root, e.Name(), sub.Name(), "main.pkl")); err == nil {
+					nested = append(nested, namedEntry{sub, e.Name() + "/" + sub.Name()})
+				}
+			}
+		}
+	}
+
+	for _, e := range append(entries, nested...) {
 		var dir, file string
 		switch {
 		case e.IsDir():

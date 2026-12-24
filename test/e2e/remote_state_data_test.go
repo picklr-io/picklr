@@ -96,3 +96,24 @@ sensitiveOutputs { "db_password" }`, 1))
 	assert.Contains(t, mustRun(t, app, "state", "show", "picklr_remote_state.network"), "null-vpc", "other outputs show")
 	assert.Equal(t, "s3cret-pw", strings.TrimSpace(mustRun(t, app, "output", "pw")), "asking for an output by name prints it")
 }
+
+// TestRemoteStateExample applies examples/remote-state in order.
+func TestRemoteStateExample(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"network", "app"} {
+		src, err := os.ReadFile(filepath.Join("..", "..", "examples", "remote-state", name, "main.pkl"))
+		require.NoError(t, err)
+		dir := filepath.Join(root, name)
+		require.NoError(t, os.MkdirAll(dir, 0o755))
+		mustRun(t, dir, "init")
+		writeConfig(t, dir, strings.ReplaceAll(string(src), `"../../../pkg/schemas/`, `"picklr:/`))
+	}
+	network, app := filepath.Join(root, "network"), filepath.Join(root, "app")
+
+	assert.Contains(t, mustRun(t, app, "plan"), "subnet-pending")
+	mustRun(t, network, "apply", "--auto-approve")
+	out := mustRun(t, app, "apply", "--auto-approve")
+	assert.NotContains(t, out, "change-me")
+	assert.Contains(t, mustRun(t, app, "state", "show", "null_resource.app-server"), "null-private-subnet")
+	assert.Equal(t, "null-vpc", strings.TrimSpace(mustRun(t, app, "output", "network_vpc")))
+}

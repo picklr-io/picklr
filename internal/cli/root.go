@@ -15,6 +15,7 @@ var (
 	targets  []string
 	replace  []string
 	logLevel string
+	logFile  string
 	chdir    string
 )
 
@@ -41,8 +42,9 @@ It provides a clean, deterministic way to manage cloud infrastructure with:
 				return fmt.Errorf("--chdir: %w", err)
 			}
 		}
-		if err := logging.Configure(logLevel); err != nil {
-			return fmt.Errorf("--log-level: %w", err)
+		level, file := logSettings(cmd, os.Getenv)
+		if err := logging.Configure(level, file); err != nil {
+			return fmt.Errorf("--log-level/--log-file: %w", err)
 		}
 		noColor = resolveColor(os.Getenv, isTerminal(os.Stdout))
 		if err := checkLockFlags(); err != nil {
@@ -56,9 +58,27 @@ It provides a clean, deterministic way to manage cloud infrastructure with:
 }
 
 // Execute runs the root command
+// logSettings resolves the log level and file: the flags, else the
+// PICKLR_LOG_LEVEL and PICKLR_LOG_FILE environment variables.
+func logSettings(cmd *cobra.Command, getenv func(string) string) (level, file string) {
+	level, file = logLevel, logFile
+	if !cmd.Flags().Changed("log-level") {
+		if v := getenv("PICKLR_LOG_LEVEL"); v != "" {
+			level = v
+		}
+	}
+	if !cmd.Flags().Changed("log-file") {
+		if v := getenv("PICKLR_LOG_FILE"); v != "" {
+			file = v
+		}
+	}
+	return level, file
+}
+
 func Execute() error {
 	err := rootCmd.Execute()
 	finishAudit(err)
+	_ = logging.Close()
 	return err
 }
 
@@ -69,7 +89,8 @@ func init() {
 	rootCmd.PersistentFlags().StringSliceVar(&targets, "target", nil, "Restrict operations to specific resources (can be specified multiple times)")
 	rootCmd.PersistentFlags().StringToStringVarP(&propFlags, "prop", "D", nil, "Set an external property read with read(\"prop:<key>\") (format: key=value; repeatable)")
 	rootCmd.PersistentFlags().StringArrayVar(&propFiles, "prop-file", nil, "Read external properties from a file of key=value lines or a JSON object (repeatable; -D wins)")
-	rootCmd.PersistentFlags().StringVar(&logLevel, "log-level", "info", "Set log level (debug, info, warn, error)")
+	rootCmd.PersistentFlags().StringVar(&logLevel, "log-level", "info", "Set log level: debug, info, warn or error (also PICKLR_LOG_LEVEL)")
+	rootCmd.PersistentFlags().StringVar(&logFile, "log-file", "", "Append logs to this file as JSON lines instead of writing them to stderr (also PICKLR_LOG_FILE)")
 	rootCmd.PersistentFlags().BoolVar(&lockEnabled, "lock", true, "Lock the state while changing it; --lock=false skips the lock (only when nothing else can change the state)")
 	rootCmd.PersistentFlags().DurationVar(&lockTimeout, "lock-timeout", 0, "How long to wait for the state lock when another process holds it (e.g. 2m)")
 

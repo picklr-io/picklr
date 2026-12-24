@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -39,21 +40,59 @@ func Init(level string) {
 }
 
 // Configure sets up the logger at the named level, or returns an error
-// for a level it doesn't know.
-func Configure(level string) error {
+// for a level it doesn't know. Logs go to stderr as text, or, when file is
+// set, appended to that file as JSON lines.
+func Configure(level, file string) error {
 	lvl, err := ParseLevel(level)
 	if err != nil {
 		return err
 	}
-	setLevel(lvl)
+	if file == "" {
+		setOutput(lvl, nil)
+		return nil
+	}
+	if dir := filepath.Dir(file); dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return fmt.Errorf("log file: %w", err)
+		}
+	}
+	f, err := os.OpenFile(file, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return fmt.Errorf("log file: %w", err)
+	}
+	setOutput(lvl, f)
 	return nil
 }
 
-func setLevel(lvl slog.Level) {
+// Close closes the log file Configure opened, if any; later logs go to
+// stderr.
+func Close() error {
+	if logFile == nil {
+		return nil
+	}
+	f := logFile
+	logFile = nil // so setOutput doesn't close it too
+	setOutput(curLevel, nil)
+	return f.Close()
+}
 
-	handler := slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
-		Level: lvl,
-	})
+// logFile is the file logs are written to, or nil for stderr.
+var logFile *os.File
+
+func setLevel(lvl slog.Level) {
+	setOutput(lvl, nil)
+}
+
+func setOutput(lvl slog.Level, f *os.File) {
+	if logFile != nil && logFile != f {
+		logFile.Close()
+	}
+	logFile = f
+	opts := &slog.HandlerOptions{Level: lvl}
+	var handler slog.Handler = slog.NewTextHandler(os.Stderr, opts)
+	if f != nil {
+		handler = slog.NewJSONHandler(f, opts)
+	}
 	logger = slog.New(handler)
 	curLevel = lvl
 	slog.SetDefault(logger)

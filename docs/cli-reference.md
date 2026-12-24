@@ -293,6 +293,8 @@ picklr workspace new staging   # Create a new workspace
 picklr workspace select staging # Switch to a workspace
 picklr workspace delete staging # Delete a workspace (refuses while it has resources; --force to forget them)
 picklr workspace show          # Show current workspace
+picklr workspace list --json   # {"workspaces": [...], "current": "staging", "selected_by": "file"}
+picklr workspace show --json   # {"name": "staging", "selected_by": "file"}; selected_by is env (PICKLR_WORKSPACE), file (.picklr/workspace) or default
 ```
 
 Each workspace has its own state (`state.<name>.pkl`, or `<key>.<name>.pkl` in an S3 or GCS bucket) and lineage UUID. The commands list, create and delete workspaces in the configured backend.

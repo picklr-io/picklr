@@ -78,7 +78,7 @@ func runGraph(cmd *cobra.Command, args []string) error {
 	ctx := cmd.Context()
 	evaluator := eval.NewEvaluator(wd)
 
-	cfg, err := evaluator.LoadConfig(ctx, entryPoint, nil)
+	cfg, err := evaluator.LoadConfig(ctx, entryPoint, externalProps)
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}

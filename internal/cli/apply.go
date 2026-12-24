@@ -22,7 +22,6 @@ import (
 var (
 	applyParallelism int
 	applyAutoApprove bool
-	applyProperties  map[string]string
 	applyJSON        bool
 	applyRefresh     bool
 	applyOnError     string
@@ -40,7 +39,6 @@ without recalculating the plan.`,
 
 func init() {
 	applyCmd.Flags().BoolVar(&applyAutoApprove, "auto-approve", false, "Skip interactive approval of plan before applying")
-	applyCmd.Flags().StringToStringVarP(&applyProperties, "prop", "D", nil, "Set external properties (format: key=value)")
 	applyCmd.Flags().BoolVar(&applyJSON, "json", false, "Output in JSON format")
 	applyCmd.Flags().BoolVar(&applyRefreshOnly, "refresh-only", false, "Record changes made outside Picklr in state, changing no resources")
 	applyCmd.Flags().BoolVar(&applyRefresh, "refresh", false, "Refresh state before applying")
@@ -107,7 +105,7 @@ func runApply(cmd *cobra.Command, args []string) error {
 		if !applyJSON {
 			fmt.Print("Loading configuration... ")
 		}
-		cfg, err = evaluator.LoadConfig(ctx, entryPoint, applyProperties)
+		cfg, err = evaluator.LoadConfig(ctx, entryPoint, externalProps)
 		if err != nil {
 			if !applyJSON {
 				fmt.Println("FAILED")

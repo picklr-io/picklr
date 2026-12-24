@@ -203,6 +203,10 @@ picklr validate examples/<example-name>/main.pkl
 
 `Config.pkl` derives a `providers` mapping (e.g. `["aws"] { ["region"] = ... }`; AWS also has profile, endpoint, accessKey, secretKey, sharedCredentialsFile) from the provider blocks. The engine calls `Registry.Configure` with it (falling back to the copy persisted in state) before planning; `destroy`, `refresh` and `import` configure from state. The AWS provider resolves region from that setting, then `AWS_REGION`/shared config, then `us-east-1`.
 
+## External properties
+
+`-D` and `--prop-file` are persistent root flags; `loadExternalProps` (`internal/cli/props.go`, run in root's `PersistentPreRunE`) merges them into `externalProps`, which every `LoadConfig` call passes. Subcommands must not define their own `PersistentPreRun`, or it replaces root's.
+
 ## Required version
 
 Config.pkl `requiredVersion` (e.g. `">= 0.39.0, < 1.0.0"`) is checked in `Evaluator.LoadConfig` against `eval.PicklrVersion` (set from `cli.resolvedVersion` in root's `init`; `internal/eval/required_version.go`). Failures wrap `eval.ErrUnsupportedVersion`, which `backendSettings` returns instead of falling back, so state commands refuse too. Development builds and Go pseudo-versions skip the check.

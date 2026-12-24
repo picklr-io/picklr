@@ -26,9 +26,10 @@ It provides a clean, deterministic way to manage cloud infrastructure with:
 	// Errors are printed once by main; usage is only useful for flag/arg mistakes,
 	// which cobra reports before RunE runs.
 	SilenceErrors: true,
-	PersistentPreRun: func(cmd *cobra.Command, args []string) {
+	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		cmd.SilenceUsage = true
 		logging.Init(logLevel)
+		return loadExternalProps()
 	},
 }
 
@@ -41,6 +42,8 @@ func init() {
 	eval.PicklrVersion = resolvedVersion()
 	rootCmd.PersistentFlags().BoolVar(&noColor, "no-color", false, "Disable color output")
 	rootCmd.PersistentFlags().StringSliceVar(&targets, "target", nil, "Restrict operations to specific resources (can be specified multiple times)")
+	rootCmd.PersistentFlags().StringToStringVarP(&propFlags, "prop", "D", nil, "Set an external property read with read(\"prop:<key>\") (format: key=value; repeatable)")
+	rootCmd.PersistentFlags().StringArrayVar(&propFiles, "prop-file", nil, "Read external properties from a file of key=value lines or a JSON object (repeatable; -D wins)")
 	rootCmd.PersistentFlags().StringVar(&logLevel, "log-level", "info", "Set log level (debug, info, warn, error)")
 	rootCmd.PersistentFlags().DurationVar(&lockTimeout, "lock-timeout", 0, "How long to wait for the state lock when another process holds it (e.g. 2m)")
 

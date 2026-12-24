@@ -58,7 +58,7 @@ func runStateMigrate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to get working directory: %w", err)
 	}
 	evaluator := eval.NewEvaluator(wd)
-	cfg, err := evaluator.LoadConfig(ctx, "main.pkl", nil)
+	cfg, err := evaluator.LoadConfig(ctx, "main.pkl", externalProps)
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}

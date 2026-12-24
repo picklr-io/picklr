@@ -21,7 +21,6 @@ var (
 	planJSON     bool
 	planRefresh  bool
 	planDetailed bool
-	planProps    map[string]string
 )
 
 var planCmd = &cobra.Command{
@@ -41,7 +40,6 @@ func init() {
 	planCmd.Flags().StringVarP(&planOutFile, "out", "o", "", "Write plan to file")
 	planCmd.Flags().BoolVar(&planJSON, "json", false, "Output in JSON format")
 	planCmd.Flags().BoolVar(&planRefresh, "refresh", false, "Refresh state before planning")
-	planCmd.Flags().StringToStringVarP(&planProps, "prop", "D", nil, "Set external properties (format: key=value)")
 	planCmd.Flags().StringSliceVar(&replace, "replace", nil, "Plan a replacement of this resource even if its configuration is unchanged (can be specified multiple times)")
 	planCmd.Flags().BoolVar(&planRefreshOnly, "refresh-only", false, "Show what changed outside Picklr and plan only recording it in state, with no resource changes")
 	planCmd.Flags().BoolVar(&planDestroy, "destroy", false, "Plan destroying every resource in state (or the --target resources and their dependents)")
@@ -135,7 +133,7 @@ func runPlan(cmd *cobra.Command, args []string) error {
 	if !planJSON {
 		fmt.Print("Loading configuration... ")
 	}
-	cfg, err := evaluator.LoadConfig(ctx, entryPoint, planProps)
+	cfg, err := evaluator.LoadConfig(ctx, entryPoint, externalProps)
 	if err != nil {
 		if !planJSON {
 			fmt.Println("FAILED")

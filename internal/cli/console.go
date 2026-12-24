@@ -48,7 +48,7 @@ func runConsole(cmd *cobra.Command, args []string) error {
 	}
 
 	// Try to load config
-	cfg, _ := evaluator.LoadConfig(ctx, "main.pkl", nil)
+	cfg, _ := evaluator.LoadConfig(ctx, "main.pkl", externalProps)
 
 	fmt.Println("Picklr Console (type 'help' for commands, 'exit' to quit)")
 	fmt.Printf("State: %d resources, serial %d\n", len(currentState.Resources), currentState.Serial)

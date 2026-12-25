@@ -814,6 +814,16 @@ Docker host. Refresh reads the platform from the container's image (a
 platform without a variant matches any variant), and changing it replaces the
 container.
 
+### Pull policy
+
+Like `docker run`, a container's image is pulled only when it isn't present
+(`pullPolicy = "missing"`, the default). `"always"` pulls before every
+create, so a tag that moved in the registry is picked up the next time the
+container is created; `"never"` fails the apply when the image isn't
+present, e.g. for images loaded or built outside Picklr. Changing the policy
+updates the resource in place without touching the container. To rebuild or
+re-pull on a schedule, manage the image with a `docker_image`.
+
 ### Container mounts
 
 `mounts` is the checked alternative to `volumes` strings: each entry has a

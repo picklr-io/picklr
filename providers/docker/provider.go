@@ -510,13 +510,17 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	}
 
 	// Like `docker run`, pull the image only when it isn't present locally
-	// (for the configured platform; manage updates with a docker_image
-	// resource).
+	// (for the configured platform), unless pullPolicy says otherwise
+	// (manage updates with a docker_image resource).
 	img, err := p.client.ImageInspect(ctx, desired.Image)
 	if err != nil && !cerrdefs.IsNotFound(err) {
 		return nil, fmt.Errorf("failed to inspect image %s: %w", desired.Image, err)
 	}
-	if err != nil || (platform != nil && !samePlatform(*platform, img.Os, img.Architecture, img.Variant)) {
+	missing := err != nil || (platform != nil && !samePlatform(*platform, img.Os, img.Architecture, img.Variant))
+	if missing && desired.PullPolicy == "never" {
+		return nil, fmt.Errorf("image %s isn't present and pullPolicy is \"never\"", desired.Image)
+	}
+	if missing || desired.PullPolicy == "always" {
 		auth, err := p.registryAuth(desired.Image)
 		if err != nil {
 			return nil, fmt.Errorf("failed to encode registry credentials: %w", err)
@@ -867,6 +871,7 @@ type ContainerConfig struct {
 	OomKillOff   bool                    `json:"oomKillDisable"`
 	Swappiness   *int64                  `json:"memorySwappiness"`
 	Platform     string                  `json:"platform"`
+	PullPolicy   string                  `json:"pullPolicy"`
 	Domainname   string                  `json:"domainname"`
 	CpusetCpus   string                  `json:"cpusetCpus"`
 	GroupAdd     []string                `json:"groupAdd"`
@@ -1016,7 +1021,7 @@ type ImageState struct {
 
 // containerInPlace lists the container attributes that change without
 // recreating the container.
-var containerInPlace = map[string]bool{"restart": true, "memory": true, "cpus": true, "memoryReservation": true, "memorySwap": true, "pidsLimit": true, "cpuShares": true, "cpusetCpus": true, "cpuPeriod": true, "cpuQuota": true, "blkioWeight": true, "wait": true, "waitTimeout": true, "mustRun": true, "postStart": true, "preStop": true}
+var containerInPlace = map[string]bool{"restart": true, "memory": true, "cpus": true, "memoryReservation": true, "memorySwap": true, "pidsLimit": true, "cpuShares": true, "cpusetCpus": true, "cpuPeriod": true, "cpuQuota": true, "blkioWeight": true, "wait": true, "waitTimeout": true, "mustRun": true, "postStart": true, "preStop": true, "pullPolicy": true}
 
 // imageInPlace lists the image attributes that change without rebuilding or
 // pulling the image: only what destroy does with it.

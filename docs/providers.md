@@ -612,6 +612,27 @@ replacement that pulls it again:
 registry can't be reached, the plan logs a warning and treats the image as
 unchanged. Switching `keepUpdated` is an in-place update.
 
+### Uploads
+
+`uploads` on a `docker_container` copies files into it after it is created
+and before it starts, so a configuration file or script needs no bind mount
+of a host path. Give each file's `path` and one of `content`,
+`contentBase64` (binary files) or `source` (a host file; `./` and `../`
+paths are relative to the directory Picklr runs in), and optionally `mode`
+(default `0o644`). Missing directories are created. A change to an upload
+replaces the container; with `source`, add a trigger on the file's hash, or
+use `content = read("file").text`, so a change to the file does too:
+
+```pkl
+["api"] {
+  image = "myapp:1.4"
+  uploads {
+    new { path = "/etc/api/api.conf"; content = read("api.conf").text }
+    new { path = "/usr/local/bin/entry.sh"; source = "./entry.sh"; mode = 0o755 }
+  }
+}
+```
+
 ### Triggers
 
 `triggers` on a `docker_image` or `docker_container` is a map of strings

@@ -717,6 +717,11 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		return nil, fmt.Errorf("container %s: %w", desired.Name, err)
 	}
 
+	if err := p.uploadFiles(ctx, resp.ID, desired.Uploads); err != nil {
+		p.removeFailed(resp.ID)
+		return nil, fmt.Errorf("container %s: %w", desired.Name, err)
+	}
+
 	if _, err := p.client.ContainerStart(ctx, resp.ID, client.ContainerStartOptions{}); err != nil {
 		// Like a failed check, don't leave the created container behind:
 		// nothing records it, and its name would block the next apply.
@@ -913,6 +918,7 @@ type ContainerConfig struct {
 	Gpus         []GpuRequest            `json:"gpus"`
 	PostStart    []Hook                  `json:"postStart"`
 	PreStop      []Hook                  `json:"preStop"`
+	Uploads      []Upload                `json:"uploads"`
 	Tmpfs        map[string]string       `json:"tmpfs"`
 	DNSOptions   []string                `json:"dnsOptions"`
 	CgroupParent string                  `json:"cgroupParent"`

@@ -62,7 +62,7 @@ The project name is `--project-name`, else the file's top-level `name`, else the
 
 ## Variables
 
-`${VAR}`, `$VAR`, `${VAR:-default}`, `${VAR-default}`, `${VAR:+alt}`, `${VAR+alt}`, `${VAR:?error}` and `$$` work as in Compose. Values come from the environment, then the `.env` file beside the compose file. An unset variable becomes an empty string with a warning. The converted file holds the resolved values, so it can contain secrets: it is written owner-only.
+`${VAR}`, `$VAR`, `${VAR:-default}`, `${VAR-default}`, `${VAR:+alt}`, `${VAR+alt}`, `${VAR:?error}` and `$$` work as in Compose. Values come from the environment, then the `.env` file beside the compose file. An unset variable becomes an empty string with a warning. The converted file holds the resolved values, so it can contain secrets: it is written owner-only. Configs and secrets read from an `environment` variable are the exception: the file reads the variable when it is evaluated (`read("env:NAME")`), so it must be set for `plan` and `apply`.
 
 ## What is converted
 
@@ -96,9 +96,9 @@ The project name is `--project-name`, else the file's top-level `name`, else the
 | `sysctls`, `ulimits`, `devices`, `shm_size` | `sysctls`, `ulimits`, `devices`, `shmSize` |
 | `healthcheck` | `healthcheck` (a string `test` runs with `CMD-SHELL`; `disable` and `NONE` become `disable = true`, which turns off the image's check) |
 | `logging` | `logging` |
-| `configs` | read-only bind `mounts` of top-level configs with a `file`, at `/<name>` unless `target` says otherwise (`content` and `environment` configs are reported) |
+| `configs` | read-only bind `mounts` of top-level configs with a `file`, at `/<name>` unless `target` says otherwise; `content` and `environment` configs become container `uploads` at the same path (mode from the entry's `mode`, else 0444; `uid` and `gid` are reported) |
 | `extends` | resolved first: the service is merged over the one it extends (in the same file, or in `file`, relative to the extending file), with the same rules as override files |
-| `secrets` | `secrets`, for top-level secrets with a `file` (mounted at `/run/secrets/<name>` unless `target` says otherwise) |
+| `secrets` | `secrets`, for top-level secrets with a `file` (mounted at `/run/secrets/<name>` unless `target` says otherwise); `environment` secrets become container `uploads` at the same path, marked sensitive |
 | `mem_limit`, `mem_reservation`, `memswap_limit`, `cpus`, `cpu_shares`, `cpuset`, `cpu_period`, `cpu_quota`, `pids_limit` | `memory`, `memoryReservation`, `memorySwap`, `cpus`, `cpuShares`, `cpusetCpus`, `cpuPeriod`, `cpuQuota`, `pidsLimit` |
 | `oom_score_adj`, `oom_kill_disable`, `mem_swappiness` | `oomScoreAdj`, `oomKillDisable`, `memorySwappiness` |
 | `blkio_config` | `blkioWeight`, `blkioWeightDevice`, `blkioDeviceReadBps`, `blkioDeviceWriteBps`, `blkioDeviceReadIops`, `blkioDeviceWriteIops` (device path to limit) |

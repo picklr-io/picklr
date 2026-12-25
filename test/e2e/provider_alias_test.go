@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -127,7 +128,41 @@ func TestProviderAlias_AWS(t *testing.T) {
 	out := mustRun(t, dir, "plan")
 	assert.Contains(t, out, "No changes")
 
+	// Moving the queue to the provider's own configuration replaces it:
+	// the old one is deleted in us-west-2, the new one made in us-east-1.
+	writeConfig(t, dir, strings.Replace(fmt.Sprintf(awsAliasConfig, endpoint), `; providerAlias = "west"`, "", 1))
+	out = mustRun(t, dir, "apply", "--auto-approve")
+	assert.Contains(t, out, "because its provider configuration changes (aws.west -> aws)")
+	assert.Len(t, queues("us-east-1"), 2)
+	assert.Empty(t, queues("us-west-2"))
+
 	mustRun(t, dir, "destroy", "--auto-approve")
 	assert.Empty(t, queues("us-east-1"))
 	assert.Empty(t, queues("us-west-2"))
+}
+
+// TestProviderAlias_Move checks that moving a resource to another provider
+// configuration replaces it, destroying the old one through the
+// configuration state recorded.
+func TestProviderAlias_Move(t *testing.T) {
+	dir := t.TempDir()
+	writeConfig(t, dir, nullAliasConfig)
+	mustRun(t, dir, "apply", "--auto-approve")
+
+	moved := strings.Replace(nullAliasConfig, `providerAlias = "second"`, `providerAlias = null`, 1)
+	writeConfig(t, dir, moved)
+	out := mustRun(t, dir, "plan")
+	assert.Contains(t, out, "null_resource.other will be replaced, because its provider configuration changes (null.second -> null)")
+	assert.Contains(t, out, "Replace: 1")
+
+	out = mustRun(t, dir, "plan", "--markdown")
+	assert.Contains(t, out, "because its provider configuration changes (null.second -> null)")
+
+	mustRun(t, dir, "apply", "--auto-approve")
+	state, err := os.ReadFile(dir + "/.picklr/state.pkl")
+	require.NoError(t, err)
+	assert.NotContains(t, string(state), `provider = "null.second"`)
+
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "No changes")
 }

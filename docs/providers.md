@@ -105,6 +105,8 @@ aws {
 
 Each alias is its own provider instance, keyed `aws.<alias>` in the configuration's `providers` and in state, so `destroy` and `refresh` use the same settings. A resource whose alias has no settings is refused by `validate` and `plan`. Any provider can have aliases: give the settings under `providers { ["<provider>.<alias>"] { ... } }`.
 
+Changing a resource's `providerAlias` (or removing it) replaces the resource: the old one is destroyed through the configuration state recorded and the new one created through the new configuration, and the plan says why (`because its provider configuration changes (aws.west -> aws)`). When both configurations reach the same resource, for instance after renaming an alias, run `picklr state replace-provider aws.old aws.new` first so state follows without a replacement.
+
 ### DynamoDB tables
 
 A table's `billingMode`, `readCapacity` and `writeCapacity` (for `PROVISIONED` billing), `ttlAttribute`, `pointInTimeRecovery`, `deletionProtection` and `tags` all change in place; only the name, attributes and key schema force a new table. With `deletionProtection = true`, turn it off (and apply) before destroying the table.

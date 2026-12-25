@@ -42,6 +42,7 @@ type Project struct {
 	externalVols map[string]bool
 	containers   map[string]string // service -> container name
 	secrets      map[string]string // top-level secret -> file
+	configs      map[string]string // top-level config -> file
 	defaultNet   bool
 }
 
@@ -87,6 +88,7 @@ func LoadFiles(paths []string, opts Options) (*Project, error) {
 		return v, ok
 	}
 	missing := map[string]bool{}
+	loader := &docLoader{lookup: lookup, missing: missing, cache: map[string]map[string]any{}}
 	var docs []map[string]any
 	for _, path := range paths {
 		data, err := os.ReadFile(path)
@@ -95,6 +97,9 @@ func LoadFiles(paths []string, opts Options) (*Project, error) {
 		}
 		doc, err := parseDoc(data, lookup, missing)
 		if err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+		if err := loader.resolveExtends(doc, filepath.Dir(path)); err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}
 		docs = append(docs, doc)
@@ -119,6 +124,10 @@ func Convert(data []byte, defaultProject string, lookup func(string) (string, bo
 	if err != nil {
 		return nil, err
 	}
+	loader := &docLoader{lookup: lookup, missing: missing, cache: map[string]map[string]any{}}
+	if err := loader.resolveExtends(doc, "."); err != nil {
+		return nil, err
+	}
 	return convertDoc(doc, defaultProject, nil, missing)
 }
 
@@ -136,13 +145,14 @@ func convertDoc(doc map[string]any, defaultProject string, profiles []string, mi
 		externalVols: map[string]bool{},
 		containers:   map[string]string{},
 		secrets:      map[string]string{},
+		configs:      map[string]string{},
 	}
 	for _, n := range sortedKeys(missing) {
 		p.warn("variable %s is not set; it was replaced by an empty string", n)
 	}
 	for k := range doc {
 		switch k {
-		case "name", "services", "networks", "volumes", "version", "secrets":
+		case "name", "services", "networks", "volumes", "version", "secrets", "configs":
 		default:
 			p.warn("top-level %s", k)
 		}
@@ -165,6 +175,7 @@ func convertDoc(doc map[string]any, defaultProject string, profiles []string, mi
 		p.containers[svc] = cname
 	}
 	p.convertSecrets(asMap(doc["secrets"]))
+	p.convertConfigs(asMap(doc["configs"]))
 	p.convertNetworks(asMap(doc["networks"]))
 	p.convertVolumes(asMap(doc["volumes"]))
 	for _, svc := range sortedKeys(services) {
@@ -356,8 +367,9 @@ func (p *Project) convertService(svc string, m map[string]any) {
 		set("publish", pub)
 	}
 
-	use("volumes")
-	if mounts := p.convertMounts(svc, m["volumes"]); len(mounts) > 0 {
+	use("volumes", "configs")
+	mounts := append(p.convertMounts(svc, m["volumes"]), p.serviceConfigs(svc, m["configs"])...)
+	if len(mounts) > 0 {
 		set("mounts", mounts)
 	}
 

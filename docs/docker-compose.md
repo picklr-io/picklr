@@ -35,7 +35,7 @@ picklr migrate-from-compose                                   # compose.yaml + c
 picklr migrate-from-compose compose.yaml compose.prod.yaml -o prod/main.pkl
 ```
 
-Files merge with Compose's rules. Maps such as `environment` and `labels` merge by key, whether they are written as maps or as lists. `command`, `entrypoint`, `image` and a healthcheck's `test` are replaced. `volumes` and `devices` merge by target path, and `secrets` and `configs` by name. `networks` and `depends_on` merge by name. Other lists, such as `ports`, `dns` and `cap_add`, are appended without duplicates. The `.env` file and the default project name come from the first file's directory.
+Files merge with Compose's rules. Maps such as `environment` and `labels` merge by key, whether they are written as maps or as lists. `command`, `entrypoint`, `image` and a healthcheck's `test` are replaced. `volumes` and `devices` merge by target path, and `secrets` and `configs` by name. `networks` and `depends_on` merge by name. Other lists, such as `ports`, `dns` and `cap_add`, are appended without duplicates. The `.env` file and the default project name come from the first file's directory. Relative paths are kept as written, so paths in an override or extended file in another directory aren't rebased.
 
 ## Profiles
 
@@ -85,10 +85,12 @@ The project name is `--project-name`, else the file's top-level `name`, else the
 | `sysctls`, `ulimits`, `devices`, `shm_size` | `sysctls`, `ulimits`, `devices`, `shmSize` |
 | `healthcheck` | `healthcheck` (a string `test` runs with `CMD-SHELL`; `disable` and `NONE` are reported, and the image's own check stays) |
 | `logging` | `logging` |
+| `configs` | read-only bind `mounts` of top-level configs with a `file`, at `/<name>` unless `target` says otherwise (`content` and `environment` configs are reported) |
+| `extends` | resolved first: the service is merged over the one it extends (in the same file, or in `file`, relative to the extending file), with the same rules as override files |
 | `secrets` | `secrets`, for top-level secrets with a `file` (mounted at `/run/secrets/<name>` unless `target` says otherwise) |
 | `mem_limit`, `mem_reservation`, `memswap_limit`, `cpus`, `cpu_shares`, `cpuset`, `pids_limit` | `memory`, `memoryReservation`, `memorySwap`, `cpus`, `cpuShares`, `cpusetCpus`, `pidsLimit` |
 | `deploy.resources` | `limits.memory`, `limits.cpus`, `limits.pids` and `reservations.memory` as above (as `docker compose up` applies them); the rest of `deploy` is reported |
 
 Networks convert `driver`, `driver_opts`, `internal`, `attachable`, `enable_ipv6`, `ipam` and `labels`; volumes `driver`, `driver_opts` and `labels`.
 
-Anything else, such as anonymous volumes, `deploy.replicas` or `configs`, is listed in a comment at the top of the generated file and printed by the command, so you can decide what to do with it.
+Anything else, such as anonymous volumes or `deploy.replicas`, is listed in a comment at the top of the generated file and printed by the command, so you can decide what to do with it.

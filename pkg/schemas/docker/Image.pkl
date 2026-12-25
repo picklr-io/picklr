@@ -43,6 +43,10 @@ class Image extends Core.Resource {
   /// the resource) when the tag has moved. Needs the registry reachable.
   hidden keepUpdated: Boolean(!this || buildContext == null) = false
 
+  /// Arbitrary values whose change replaces the resource, e.g. a hash of a
+  /// file it uses: ["config"] = read("app.conf").text.sha256.
+  hidden triggers: Mapping<String, String>?
+
   /// Leave the image on the daemon when this resource is destroyed or
   /// replaced, e.g. when other containers or tools still use it.
   hidden keepLocally: Boolean = false
@@ -74,6 +78,7 @@ class Image extends Core.Resource {
     ["force"] = force
     when (keepLocally) { ["keepLocally"] = true }
     when (keepUpdated) { ["keepUpdated"] = true }
+    when (triggers != null) { ["triggers"] = triggers }
     when (noCache) { ["noCache"] = true }
     when (pull) { ["pull"] = true }
     when (cacheFrom != null) { ["cacheFrom"] = cacheFrom }

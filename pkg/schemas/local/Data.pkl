@@ -6,7 +6,7 @@ import "../Resource.pkl" as Core
 /// shows what changes when the file does.
 ///
 /// Attributes: `content` (when the file is UTF-8 text), `content_base64`,
-/// `sha256` and `size`.
+/// `sha256`, `size`, and with `decode`, `decoded`.
 class File extends Core.Data {
   provider = "local"
   resourceType = "local_file_data"
@@ -14,7 +14,13 @@ class File extends Core.Data {
   /// Relative to the directory Picklr runs in.
   path: String(!isEmpty)
 
+  /// Parse the file as JSON or YAML into the `decoded` attribute, e.g.
+  /// `settings.output("decoded.replicas")`. A file that doesn't parse fails
+  /// the read.
+  decode: ("json"|"yaml")?
+
   properties = new {
     ["path"] = path
+    when (decode != null) { ["decode"] = decode }
   }
 }

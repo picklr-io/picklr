@@ -30,3 +30,19 @@ func TestLocalFileData(t *testing.T) {
 	_, err = New().ReadData(context.Background(), &pb.ReadDataRequest{Type: "local_file_data", ConfigJson: missing})
 	assert.ErrorContains(t, err, "reading "+path+".missing")
 }
+
+func TestFileDataDecode(t *testing.T) {
+	dir := t.TempDir()
+	yamlPath := filepath.Join(dir, "settings.yaml")
+	require.NoError(t, os.WriteFile(yamlPath, []byte("replicas: 3\nzones: [a, b]\n"), 0o644))
+	cfg, _ := json.Marshal(map[string]string{"path": yamlPath, "decode": "yaml"})
+	res, err := New().ReadData(context.Background(), &pb.ReadDataRequest{Type: "local_file_data", ConfigJson: cfg})
+	require.NoError(t, err)
+	var out map[string]any
+	require.NoError(t, json.Unmarshal(res.StateJson, &out))
+	assert.Equal(t, map[string]any{"replicas": 3.0, "zones": []any{"a", "b"}}, out["decoded"])
+
+	cfg, _ = json.Marshal(map[string]string{"path": yamlPath, "decode": "json"})
+	_, err = New().ReadData(context.Background(), &pb.ReadDataRequest{Type: "local_file_data", ConfigJson: cfg})
+	assert.ErrorContains(t, err, "decoding JSON")
+}

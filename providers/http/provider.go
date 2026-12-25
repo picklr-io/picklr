@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
+	"github.com/picklr-io/picklr/providers/internal/decode"
 )
 
 // Provider implements the http provider.
@@ -51,6 +52,7 @@ type RequestConfig struct {
 	Retries               int               `json:"retries"`
 	CACertificate         string            `json:"caCertificate"`
 	Insecure              bool              `json:"insecure"`
+	Decode                string            `json:"decode"`
 }
 
 // Response is what an http_data source records.
@@ -60,6 +62,8 @@ type Response struct {
 	ResponseBody       string            `json:"response_body"`
 	ResponseBodyBase64 string            `json:"response_body_base64"`
 	ResponseHeaders    map[string]string `json:"response_headers"`
+	// Decoded is the body parsed as `decode` asks, when set.
+	Decoded any `json:"decoded,omitempty"`
 }
 
 // ReadData makes an http_data source's request.
@@ -184,6 +188,13 @@ func (cfg RequestConfig) once(ctx context.Context, client *http.Client) (*Respon
 	}
 	for k, v := range resp.Header {
 		out.ResponseHeaders[k] = strings.Join(v, ", ")
+	}
+	if cfg.Decode != "" {
+		v, err := decode.Decode(cfg.Decode, data)
+		if err != nil {
+			return nil, permanentError{fmt.Errorf("%s %s: %w", method, cfg.URL, err)}
+		}
+		out.Decoded = v
 	}
 	return out, nil
 }

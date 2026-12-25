@@ -519,6 +519,8 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		return nil, err
 	}
 	hostConfig.Mounts = mounts
+	hostConfig.ShmSize = desired.ShmSize
+	hostConfig.Ulimits = containerUlimits(desired.Ulimits)
 	if err := applyDNS(hostConfig, desired); err != nil {
 		return nil, err
 	}
@@ -728,38 +730,40 @@ func mapToEnvList(m map[string]string) []string {
 }
 
 type ContainerConfig struct {
-	Image       string             `json:"image"`
-	Name        string             `json:"name"`
-	Command     []string           `json:"command"`
-	Ports       map[string]int     `json:"ports"`
-	Publish     []PublishConfig    `json:"publish"`
-	Env         map[string]string  `json:"env"`
-	Networks    []string           `json:"networks"`
-	Aliases     []string           `json:"networkAliases"`
-	Volumes     []string           `json:"volumes"`
-	Labels      map[string]string  `json:"labels"`
-	WorkingDir  string             `json:"workingDir"`
-	User        string             `json:"user"`
-	Restart     string             `json:"restart"`
-	Memory      *int64             `json:"memory"`
-	CPUs        *float64           `json:"cpus"`
-	Healthcheck *HealthcheckConfig `json:"healthcheck"`
-	Logging     *LoggingConfig     `json:"logging"`
-	Secrets     []SecretConfig     `json:"secrets"`
-	Wait        bool               `json:"wait"`
-	WaitTimeout string             `json:"waitTimeout"`
-	MustRun     *bool              `json:"mustRun"`
-	Mounts      []MountConfig      `json:"mounts"`
-	Entrypoint  []string           `json:"entrypoint"`
-	Hostname    string             `json:"hostname"`
-	DNS         []string           `json:"dns"`
-	DNSSearch   []string           `json:"dnsSearch"`
-	ExtraHosts  map[string]string  `json:"extraHosts"`
-	CapAdd      []string           `json:"capAdd"`
-	CapDrop     []string           `json:"capDrop"`
-	Privileged  bool               `json:"privileged"`
-	ReadOnly    bool               `json:"readOnly"`
-	SecurityOpt []string           `json:"securityOpt"`
+	Image       string                  `json:"image"`
+	Name        string                  `json:"name"`
+	Command     []string                `json:"command"`
+	Ports       map[string]int          `json:"ports"`
+	Publish     []PublishConfig         `json:"publish"`
+	Env         map[string]string       `json:"env"`
+	Networks    []string                `json:"networks"`
+	Aliases     []string                `json:"networkAliases"`
+	Volumes     []string                `json:"volumes"`
+	Labels      map[string]string       `json:"labels"`
+	WorkingDir  string                  `json:"workingDir"`
+	User        string                  `json:"user"`
+	Restart     string                  `json:"restart"`
+	Memory      *int64                  `json:"memory"`
+	CPUs        *float64                `json:"cpus"`
+	Healthcheck *HealthcheckConfig      `json:"healthcheck"`
+	Logging     *LoggingConfig          `json:"logging"`
+	Secrets     []SecretConfig          `json:"secrets"`
+	Wait        bool                    `json:"wait"`
+	WaitTimeout string                  `json:"waitTimeout"`
+	MustRun     *bool                   `json:"mustRun"`
+	Mounts      []MountConfig           `json:"mounts"`
+	Ulimits     map[string]UlimitConfig `json:"ulimits"`
+	ShmSize     int64                   `json:"shmSize"`
+	Entrypoint  []string                `json:"entrypoint"`
+	Hostname    string                  `json:"hostname"`
+	DNS         []string                `json:"dns"`
+	DNSSearch   []string                `json:"dnsSearch"`
+	ExtraHosts  map[string]string       `json:"extraHosts"`
+	CapAdd      []string                `json:"capAdd"`
+	CapDrop     []string                `json:"capDrop"`
+	Privileged  bool                    `json:"privileged"`
+	ReadOnly    bool                    `json:"readOnly"`
+	SecurityOpt []string                `json:"securityOpt"`
 }
 
 type HealthcheckConfig struct {

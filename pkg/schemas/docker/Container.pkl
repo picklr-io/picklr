@@ -49,6 +49,12 @@ class Container extends Core.Resource {
   /// filesystems (tmpfs), optionally read-only.
   hidden mounts: Listing<Mount>?
 
+  /// Resource limits by name, e.g. ["nofile"] { soft = 65536 }.
+  hidden ulimits: Mapping<String, Ulimit>?
+
+  /// The size of /dev/shm (Docker's default is 64 MiB).
+  hidden shmSize: DataSize?
+
   /// Linux capabilities to add, e.g. "NET_ADMIN" (or "ALL").
   hidden capAdd: Listing<String>?
 
@@ -144,6 +150,14 @@ class Container extends Core.Resource {
         }
       }
     }
+    when (ulimits != null) {
+      ["ulimits"] = new Mapping {
+        for (n, u in ulimits) {
+          [n] = new Mapping { ["soft"] = u.soft; ["hard"] = u.hard }
+        }
+      }
+    }
+    when (shmSize != null) { ["shmSize"] = shmSize.toUnit("b").value.toInt() }
     when (capAdd != null) { ["capAdd"] = capAdd }
     when (capDrop != null) { ["capDrop"] = capDrop }
     when (privileged) { ["privileged"] = true }
@@ -235,4 +249,12 @@ class Mount {
 
   /// The size of a tmpfs mount.
   tmpfsSize: DataSize(type == "tmpfs")?
+}
+
+/// A resource limit (ulimit).
+class Ulimit {
+  soft: Int
+
+  /// Defaults to the soft limit.
+  hard: Int(this >= soft) = soft
 }

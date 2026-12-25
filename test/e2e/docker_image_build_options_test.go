@@ -38,7 +38,7 @@ func TestDockerImageBuildOptions(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(dir, "app"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "app", "Dockerfile"), []byte(
-		"FROM alpine:3.20\nRUN grep mirror.internal /etc/hosts > /hosts.txt && df -k /dev/shm | tail -1 > /shm.txt && date +%s%N > /stamp\n"), 0o644))
+		"FROM alpine:3.20\nRUN grep mirror.internal /etc/hosts > /hosts.txt && df -k /dev/shm | tail -1 > /shm.txt && cat /proc/sys/kernel/random/uuid > /stamp\n"), 0o644))
 	writeConfig(t, dir, fmt.Sprintf(imageBuildOptionsConfig, false))
 	out, err := run(t, dir, "apply", "--auto-approve")
 	require.NoError(t, err, out)

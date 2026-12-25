@@ -38,6 +38,7 @@ type Project struct {
 	volumeNames  map[string]string
 	externalVols map[string]bool
 	containers   map[string]string // service -> container name
+	secrets      map[string]string // top-level secret -> file
 	defaultNet   bool
 }
 
@@ -97,13 +98,14 @@ func Convert(data []byte, defaultProject string, lookup func(string) (string, bo
 		volumeNames:  map[string]string{},
 		externalVols: map[string]bool{},
 		containers:   map[string]string{},
+		secrets:      map[string]string{},
 	}
 	for _, n := range sortedKeys(missing) {
 		p.warn("variable %s is not set; it was replaced by an empty string", n)
 	}
 	for k := range doc {
 		switch k {
-		case "name", "services", "networks", "volumes", "version":
+		case "name", "services", "networks", "volumes", "version", "secrets":
 		default:
 			p.warn("top-level %s", k)
 		}
@@ -121,6 +123,7 @@ func Convert(data []byte, defaultProject string, lookup func(string) (string, bo
 		}
 		p.containers[svc] = cname
 	}
+	p.convertSecrets(asMap(doc["secrets"]))
 	p.convertNetworks(asMap(doc["networks"]))
 	p.convertVolumes(asMap(doc["volumes"]))
 	for _, svc := range sortedKeys(services) {
@@ -366,12 +369,6 @@ func (p *Project) convertService(svc string, m map[string]any) {
 		}
 	}
 	p.Containers = append(p.Containers, Named{cname, body})
-}
-
-// convertSettings converts the remaining container settings. Keys it
-// doesn't mark with use are reported as not converted.
-func (p *Project) convertSettings(svc string, m map[string]any, use func(...string)) Object {
-	return nil
 }
 
 // convertBuild handles a service's build section, returning the image the

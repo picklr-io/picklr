@@ -162,6 +162,39 @@ picklr check --json          # A JSON array of results
 
 It exits 1 when any check fails or can't be tested, for example because it refers to a resource that isn't in state (or, with `--refresh`, was deleted). It takes no lock.
 
+### `picklr test [path...]`
+
+Run the configuration's tests: test files amending `picklr:/Test.pkl`, by default every `.pkl` file in `tests/`. Each run plans the configuration (by default `../main.pkl` from the test file) with its own external properties against an empty state, and compares the planned actions, output values and check results with what it expects. The configuration's own state is never read or written.
+
+```pkl
+// tests/plan.pkl
+amends "picklr:/Test.pkl"
+
+runs {
+  new {
+    name = "staging gets three app servers"
+    props { ["env"] = "staging"; ["replicas"] = "3" }
+    expect {
+      actions { ["null_resource.app-3"] = "CREATE" }
+      outputs { ["env"] = "staging" }
+      checks { ["not-prod"] = "pass" }
+    }
+  }
+  new {
+    name = "replicas must be a number"
+    props { ["replicas"] = "many" }
+    expectError = "many"
+  }
+}
+```
+
+```bash
+picklr test                  # Every file in tests/
+picklr test tests/plan.pkl   # One file
+```
+
+`actions` takes `CREATE`, `UPDATE`, `REPLACE`, `DELETE`, `READ` or `NOOP`; an output not known until apply is `"(known after apply)"`. Properties given with `-D` apply to every run, under each run's own `props`. It exits 1 when any expectation fails, listing each one.
+
 ### `picklr fmt [path]`
 
 Format PKL configuration files.
@@ -453,5 +486,5 @@ picklr apply --auto-approve --json-events | jq -r 'select(.type == "resource" an
 | Code | Meaning |
 |------|---------|
 | 0 | Success |
-| 1 | Error (configuration, provider, or apply failure; `picklr check` with a failing check) |
+| 1 | Error (configuration, provider, or apply failure; `picklr check` with a failing check; `picklr test` with a failing run) |
 | 2 | `picklr plan --detailed-exitcode` found changes (with `--refresh`, drift counts). Without the flag a plan with changes exits 0 |

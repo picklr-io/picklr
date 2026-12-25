@@ -124,6 +124,7 @@ func init() {
 	rootCmd.AddCommand(auditCmd)
 	rootCmd.AddCommand(outputCmd)
 	rootCmd.AddCommand(checkCmd)
+	rootCmd.AddCommand(testCmd)
 	rootCmd.AddCommand(showCmd)
 	rootCmd.AddCommand(refreshCmd)
 	rootCmd.AddCommand(graphCmd)

@@ -1,0 +1,55 @@
+/// A test file for `picklr test`: runs that plan a configuration and what
+/// each one must find. Put test files in `tests/` next to the configuration:
+///
+/// ```
+/// amends "picklr:/Test.pkl"
+///
+/// runs {
+///   new {
+///     name = "creates the database"
+///     props { ["env"] = "test" }
+///     expect {
+///       actions { ["null_resource.db"] = "CREATE" }
+///       outputs { ["env"] = "test" }
+///     }
+///   }
+/// }
+/// ```
+module picklr.Test
+
+/// The configuration under test, relative to this file.
+configuration: String = "../main.pkl"
+
+/// The runs, in order.
+runs: Listing<Run>(!isEmpty)
+
+class Run {
+  /// What the run is for, printed in results.
+  name: String(!isEmpty)
+
+  /// What the run does: "plan" plans against an empty state.
+  command: "plan" = "plan"
+
+  /// External properties for the configuration (`read("prop:<name>")`),
+  /// on top of any given with `-D`.
+  props: Mapping<String, String> = new {}
+
+  /// What the plan must show. Anything left out isn't checked.
+  expect: Expect?
+
+  /// The run must fail with an error containing this text (for example a
+  /// failed constraint), instead of producing a plan.
+  expectError: String?
+}
+
+class Expect {
+  /// The planned action for each address: "CREATE", "UPDATE", "REPLACE",
+  /// "DELETE", "READ" (a data source read during apply) or "NOOP" (no change).
+  actions: Mapping<String, "CREATE"|"UPDATE"|"REPLACE"|"DELETE"|"READ"|"NOOP">?
+
+  /// Output values. A value not known until apply is "(known after apply)".
+  outputs: Mapping<String, Any>?
+
+  /// The result of each Config.pkl check: "pass", "fail" or "unknown".
+  checks: Mapping<String, "pass"|"fail"|"unknown">?
+}

@@ -782,10 +782,6 @@ var containerInPlace = map[string]bool{"restart": true, "memory": true, "cpus": 
 // pulling the image: only what destroy does with it.
 var imageInPlace = map[string]bool{"keepLocally": true}
 
-// imageInPlace lists the image attributes that change without rebuilding or
-// pulling the image: only what destroy does with it.
-var imageInPlace = map[string]bool{"keepLocally": true}
-
 // containerResources is the memory and CPU limits for a container. Swap is
 // twice the memory, as with docker run --memory, and is set on every update so
 // a later update can raise the memory past the swap set before.

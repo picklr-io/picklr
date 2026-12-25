@@ -1749,6 +1749,10 @@ aws {
 }
 ```
 
+With `resultFormat = "json"` the program may print any JSON value instead
+(nested objects, arrays, numbers, booleans), recorded as `result_json`;
+reference parts of it by path, e.g. `output("result_json.subnets[0].id")`.
+
 ## Cloud-init Provider
 
 The cloudinit provider renders cloud-init user data while planning, through

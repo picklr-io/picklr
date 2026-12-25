@@ -24,7 +24,8 @@ docker {
 `
 
 // TestDockerImageTags checks that extra tags are applied after a build,
-// change in place, and go away with the image on destroy.
+// change in place, are restored when removed outside Picklr, and go away
+// with the image on destroy.
 func TestDockerImageTags(t *testing.T) {
 	requireAlpine(t)
 	images := []string{"picklr-e2e-tags:1", "picklr-e2e-tags:latest", "picklr-e2e-tags:stable", "picklr-e2e-tags:edge"}
@@ -58,6 +59,16 @@ func TestDockerImageTags(t *testing.T) {
 	assert.True(t, exists("picklr-e2e-tags:1"), "the image itself stays")
 	out = mustRun(t, dir, "plan")
 	assert.Contains(t, out, "No changes")
+
+	// A tag removed outside Picklr is drift, restored in place.
+	require.NoError(t, exec.Command("docker", "rmi", "picklr-e2e-tags:edge").Run())
+	out = mustRun(t, dir, "refresh")
+	assert.Contains(t, out, "docker_image.picklr-e2e-tags:1: DRIFTED")
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "will be updated in-place")
+	mustRun(t, dir, "apply", "--auto-approve")
+	edge, _ := dockerInspect(t, "image", "picklr-e2e-tags:edge", "{{.Id}}")
+	assert.Equal(t, id, edge, "the tag is back on the image")
 
 	mustRun(t, dir, "destroy", "--auto-approve")
 	for _, i := range images {

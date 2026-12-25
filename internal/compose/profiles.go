@@ -17,7 +17,11 @@ func (p *Project) activeServices(services map[string]any, profiles []string) map
 		p.Skipped = append(p.Skipped, name)
 	}
 	for _, name := range sortedKeys(active) {
-		for _, dep := range dependsOn(asMap(active[name])["depends_on"]) {
+		deps := asMap(active[name])["depends_on"]
+		for _, dep := range dependsOn(deps) {
+			if m, ok := deps.(map[string]any); ok && asMap(m[dep])["required"] == false {
+				continue // an optional dependency (required: false)
+			}
 			if _, ok := active[dep]; !ok && slices.Contains(p.Skipped, dep) {
 				p.warn("services.%s depends on %s, which no active profile enables", name, dep)
 			}

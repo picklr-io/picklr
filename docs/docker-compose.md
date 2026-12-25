@@ -79,14 +79,14 @@ The project name is `--project-name`, else the file's top-level `name`, else the
 | `pid`, `ipc`, `userns_mode`, `cgroup_parent`, `runtime` | `pidMode`, `ipcMode`, `usernsMode`, `cgroupParent`, `runtime` (`service:` as for `network_mode`) |
 | `restart` | `restart` (Docker's retry count in `on-failure:N` is dropped, with a warning) |
 | `labels` | `labels` |
-| `depends_on` | `dependsOn` (start order only: conditions aren't waited for) |
+| `depends_on` | `dependsOn`. With `condition: service_healthy` the dependency gets `wait = true`, so apply creates the dependent only once it is healthy. With `service_completed_successfully` it gets `mustRun = false`, since it is meant to exit, but Picklr doesn't wait for it to finish (reported). A `required: false` dependency on a service no active profile enables isn't reported |
 | `hostname`, `working_dir`, `user`, `mac_address` | `hostname`, `workingDir`, `user`, `macAddress` |
 | `stop_signal`, `stop_grace_period` | `stopSignal`, `stopTimeout` |
 | `init`, `privileged`, `read_only`, `tty`, `stdin_open` | the same settings in camel case |
 | `dns`, `dns_search`, `extra_hosts` | `dns`, `dnsSearch`, `extraHosts` |
 | `cap_add`, `cap_drop`, `security_opt`, `group_add` | `capAdd`, `capDrop`, `securityOpt`, `groupAdd` |
 | `sysctls`, `ulimits`, `devices`, `shm_size` | `sysctls`, `ulimits`, `devices`, `shmSize` |
-| `healthcheck` | `healthcheck` (a string `test` runs with `CMD-SHELL`; `disable` and `NONE` are reported, and the image's own check stays) |
+| `healthcheck` | `healthcheck` (a string `test` runs with `CMD-SHELL`; `disable` and `NONE` become `disable = true`, which turns off the image's check) |
 | `logging` | `logging` |
 | `configs` | read-only bind `mounts` of top-level configs with a `file`, at `/<name>` unless `target` says otherwise (`content` and `environment` configs are reported) |
 | `extends` | resolved first: the service is merged over the one it extends (in the same file, or in `file`, relative to the extending file), with the same rules as override files |

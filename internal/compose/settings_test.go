@@ -86,11 +86,9 @@ services:
   b: {image: alpine, healthcheck: {test: [NONE]}}
   c: {image: alpine, healthcheck: {test: [CMD, true], interval: soon}}
 `, nil)
-	assert.Equal(t, 1, strings.Count(out, "healthcheck {"))
-	warnings := strings.Join(p.Warnings, "\n")
-	assert.Contains(t, warnings, "services.a.healthcheck.disable")
-	assert.Contains(t, warnings, "services.b.healthcheck test NONE")
-	assert.Contains(t, warnings, `services.c.healthcheck.interval "soon"`)
+	assert.Equal(t, 3, strings.Count(out, "healthcheck {"))
+	assert.Equal(t, 2, strings.Count(out, "healthcheck {\n        disable = true\n      }"), "disable and test NONE turn off the image's health check")
+	assert.Equal(t, []string{`services.c.healthcheck.interval "soon"`}, p.Warnings)
 }
 
 func TestConvert_Namespaces(t *testing.T) {
@@ -132,4 +130,27 @@ services:
 		assert.Contains(t, out, want)
 	}
 	assert.Contains(t, strings.Join(p.Warnings, "\n"), "services.app.volumes_from missing is not a service")
+}
+
+func TestConvert_DependencyConditions(t *testing.T) {
+	p, out := convert(t, `
+services:
+  db: {image: postgres, healthcheck: {test: pg_isready}}
+  migrate: {image: app, command: migrate}
+  web:
+    image: app
+    depends_on:
+      db: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+      debug: {condition: service_started, required: false}
+  debug: {image: alpine, profiles: [debug]}
+`, nil)
+	db := out[strings.Index(out, `["myapp-db-1"]`):strings.Index(out, `["myapp-migrate-1"]`)]
+	assert.Contains(t, db, "wait = true")
+	migrate := out[strings.Index(out, `["myapp-migrate-1"]`):strings.Index(out, `["myapp-web-1"]`)]
+	assert.Contains(t, migrate, "mustRun = false")
+	web := out[strings.Index(out, `["myapp-web-1"]`):]
+	assert.NotContains(t, web, "wait = true")
+	assert.Equal(t, []string{"services.web waits for migrate to complete; Picklr creates migrate first but doesn't wait for it to exit"}, p.Warnings,
+		"no warning for the optional dependency on a service no profile enables")
 }

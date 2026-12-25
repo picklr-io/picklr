@@ -80,6 +80,22 @@ class RandomPassword extends Chars {
   sensitiveProperties = new Listing { "result" }
 }
 
+/// Secret random bytes, e.g. an encryption key, as `base64` (standard,
+/// padded) and `hex`. Both are sensitive. Unlike `RandomId`, which is for
+/// names, nothing about these is shown in plans.
+class RandomBytes extends Value {
+  resourceType = "random_bytes"
+
+  /// How many random bytes to generate.
+  length: Int(isBetween(1, 1024)) = 32
+
+  sensitiveProperties = new Listing { "base64"; "hex" }
+
+  hidden settings = new {
+    ["length"] = length
+  }
+}
+
 /// Random bytes for unique names, e.g. ptr://random_id/<name>/hex.
 ///
 /// Attributes, each starting with `prefix`: `hex`, `b64_url` (URL-safe

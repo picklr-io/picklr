@@ -24,3 +24,24 @@ outputs { ["lo"] = lo.output("addrs[0]") }
 	out = mustRun(t, dir, "plan")
 	assert.Contains(t, out, "No changes", out)
 }
+
+// TestDNSRecordSchemas validates a configuration using every dns data
+// source class (no lookups: validate doesn't read data sources).
+func TestDNSRecordSchemas(t *testing.T) {
+	dir := t.TempDir()
+	writeConfig(t, dir, `amends "picklr:/Config.pkl"
+import "picklr:/dns/Dns.pkl"
+
+data {
+  new Dns.ARecord { name = "a"; host = "example.com" }
+  new Dns.AaaaRecord { name = "aaaa"; host = "example.com" }
+  new Dns.TxtRecordSet { name = "txt"; host = "example.com" }
+  new Dns.CnameRecord { name = "cname"; host = "www.example.com" }
+  new Dns.MxRecordSet { name = "mx"; host = "example.com" }
+  new Dns.NsRecordSet { name = "ns"; host = "example.com" }
+  new Dns.SrvRecordSet { name = "srv"; service = "sip"; proto = "tcp"; domain = "example.com" }
+}
+`)
+	out, err := run(t, dir, "validate")
+	require.NoError(t, err, out)
+}

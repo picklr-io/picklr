@@ -26,3 +26,48 @@ class ARecord extends Lookup {
 class AaaaRecord extends Lookup {
   resourceType = "dns_aaaa_record_data"
 }
+
+/// A name's TXT strings, sorted. Attribute `records`.
+class TxtRecordSet extends Lookup {
+  resourceType = "dns_txt_record_set_data"
+}
+
+/// A name's canonical name, with a trailing dot (the name itself when it
+/// has no CNAME). Attribute `cname`.
+class CnameRecord extends Lookup {
+  resourceType = "dns_cname_record_data"
+}
+
+/// A domain's mail exchangers by preference. Attribute `mx`, each with
+/// `preference` and `exchange`.
+class MxRecordSet extends Lookup {
+  resourceType = "dns_mx_record_set_data"
+}
+
+/// A zone's name servers, sorted. Attribute `nameservers`.
+class NsRecordSet extends Lookup {
+  resourceType = "dns_ns_record_set_data"
+}
+
+/// A service's locations, `_<service>._<proto>.<domain>`, by priority and
+/// then weight (highest first). Attributes `name` (the name asked) and
+/// `srv`, each with `priority`, `weight`, `port` and `target`.
+class SrvRecordSet extends Core.Data {
+  provider = "dns"
+  resourceType = "dns_srv_record_set_data"
+
+  /// The service, e.g. `xmpp-server`, without the underscore.
+  service: String(!isEmpty)
+
+  /// The protocol, e.g. `tcp`, without the underscore.
+  proto: String(!isEmpty)
+
+  /// The domain, e.g. `example.com`.
+  domain: String(!isEmpty)
+
+  properties = new {
+    ["service"] = service
+    ["proto"] = proto
+    ["domain"] = domain
+  }
+}

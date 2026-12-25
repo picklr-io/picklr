@@ -170,6 +170,9 @@ func convertDoc(doc map[string]any, src docSource) (*Project, error) {
 		switch k {
 		case "name", "services", "networks", "volumes", "version", "secrets", "configs":
 		default:
+			if strings.HasPrefix(k, "x-") {
+				continue // extension fields, for YAML anchors
+			}
 			p.warn("top-level %s", k)
 		}
 	}
@@ -422,7 +425,7 @@ func (p *Project) convertService(svc string, m map[string]any) {
 	body = append(body, p.convertSettings(svc, m, use)...)
 
 	for _, k := range sortedKeys(m) {
-		if !handled[k] {
+		if !handled[k] && !strings.HasPrefix(k, "x-") {
 			p.warn("services.%s.%s", svc, k)
 		}
 	}
@@ -618,8 +621,7 @@ func (p *Project) convertMounts(svc string, v any) Listing {
 			}
 		}
 		if typ == "volume" && source == "" {
-			p.warn("services.%s.volumes anonymous volume at %s", svc, target)
-			continue
+			source = p.anonymousVolume(svc, target)
 		}
 		mount := Object{{"type", typ}}
 		switch typ {

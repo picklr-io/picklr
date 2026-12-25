@@ -141,10 +141,10 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 	for k, v := range live {
 		if k == "running" {
 			// A stopped container is drift unless it is meant to exit
-			// (mustRun = false): recording running = false, which the
+			// (mustRun = false, or attach): recording running = false, which the
 			// configuration never sets, makes the next plan replace it,
 			// and apply starts it again.
-			if v == false && inputs["mustRun"] != false {
+			if v == false && inputs["mustRun"] != false && inputs["attach"] != true {
 				inputs["running"] = false
 			}
 			continue

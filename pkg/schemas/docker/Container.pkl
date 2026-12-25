@@ -303,6 +303,17 @@ class Container extends Core.Resource {
   /// Set to false for a container that is meant to run once and exit.
   hidden mustRun: Boolean = true
 
+  /// Run the container once: apply waits for it to exit (within
+  /// `waitTimeout`), fails with its exit code and last output when that
+  /// isn't 0 (removing it), and records `exit_code`. Use it for migrations
+  /// and other jobs that dependents need finished. A run-once container that
+  /// has exited isn't drift; a change replaces it, running it again.
+  hidden attach: Boolean(!this || (!wait && restart == "no" && postStart == null)) = false
+
+  /// Record the run-once container's output (its last 64 KiB) as
+  /// `container_logs`, e.g. ptr://docker_container/<name>/container_logs.
+  hidden logs: Boolean(!this || attach) = false
+
   properties = new {
     ["name"] = outer.name
     ["image"] = image
@@ -434,6 +445,8 @@ class Container extends Core.Resource {
     when (wait) { ["wait"] = true }
     when (waitTimeout != 60.s) { ["waitTimeout"] = "\(waitTimeout.toUnit("ms").value.toInt())ms" }
     when (!mustRun) { ["mustRun"] = false }
+    when (attach) { ["attach"] = true }
+    when (logs) { ["logs"] = true }
   }
 
   /// Volumes to mount. Format: "volume_name:/target/path" or "/host/path:/container/path"

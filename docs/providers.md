@@ -612,6 +612,28 @@ replacement that pulls it again:
 registry can't be reached, the plan logs a warning and treats the image as
 unchanged. Switching `keepUpdated` is an in-place update.
 
+### Run-once containers
+
+`attach = true` runs a container once, like a migration or seed job: apply
+waits for it to exit (within `waitTimeout`, default 60s), and fails, with
+the exit code and last lines of output, when the code isn't 0 (the
+container is removed). Dependents are created only after it has exited, and
+state records `exit_code`; with `logs = true` also `container_logs` (the
+last 64 KiB of output), which other resources can reference. An exited
+run-once container isn't drift. Any change replaces it, so it runs again;
+add a trigger to rerun it on demand. `attach` can't be combined with
+`wait`, a restart policy or `postStart` hooks.
+
+```pkl
+["migrate"] {
+  image = "myapp:1.4"
+  command { "./manage"; "migrate" }
+  attach = true
+  waitTimeout = 10.min
+  networks { "backend" }
+}
+```
+
 ### Uploads
 
 `uploads` on a `docker_container` copies files into it after it is created

@@ -50,6 +50,7 @@ secrets:
   api_key: {file: ./api_key.txt}
   db_pass: {file: ./db.txt}
   from_env: {environment: TOKEN}
+  ext: {external: true}
 `, nil)
 	for _, want := range []string{
 		`hostname = "app1"`, `workingDir = "/srv"`, `user = "1000:1000"`, `stopSignal = "SIGINT"`,
@@ -76,7 +77,8 @@ secrets:
 	}
 	warnings := strings.Join(p.Warnings, "\n")
 	assert.Equal(t, []string{"myapp-app-1", "myapp-app-2"}, names(p.Containers), "deploy.replicas")
-	assert.Contains(t, warnings, "secrets.from_env")
+	assert.Contains(t, warnings, "secrets.ext (only file and environment secrets are converted)")
+	assert.NotContains(t, warnings, "secrets.from_env")
 	assert.NotContains(t, warnings, "reservations.devices", "converted to gpus")
 	assert.NotContains(t, warnings, "services.app.hostname")
 }

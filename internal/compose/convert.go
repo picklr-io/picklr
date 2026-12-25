@@ -49,7 +49,12 @@ type Project struct {
 	dir          string
 	secrets      map[string]string // top-level secret -> file
 	configs      map[string]string // top-level config -> file
-	defaultNet   bool
+	// inline holds top-level configs and secrets without a file: their
+	// content (a string, or Raw Pkl reading an environment variable),
+	// keyed "configs.<name>" or "secrets.<name>". Services get them as
+	// container uploads.
+	inline     map[string]any
+	defaultNet bool
 }
 
 // Options control a conversion.
@@ -167,6 +172,7 @@ func convertDoc(doc map[string]any, src docSource) (*Project, error) {
 		runsOnce:     map[string]bool{},
 		secrets:      map[string]string{},
 		configs:      map[string]string{},
+		inline:       map[string]any{},
 	}
 	for _, n := range sortedKeys(missing) {
 		p.warn("variable %s is not set; it was replaced by an empty string", n)
@@ -393,6 +399,14 @@ func (p *Project) convertService(svc string, m map[string]any) {
 	mounts := append(p.convertMounts(svc, m["volumes"]), p.serviceConfigs(svc, m["configs"])...)
 	if len(mounts) > 0 {
 		set("mounts", mounts)
+	}
+
+	if up, secret := p.serviceUploads(svc, m); len(up) > 0 {
+		set("uploads", up)
+		if secret {
+			// Masked in plans and state output.
+			set("sensitiveProperties", Listing{"uploads"})
+		}
 	}
 
 	use("volumes_from")

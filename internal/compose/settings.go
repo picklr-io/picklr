@@ -9,7 +9,7 @@ import (
 )
 
 // convertSecrets records the files of the top-level secrets, which services
-// refer to by name. Only file secrets can be converted.
+// refer to by name, and environment secrets (see p.inline).
 func (p *Project) convertSecrets(secrets map[string]any) {
 	for _, key := range sortedKeys(secrets) {
 		m := asMap(secrets[key])
@@ -17,12 +17,16 @@ func (p *Project) convertSecrets(secrets map[string]any) {
 			p.secrets[key] = f
 			continue
 		}
-		p.warn("secrets.%s (only file secrets are converted)", key)
+		if env := str(m["environment"]); env != "" {
+			p.inline["secrets."+key] = envRead(env)
+			continue
+		}
+		p.warn("secrets.%s (only file and environment secrets are converted)", key)
 	}
 }
 
-// convertConfigs records the files of the top-level configs. Only file
-// configs can be mounted.
+// convertConfigs records the files of the top-level configs, and the
+// content of inline and environment configs (see p.inline).
 func (p *Project) convertConfigs(configs map[string]any) {
 	for _, key := range sortedKeys(configs) {
 		m := asMap(configs[key])
@@ -30,7 +34,15 @@ func (p *Project) convertConfigs(configs map[string]any) {
 			p.configs[key] = f
 			continue
 		}
-		p.warn("configs.%s (only file configs are converted)", key)
+		if env := str(m["environment"]); env != "" {
+			p.inline["configs."+key] = envRead(env)
+			continue
+		}
+		if c, ok := m["content"]; ok {
+			p.inline["configs."+key] = str(c)
+			continue
+		}
+		p.warn("configs.%s (only file, environment and content configs are converted)", key)
 	}
 }
 
@@ -43,10 +55,13 @@ func (p *Project) serviceConfigs(svc string, v any) Listing {
 		if m := asMap(e); m != nil {
 			source, target = str(m["source"]), str(m["target"])
 			for _, k := range sortedKeys(m) {
-				if k != "source" && k != "target" {
+				if k != "source" && k != "target" && p.inline["configs."+source] == nil {
 					p.warn("services.%s.configs.%s.%s", svc, source, k)
 				}
 			}
+		}
+		if _, ok := p.inline["configs."+source]; ok {
+			continue // an upload: serviceUploads
 		}
 		file, ok := p.configs[source]
 		if !ok {
@@ -479,10 +494,13 @@ func (p *Project) serviceSecrets(svc string, v any) Listing {
 		if m := asMap(e); m != nil {
 			source, target = str(m["source"]), str(m["target"])
 			for _, k := range sortedKeys(m) {
-				if k != "source" && k != "target" {
+				if k != "source" && k != "target" && p.inline["secrets."+source] == nil {
 					p.warn("services.%s.secrets.%s.%s", svc, source, k)
 				}
 			}
+		}
+		if _, ok := p.inline["secrets."+source]; ok {
+			continue // an upload: serviceUploads
 		}
 		file, ok := p.secrets[source]
 		if !ok {
@@ -736,4 +754,73 @@ func (p *Project) gpuRequest(where string, m map[string]any) (Object, bool) {
 		g = Object{{"count", "all"}}
 	}
 	return g, true
+}
+
+// envRead is Pkl reading an environment variable when the configuration is
+// evaluated, so its value isn't written into main.pkl.
+func envRead(name string) Raw {
+	return Raw(fmt.Sprintf("read(%s)", strconv.Quote("env:"+name)))
+}
+
+// serviceUploads converts a service's inline and environment configs and
+// secrets into container uploads, at Compose's default targets (/<name> for
+// configs, /run/secrets/<name> for secrets) with mode 0444 unless the entry
+// gives one. secret reports whether any is a secret, which makes the
+// uploads sensitive.
+func (p *Project) serviceUploads(svc string, m map[string]any) (out Listing, secret bool) {
+	for _, kind := range []string{"configs", "secrets"} {
+		for _, e := range asList(m[kind]) {
+			source, target, mode := str(e), "", any(nil)
+			entry := asMap(e)
+			if entry != nil {
+				source, target, mode = str(entry["source"]), str(entry["target"]), entry["mode"]
+			}
+			content, ok := p.inline[kind+"."+source]
+			if !ok {
+				continue
+			}
+			for _, k := range sortedKeys(entry) {
+				if k != "source" && k != "target" && k != "mode" {
+					p.warn("services.%s.%s.%s.%s", svc, kind, source, k)
+				}
+			}
+			if target == "" {
+				target = source
+			}
+			if !strings.HasPrefix(target, "/") {
+				if kind == "secrets" {
+					target = "/run/secrets/" + target
+				} else {
+					target = "/" + target
+				}
+			}
+			perm, err := fileMode(mode)
+			if err != nil {
+				p.warn("services.%s.%s.%s.mode (%v)", svc, kind, source, err)
+				perm = 0o444
+			}
+			out = append(out, Object{{"path", target}, {"content", content}, {"mode", Raw(fmt.Sprintf("0o%o", perm))}})
+			secret = secret || kind == "secrets"
+		}
+	}
+	return out, secret
+}
+
+// fileMode reads a Compose file mode: a number (YAML may already have read
+// 0440 as octal) or an octal string; 0444 when unset.
+func fileMode(v any) (int64, error) {
+	switch m := v.(type) {
+	case nil:
+		return 0o444, nil
+	case int:
+		return int64(m), nil
+	case string:
+		n, err := strconv.ParseInt(strings.TrimPrefix(m, "0o"), 8, 64)
+		if err != nil {
+			return 0, fmt.Errorf("not an octal mode: %q", m)
+		}
+		return n, nil
+	default:
+		return 0, fmt.Errorf("not a mode: %v", v)
+	}
 }

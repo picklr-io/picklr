@@ -48,6 +48,12 @@ func TestProviderAlias(t *testing.T) {
 	assert.Contains(t, string(state), `provider = "null.second"`)
 	assert.Contains(t, string(state), `["null.second"]`)
 
+	out = mustRun(t, dir, "providers")
+	assert.Contains(t, out, "null.second (alias of null)")
+	assert.Contains(t, out, "settings: label")
+	out = mustRun(t, dir, "providers", "--json")
+	assert.Contains(t, out, `"alias": "second"`)
+
 	out = mustRun(t, dir, "plan")
 	assert.Contains(t, out, "No changes")
 

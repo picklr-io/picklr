@@ -156,6 +156,22 @@ resources {
 - The other state is read like any data source, every plan, without taking its lock or writing it. See [Splitting infrastructure across configurations](remote-state.md) for layout, workspaces and ordering.
 - The other configuration's `sensitiveOutputs` stay sensitive: they are masked wherever the data source is shown, a resource property that uses one is masked in plans and `state show` (as if listed in `sensitiveProperties`), and an output that uses one becomes a sensitive output. Any data source attribute marked sensitive works the same way.
 
+## Provider configurations
+
+Provider settings normally come from the provider's block (`aws { region = ... }`). For resources in another region or account, add more configurations of the provider and pick one per resource or data source with `providerAlias`:
+
+```pkl
+aws {
+  region = "us-east-1"
+  providerAliases { ["west"] { region = "us-west-2" } }   // other settings inherited
+  queues {
+    new SQS.Queue { name = "jobs-west"; queueName = "jobs"; providerAlias = "west" }
+  }
+}
+```
+
+Other providers take alias settings under `providers { ["<provider>.<alias>"] { ... } }`. State records which configuration made each resource; moving a resource to another one replaces it. See [AWS configuration](providers.md#more-than-one-region-or-account) and the `examples/aws-multi-region` example. `picklr providers` lists each configuration, e.g. `aws.west (alias of aws)`.
+
 ## Lifecycle Rules
 
 Control how Picklr handles resource changes:

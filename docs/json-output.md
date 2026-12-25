@@ -4,7 +4,7 @@ Most commands take `--json` for scripts and CI. This page describes what they pr
 
 ## Versioning
 
-Every JSON object a command prints starts with `format_version`, currently `"1.1"`. Saved plan files (`plan -o`) and the first `--json-events` line have it too.
+Every JSON object a command prints starts with `format_version`, currently `"1.2"`. Saved plan files (`plan -o`) and the first `--json-events` line have it too.
 
 - The **minor** number goes up when fields are added. Ignore fields you don't know.
 - The **major** number goes up when a field is removed, renamed or changes meaning. Check it before relying on a field:
@@ -36,7 +36,7 @@ Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved
 | `state encryption --all-workspaces --json` | An array of the reports above, one per workspace (not versioned, like other arrays) |
 | `state lock-info --json` | `workspace`, `locked`, `where`, and when locked `id`, `who`, `created`, `stale` (local backend: the holder has exited) |
 | `graph --json` | `nodes`, `edges` (`from`, `to`, `kind`), `order` |
-| `providers --json` | `providers` |
+| `providers --json` | `providers` (each `name`, `alias` for another configuration of a provider, `builtin`, `source`, `plugin`, `required`, `settings`, `config`, `state`) |
 | `providers install --json` | `providers` (one install result each) |
 | `workspace list --json`, `workspace show --json` | `workspaces`, `current`, `selected_by` / `name`, `selected_by` |
 | `policy-check --json` | `violations`, `errors`, `warnings`, `passed` |
@@ -47,7 +47,7 @@ Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved
 
 ```json
 {
-  "format_version": "1.1",
+  "format_version": "1.2",
   "metadata": {"timestamp": "2026-12-24T17:27:15Z", "state_lineage": "263d...", "state_serial": 0},
   "changes": [
     {
@@ -63,6 +63,7 @@ Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved
 
 - `action` is one of `CREATE`, `UPDATE`, `REPLACE`, `DELETE` or `READ` (a data source read during apply).
 - `resource` is the desired resource. `prior` is what state records, for updates, replacements and deletes.
+- `provider` is the provider configuration: `"aws.west"` for a resource with `providerAlias = "west"`, which also carries `provider_alias`. A replacement whose `prior.provider` differs is a move to another configuration. Added in 1.2, with `alias` in `providers --json`.
 - `diff` maps each changed attribute to its `before`, `after` and `action`. Values not known until apply are `"(known after apply)"`.
 - `metadata.state_serial` is the state serial the plan was made against. `apply` refuses a saved plan when state has moved on.
 - With Config.pkl `checks`, the plan carries `checks` (the definitions apply tests) and `check_results`: each check's `name`, `status` (`pass`, `fail`, or `unknown` when the value isn't known until apply), `value` (left out when it refers to a sensitive attribute) and `message`. Added in 1.1.
@@ -74,7 +75,7 @@ Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved
 
 ```json
 {
-  "format_version": "1.1",
+  "format_version": "1.2",
   "version": 1,
   "serial": 3,
   "lineage": "263d...",
@@ -92,7 +93,7 @@ Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved
 ## Apply result
 
 ```json
-{"format_version": "1.1", "status": "succeeded", "summary": {"create": 2, ...}, "resources": 2, "outputs": {...}}
+{"format_version": "1.2", "status": "succeeded", "summary": {"create": 2, ...}, "resources": 2, "outputs": {...}}
 ```
 
 With Config.pkl `checks`, a successful apply adds `checks`: what testing each one against the new state found, in the `check_results` form above (added in 1.1). `picklr check --json` prints the same list.

@@ -35,6 +35,7 @@ func (p *Provider) Configure(ctx context.Context, req *pb.ConfigureRequest) (*pb
 var inPlace = map[string]map[string]bool{
 	"time_rotating": rotationSettings,
 	"time_sleep":    sleepSettings,
+	"time_offset":   offsetSettings,
 }
 
 func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanResponse, error) {
@@ -75,6 +76,8 @@ func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyRe
 		state, err = p.applyStatic(req.DesiredConfigJson)
 	case "time_rotating":
 		state, err = p.applyRotating(req.DesiredConfigJson, req.PriorStateJson)
+	case "time_offset":
+		state, err = p.applyOffset(req.DesiredConfigJson, req.PriorStateJson)
 	case "time_sleep":
 		state, err = p.applySleep(ctx, req.DesiredConfigJson, req.PriorStateJson)
 	default:

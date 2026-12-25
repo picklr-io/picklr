@@ -86,3 +86,36 @@ class Sleep extends Value {
     when (destroyDuration != null) { ["destroyDuration"] = "\(destroyDuration.toUnit("ms").value.toInt())ms" }
   }
 }
+
+/// A time offset from a base time, e.g. an expiry date a year from now.
+/// The base is the time of creation (or `baseRfc3339`) and stays recorded:
+/// changing the offsets moves the time without replacing the resource,
+/// while `triggers` or a new base replace it.
+///
+/// Attributes: those of `Static` for the offset time, and `base_rfc3339`.
+class Offset extends Value {
+  resourceType = "time_offset"
+
+  /// The time to offset from instead of the time of creation, as RFC 3339.
+  baseRfc3339: String?
+
+  /// Added together; negative values go back in time. Months and years
+  /// follow the calendar (Go's AddDate: January 31 plus a month is March 2
+  /// or 3).
+  offsetYears: Int = 0
+  offsetMonths: Int = 0
+  offsetDays: Int = 0
+  offsetHours: Int = 0
+  offsetMinutes: Int = 0
+  offsetSeconds: Int = 0
+
+  hidden settings = new {
+    when (baseRfc3339 != null) { ["baseRfc3339"] = baseRfc3339 }
+    when (offsetYears != 0) { ["offsetYears"] = offsetYears }
+    when (offsetMonths != 0) { ["offsetMonths"] = offsetMonths }
+    when (offsetDays != 0) { ["offsetDays"] = offsetDays }
+    when (offsetHours != 0) { ["offsetHours"] = offsetHours }
+    when (offsetMinutes != 0) { ["offsetMinutes"] = offsetMinutes }
+    when (offsetSeconds != 0) { ["offsetSeconds"] = offsetSeconds }
+  }
+}

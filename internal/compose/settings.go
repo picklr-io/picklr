@@ -19,6 +19,46 @@ func (p *Project) convertSecrets(secrets map[string]any) {
 	}
 }
 
+// convertConfigs records the files of the top-level configs. Only file
+// configs can be mounted.
+func (p *Project) convertConfigs(configs map[string]any) {
+	for _, key := range sortedKeys(configs) {
+		m := asMap(configs[key])
+		if f := str(m["file"]); f != "" {
+			p.configs[key] = f
+			continue
+		}
+		p.warn("configs.%s (only file configs are converted)", key)
+	}
+}
+
+// serviceConfigs mounts a service's configs read-only, as Compose does: at
+// /<name> unless a target is given.
+func (p *Project) serviceConfigs(svc string, v any) Listing {
+	var out Listing
+	for _, e := range asList(v) {
+		source, target := str(e), ""
+		if m := asMap(e); m != nil {
+			source, target = str(m["source"]), str(m["target"])
+			for _, k := range sortedKeys(m) {
+				if k != "source" && k != "target" {
+					p.warn("services.%s.configs.%s.%s", svc, source, k)
+				}
+			}
+		}
+		file, ok := p.configs[source]
+		if !ok {
+			p.warn("services.%s.configs %s (not a file config)", svc, source)
+			continue
+		}
+		if target == "" {
+			target = "/" + source
+		}
+		out = append(out, Object{{"type", "bind"}, {"source", file}, {"target", target}, {"readOnly", true}})
+	}
+	return out
+}
+
 // convertSettings converts the container settings that map one to one onto
 // Docker provider fields. Keys it marks with use are not reported as
 // unconverted.

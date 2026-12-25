@@ -774,7 +774,11 @@ Besides `memory` and `cpus`, `memoryReservation` (a soft limit the kernel
 reclaims down to under memory pressure), `memorySwap` (memory plus swap, or
 `"unlimited"`; twice `memory` by default), `pidsLimit`, `cpuShares` (CPU
 weight when CPUs are contended; Docker's default is 1024) and `cpusetCpus`
-(the CPUs it may run on, e.g. `"0-2"`) change in place,
+(the CPUs it may run on, e.g. `"0-2"`), `cpuPeriod` and `cpuQuota` (CFS
+scheduling in microseconds: a quota of half the period is half a CPU; an
+alternative to `cpus`, which can't be combined with them) and `blkioWeight`
+(block IO weight from 10 to 1000; Docker discards it, with a warning, where
+the kernel lacks IO weights, and refresh then doesn't report it) change in place,
 without recreating the container. Removing one replaces the container, since
 Docker can't lift a limit from a running one. Refresh treats a limit changed
 outside Picklr as drift, and apply restores it in place.

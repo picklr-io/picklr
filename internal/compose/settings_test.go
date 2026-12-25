@@ -154,3 +154,21 @@ services:
 	assert.Equal(t, []string{"services.web waits for migrate to complete; Picklr creates migrate first but doesn't wait for it to exit"}, p.Warnings,
 		"no warning for the optional dependency on a service no profile enables")
 }
+
+func TestConvert_CPUAndIO(t *testing.T) {
+	p, out := convert(t, `
+services:
+  app:
+    image: alpine
+    cpu_period: 50000
+    cpu_quota: 25000
+    blkio_config: {weight: 300, device_read_bps: [{path: /dev/sda, rate: 1mb}]}
+  bad: {image: alpine, cpu_quota: 10, blkio_config: {weight: 5}}
+`, nil)
+	for _, want := range []string{"cpuPeriod = 50000", "cpuQuota = 25000", "blkioWeight = 300"} {
+		assert.Contains(t, out, want)
+	}
+	assert.ElementsMatch(t, []string{
+		`services.app.blkio_config.device_read_bps`, `services.bad.cpu_quota "10"`, `services.bad.blkio_config.weight "5"`,
+	}, p.Warnings)
+}

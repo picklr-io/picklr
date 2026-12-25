@@ -81,6 +81,9 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["init"] = hc.Init != nil && *hc.Init
 		live["networkMode"] = string(hc.NetworkMode)
 		live["cpuShares"] = hc.CPUShares
+		live["cpuPeriod"] = hc.CPUPeriod
+		live["cpuQuota"] = hc.CPUQuota
+		live["blkioWeight"] = hc.BlkioWeight
 		live["volumes"] = []string(hc.Binds)
 		live["secrets"] = []string(hc.Binds)
 		live["logging"] = map[string]any{"driver": hc.LogConfig.Type, "options": hc.LogConfig.Config}
@@ -161,6 +164,14 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 			// Docker keeps the signal as given; "SIGTERM" and "TERM" are
 			// the same.
 			if r, ok := recorded.(string); ok && sameSignal(r, fmt.Sprint(v)) {
+				continue
+			}
+			inputs[k] = v
+		case "blkioWeight":
+			// Docker discards the weight (with a warning) where the kernel
+			// doesn't support IO weights, and an update can't set it to 0,
+			// so a live 0 means it wasn't applied, not that it changed.
+			if w, ok := v.(uint16); ok && w == 0 {
 				continue
 			}
 			inputs[k] = v

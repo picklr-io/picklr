@@ -172,7 +172,8 @@ func (p *Project) convertSettings(svc string, m map[string]any, use func(...stri
 
 	// Resource limits: the service keys, or deploy.resources as Compose
 	// applies them outside Swarm.
-	use("mem_limit", "memswap_limit", "mem_reservation", "cpus", "cpu_shares", "pids_limit", "deploy")
+	use("mem_limit", "memswap_limit", "mem_reservation", "cpus", "cpu_shares", "pids_limit", "deploy",
+		"cpu_period", "cpu_quota", "blkio_config")
 	limits, reservations := map[string]any{}, map[string]any{}
 	if deploy := asMap(m["deploy"]); deploy != nil {
 		res := asMap(deploy["resources"])
@@ -241,6 +242,28 @@ func (p *Project) convertSettings(svc string, m map[string]any, use func(...stri
 			set("cpuShares", n)
 		} else {
 			warn("cpu_shares %q", str(v))
+		}
+	}
+	for _, kv := range [][2]string{{"cpu_period", "cpuPeriod"}, {"cpu_quota", "cpuQuota"}} {
+		if v := m[kv[0]]; v != nil {
+			if n, err := strconv.Atoi(str(v)); err == nil && n >= 1000 {
+				set(kv[1], n)
+			} else {
+				warn("%s %q", kv[0], str(v))
+			}
+		}
+	}
+	if blkio := asMap(m["blkio_config"]); blkio != nil {
+		for _, k := range sortedKeys(blkio) {
+			if k != "weight" {
+				warn("blkio_config.%s", k)
+				continue
+			}
+			if n, err := strconv.Atoi(str(blkio[k])); err == nil && n >= 10 && n <= 1000 {
+				set("blkioWeight", n)
+			} else {
+				warn("blkio_config.weight %q", str(blkio[k]))
+			}
 		}
 	}
 	if v := first(m["pids_limit"], limits["pids"]); v != nil {

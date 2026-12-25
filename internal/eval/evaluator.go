@@ -138,6 +138,9 @@ func (e *Evaluator) LoadTest(ctx context.Context, path string) (*ir.TestFile, er
 	for _, r := range tf.Runs {
 		if r.Expect != nil {
 			r.Expect.Outputs = normalizeMap(r.Expect.Outputs)
+			for addr, attrs := range r.Expect.Attributes {
+				r.Expect.Attributes[addr] = normalizeMap(attrs)
+			}
 		}
 	}
 	return &tf, nil

@@ -21,4 +21,6 @@ type TestExpect struct {
 	Actions map[string]string `pkl:"actions"`
 	Outputs map[string]any    `pkl:"outputs"`
 	Checks  map[string]string `pkl:"checks"`
+	// Attributes are resources' attributes after an apply run, by address.
+	Attributes map[string]map[string]any `pkl:"attributes"`
 }

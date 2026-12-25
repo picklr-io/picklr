@@ -1,10 +1,16 @@
 package e2e
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -130,4 +136,115 @@ func TestTestCommand_NoTests(t *testing.T) {
 	out, err := run(t, dir, "test")
 	require.Error(t, err)
 	assert.Contains(t, out, "no tests: put test files")
+}
+
+// TestTestCommand_Apply checks that apply runs share a throwaway state that
+// later runs plan against, and that it is destroyed afterwards.
+func TestTestCommand_Apply(t *testing.T) {
+	dir := t.TempDir()
+	writeConfig(t, dir, testedConfig)
+	writeTestFile(t, dir, "apply.pkl", `amends "picklr:/Test.pkl"
+
+runs {
+  new {
+    name = "first apply"
+    command = "apply"
+    expect {
+      actions { ["null_resource.db"] = "CREATE" }
+      outputs { ["env"] = "dev"; ["db_id"] = "null-db" }
+      checks { ["not-prod"] = "pass" }
+      attributes {
+        ["null_resource.db"] { ["id"] = "null-db"; ["triggers"] = new Mapping { ["env"] = "dev" } }
+      }
+    }
+  }
+  new {
+    name = "nothing left to do"
+    expect { actions { ["null_resource.db"] = "NOOP"; ["null_resource.app-1"] = "NOOP" } }
+  }
+  new {
+    name = "a second replica is added"
+    command = "apply"
+    props { ["replicas"] = "2" }
+    expect { actions { ["null_resource.app-1"] = "NOOP"; ["null_resource.app-2"] = "CREATE" } }
+  }
+  new {
+    name = "scaling back down deletes it"
+    expect { actions { ["null_resource.app-2"] = "DELETE" } }
+  }
+}
+`)
+	out := mustRun(t, dir, "test")
+	assert.Contains(t, out, "4 passed, 0 failed")
+	assert.NotContains(t, out, "(destroy)")
+	assert.NoFileExists(t, filepath.Join(dir, ".picklr", "state.pkl"))
+
+	// Attributes need an apply run.
+	writeTestFile(t, dir, "apply.pkl", `amends "picklr:/Test.pkl"
+
+runs {
+  new {
+    name = "plan only"
+    expect { attributes { ["null_resource.db"] { ["id"] = "x" } } }
+  }
+}
+`)
+	out, err := run(t, dir, "test")
+	require.Error(t, err, out)
+	assert.Contains(t, out, "attributes can only be checked by an apply run")
+}
+
+// TestTestCommand_AWS checks that what apply runs create is destroyed when
+// the file ends, even after a failed run.
+func TestTestCommand_AWS(t *testing.T) {
+	endpoint := os.Getenv(awsEndpointEnv)
+	if endpoint == "" {
+		t.Skipf("set %s to an AWS emulator endpoint to run", awsEndpointEnv)
+	}
+	t.Setenv("PICKLR_STRICT_DECODE", "1")
+	resetEmulator(t, endpoint)
+
+	dir := t.TempDir()
+	writeConfig(t, dir, fmt.Sprintf(`amends "picklr:/Config.pkl"
+import "picklr:/aws/SQS.pkl"
+
+aws {
+  region = "us-east-1"
+  endpoint = %q
+  accessKey = "test"
+  secretKey = "test"
+  queues {
+    new SQS.Queue { name = "jobs"; queueName = "picklr-test-jobs"; visibilityTimeout = 45 }
+  }
+}
+`, endpoint))
+	writeTestFile(t, dir, "queue.pkl", `amends "picklr:/Test.pkl"
+
+runs {
+  new {
+    name = "creates the queue"
+    command = "apply"
+    expect { attributes { ["aws:SQS.Queue.jobs"] { ["visibility_timeout"] = 45 } } }
+  }
+  new {
+    name = "a wrong expectation"
+    expect { actions { ["aws:SQS.Queue.jobs"] = "CREATE" } }
+  }
+}
+`)
+	out, err := run(t, dir, "test")
+	require.Error(t, err, out)
+	assert.Contains(t, out, "PASS tests/queue.pkl: creates the queue")
+	assert.Contains(t, out, "aws:SQS.Queue.jobs: expected CREATE, got NOOP")
+	assert.NotContains(t, out, "(destroy)")
+
+	cfg, err := config.LoadDefaultConfig(context.Background(),
+		config.WithRegion("us-east-1"),
+		config.WithBaseEndpoint(endpoint),
+		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider("test", "test", "")),
+	)
+	require.NoError(t, err)
+	queues, err := sqs.NewFromConfig(cfg).ListQueues(context.Background(), &sqs.ListQueuesInput{QueueNamePrefix: aws.String("picklr-test-")})
+	require.NoError(t, err)
+	assert.Empty(t, queues.QueueUrls, "the test's queue is destroyed")
 }

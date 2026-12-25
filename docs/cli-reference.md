@@ -164,7 +164,7 @@ It exits 1 when any check fails or can't be tested, for example because it refer
 
 ### `picklr test [path...]`
 
-Run the configuration's tests: test files amending `picklr:/Test.pkl`, by default every `.pkl` file in `tests/`. Each run plans the configuration (by default `../main.pkl` from the test file) with its own external properties against an empty state, and compares the planned actions, output values and check results with what it expects. The configuration's own state is never read or written.
+Run the configuration's tests: test files amending `picklr:/Test.pkl`, by default every `.pkl` file in `tests/`. Each run plans the configuration (by default `../main.pkl` from the test file) with its own external properties, and compares the planned actions, output values and check results with what it expects. A run with `command = "apply"` also applies the plan, and can check resources' `attributes` afterwards. A file's runs share a throwaway state, empty at first, so a run after an apply plans against what it made; whatever they applied is destroyed when the file ends, even after a failure (a failed destroy is reported as a `(destroy)` failure naming what was left). The configuration's own state is never read or written.
 
 ```pkl
 // tests/plan.pkl
@@ -184,6 +184,15 @@ runs {
     name = "replicas must be a number"
     props { ["replicas"] = "many" }
     expectError = "many"
+  }
+  new {
+    name = "applies, then has nothing left to do"
+    command = "apply"
+    expect { attributes { ["null_resource.db"] { ["id"] = "null-db" } } }
+  }
+  new {
+    name = "no changes after apply"
+    expect { actions { ["null_resource.db"] = "NOOP" } }
   }
 }
 ```

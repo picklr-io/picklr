@@ -27,14 +27,19 @@ class Run {
   /// What the run is for, printed in results.
   name: String(!isEmpty)
 
-  /// What the run does: "plan" plans against an empty state.
-  command: "plan" = "plan"
+  /// What the run does. "plan" plans; "apply" plans and applies. Runs plan
+  /// against a throwaway state the file's runs share, empty at first, never
+  /// the configuration's own, so a run after an apply sees what it made.
+  /// Whatever the file's runs applied is destroyed when the file ends,
+  /// failed or not.
+  command: "plan"|"apply" = "plan"
 
   /// External properties for the configuration (`read("prop:<name>")`),
   /// on top of any given with `-D`.
   props: Mapping<String, String> = new {}
 
-  /// What the plan must show. Anything left out isn't checked.
+  /// What the run must find. Anything left out isn't checked. After an
+  /// apply run, outputs, checks and attributes are those of the new state.
   expect: Expect?
 
   /// The run must fail with an error containing this text (for example a
@@ -52,4 +57,8 @@ class Expect {
 
   /// The result of each Config.pkl check: "pass", "fail" or "unknown".
   checks: Mapping<String, "pass"|"fail"|"unknown">?
+
+  /// Resources' attributes after an apply run, by address: what the
+  /// provider returned (e.g. `id`), or else the configured value.
+  attributes: Mapping<String, Mapping<String, Any>> = new {}
 }

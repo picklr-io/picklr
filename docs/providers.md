@@ -1361,6 +1361,21 @@ resources {
 }
 ```
 
+### random_bytes
+
+`RandomBytes` generates `length` (default 32) secret random bytes, as
+`base64` (standard, padded) and `hex`, for keys and other secrets that are
+raw bytes. Both attributes are sensitive, so plans and `state show` mask
+them; mark outputs that reference them in `sensitiveOutputs` too.
+
+```pkl
+resources {
+  new Random.RandomBytes { name = "signing-key"; length = 64 }
+}
+outputs { ["signing_key"] = "ptr://random_bytes/signing-key/base64" }
+sensitiveOutputs { "signing_key" }
+```
+
 ### random_pet
 
 `RandomPet` generates a readable name as `result`: `length` words (default

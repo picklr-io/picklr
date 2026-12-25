@@ -127,13 +127,13 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 			continue
 		}
 		switch k {
-		case "env", "labels", "ports", "driverOpts", "extraHosts", "ulimits", "sysctls":
+		case "env", "labels", "ports", "driverOpts", "extraHosts", "ulimits", "sysctls", "options":
 			// A port published by publish is a binding too, so ports
 			// compares only its own host ports.
 			inputs[k] = subset(recorded, v)
 		case "publish":
 			inputs[k] = matchPublish(recorded, v)
-		case "networks", "networkAliases", "securityOpt", "dnsSearch", "groupAdd":
+		case "networks", "networkAliases", "securityOpt", "dnsSearch", "groupAdd", "tags":
 			inputs[k] = containsAll(recorded, v)
 		case "dns":
 			inputs[k] = matchAddresses(recorded, v)

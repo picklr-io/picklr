@@ -580,7 +580,9 @@ Destroying (or replacing) an image removes it from the daemon. Set `keepLocally 
 `tags` adds more tags to the image after it is built or pulled, e.g.
 `tags { "my-app:latest" }`. Changing the list updates the image in place:
 new tags are added and dropped ones untagged. Destroy removes them with the
-image unless `keepLocally` is set.
+image unless `keepLocally` is set. Refresh reports a tag removed, or moved to
+another image, outside Picklr as drift, and the next apply tags the image
+again in place.
 
 `push = true` pushes the image and its tags to their registry after the
 build, with the `registryAuth` credentials for that registry, and records the
@@ -613,6 +615,12 @@ docker {
 Refresh compares the configured ranges with the live network: a missing
 subnet, or a different gateway or range where one is configured, is drift and
 the next plan replaces the network. A gateway the daemon picked isn't.
+
+`attachable = true` lets containers Picklr doesn't manage attach to the
+network, and `options` passes driver options, such as
+`["com.docker.network.driver.mtu"] = "1400"` for a bridge inside a VPN with a
+smaller MTU. Changing either replaces the network; refresh compares them with
+the live network (options the daemon adds aren't drift).
 
 ### Published ports
 

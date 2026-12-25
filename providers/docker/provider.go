@@ -219,6 +219,8 @@ func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadRespo
 					"labels":     res.Network.Labels,
 					"ipam":       liveIPAM(res.Network.IPAM.Config),
 					"enableIpv6": res.Network.EnableIPv6,
+					"attachable": res.Network.Attachable,
+					"options":    res.Network.Options,
 				}, nil
 			}
 		}
@@ -238,7 +240,15 @@ func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadRespo
 		}
 	case "docker_image":
 		if id := orString(str("id"), str("name")); id != "" {
-			inspect = func() (map[string]any, error) { _, err := p.client.ImageInspect(ctx, id); return nil, err }
+			inspect = func() (map[string]any, error) {
+				res, err := p.client.ImageInspect(ctx, id)
+				if err != nil {
+					return nil, err
+				}
+				// The tags that still name this image: one removed or
+				// moved to another image is drift, restored in place.
+				return map[string]any{"tags": res.RepoTags}, nil
+			}
 		}
 	}
 	if inspect == nil {
@@ -691,9 +701,11 @@ func (p *Provider) applyNetwork(ctx context.Context, req *pb.ApplyRequest) (*pb.
 	}
 
 	opts := client.NetworkCreateOptions{
-		Driver:   desired.Driver,
-		Internal: desired.Internal,
-		Labels:   desired.Labels,
+		Driver:     desired.Driver,
+		Internal:   desired.Internal,
+		Labels:     desired.Labels,
+		Attachable: desired.Attachable,
+		Options:    desired.Options,
 	}
 	if desired.EnableIPv6 {
 		opts.EnableIPv6 = &desired.EnableIPv6
@@ -859,6 +871,8 @@ type NetworkConfig struct {
 	Labels         map[string]string `json:"labels"`
 	IPAM           []IPAMRange       `json:"ipam"`
 	EnableIPv6     bool              `json:"enableIpv6"`
+	Attachable     bool              `json:"attachable"`
+	Options        map[string]string `json:"options"`
 }
 
 // IPAMRange is one address range of a network (Network.pkl Ipam).

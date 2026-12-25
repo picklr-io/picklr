@@ -23,6 +23,13 @@ class Network extends Core.Resource {
   /// daemon picks a free range from its default pools.
   hidden ipam: Listing<Ipam>?
 
+  /// Let containers outside Picklr's control (and, in a swarm, standalone
+  /// containers) attach to the network.
+  hidden attachable: Boolean = false
+
+  /// Driver options, e.g. ["com.docker.network.driver.mtu"] = "1400".
+  hidden options: Mapping<String, String>?
+
   /// Enable IPv6 on the network. Give an IPv6 subnet in `ipam` unless the
   /// daemon has default IPv6 pools.
   hidden enableIpv6: Boolean = false
@@ -45,6 +52,8 @@ class Network extends Core.Resource {
       }
     }
     when (enableIpv6) { ["enableIpv6"] = true }
+    when (attachable) { ["attachable"] = true }
+    when (options != null) { ["options"] = options }
   }
 }
 

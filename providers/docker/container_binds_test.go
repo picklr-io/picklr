@@ -30,3 +30,14 @@ func TestMergeLive_LoggingVolumesSecrets(t *testing.T) {
 	assert.Contains(t, string(out), `"file":""`, "a secret no longer bound is drift")
 	assert.Contains(t, string(out), `"driver":"json-file"`)
 }
+
+func TestMergeLive_NetworkOptionsImageTags(t *testing.T) {
+	out, err := mergeLive([]byte(`{"attachable":true,"options":{"com.docker.network.driver.mtu":"1400"}}`),
+		map[string]any{"attachable": true, "options": map[string]string{"com.docker.network.driver.mtu": "1400", "other": "x"}})
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"attachable":true,"options":{"com.docker.network.driver.mtu":"1400"}}`, string(out))
+
+	out, err = mergeLive([]byte(`{"tags":["app:latest","app:edge"]}`), map[string]any{"tags": []string{"app:1", "app:latest"}})
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"tags":["app:1","app:latest"]}`, string(out), "a tag removed outside Picklr is drift")
+}

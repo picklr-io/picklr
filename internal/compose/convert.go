@@ -378,6 +378,12 @@ func (p *Project) convertService(svc string, m map[string]any) {
 		set("mounts", mounts)
 	}
 
+	use("volumes_from")
+	from, fromDeps := p.volumesFrom(svc, m["volumes_from"])
+	if len(from) > 0 {
+		set("volumesFrom", from)
+	}
+
 	use("networks", "network_mode")
 	if mode := str(m["network_mode"]); mode != "" {
 		if strings.HasPrefix(mode, "service:") {
@@ -421,11 +427,15 @@ func (p *Project) convertService(svc string, m map[string]any) {
 	}
 	// A container sharing another service's network, PID or IPC namespace
 	// needs that container to exist first, as Compose orders it.
+	// Mounting a service's volumes (volumes_from) needs its container too.
 	for _, key := range []string{"network_mode", "pid", "ipc"} {
 		if dep, ok := strings.CutPrefix(str(m[key]), "service:"); ok && p.containers[dep] != "" {
-			if d := "docker_container." + p.containers[dep]; !slices.Contains(deps, any(d)) {
-				deps = append(deps, d)
-			}
+			fromDeps = append(fromDeps, p.containers[dep])
+		}
+	}
+	for _, c := range fromDeps {
+		if d := "docker_container." + c; !slices.Contains(deps, any(d)) {
+			deps = append(deps, d)
 		}
 	}
 	if len(deps) > 0 {

@@ -116,3 +116,20 @@ services:
 	}
 	assert.Empty(t, p.Warnings)
 }
+
+func TestConvert_VolumesFrom(t *testing.T) {
+	p, out := convert(t, `
+services:
+  data: {image: alpine, volumes: [/data]}
+  app:
+    image: alpine
+    volumes_from: ["data:ro", "container:legacy", "container:other:rw", "missing"]
+`, nil)
+	for _, want := range []string{
+		"volumesFrom {\n        \"myapp-data-1:ro\"\n        \"legacy\"\n        \"other:rw\"\n      }",
+		"dependsOn {\n        \"docker_container.myapp-data-1\"\n      }",
+	} {
+		assert.Contains(t, out, want)
+	}
+	assert.Contains(t, strings.Join(p.Warnings, "\n"), "services.app.volumes_from missing is not a service")
+}

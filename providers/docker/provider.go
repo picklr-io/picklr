@@ -577,6 +577,7 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	hostConfig.UsernsMode = container.UsernsMode(desired.UsernsMode)
 	hostConfig.CgroupParent = desired.CgroupParent
 	hostConfig.Runtime = desired.Runtime
+	hostConfig.VolumesFrom = desired.VolumesFrom
 	if desired.Init {
 		init := true
 		hostConfig.Init = &init
@@ -815,6 +816,7 @@ type ContainerConfig struct {
 	UsernsMode   string                  `json:"usernsMode"`
 	CgroupParent string                  `json:"cgroupParent"`
 	Runtime      string                  `json:"runtime"`
+	VolumesFrom  []string                `json:"volumesFrom"`
 	Tty          bool                    `json:"tty"`
 	StdinOpen    bool                    `json:"stdinOpen"`
 	Healthcheck  *HealthcheckConfig      `json:"healthcheck"`

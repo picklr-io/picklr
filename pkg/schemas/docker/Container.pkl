@@ -170,6 +170,10 @@ class Container extends Core.Resource {
   /// The cgroup the container's cgroup is created under.
   hidden cgroupParent: String(!isEmpty)?
 
+  /// Containers whose volumes this container mounts too, by name, each
+  /// optionally with ":ro" or ":rw" (the source's mode by default).
+  hidden volumesFrom: Listing<String(matches(Regex("[^:]+(:(ro|rw))?")))>(isDistinct)?
+
   /// The OCI runtime, e.g. "runsc" (the daemon's default, usually "runc",
   /// otherwise).
   hidden runtime: String(!isEmpty)?
@@ -284,6 +288,7 @@ class Container extends Core.Resource {
     when (usernsMode != null) { ["usernsMode"] = usernsMode }
     when (cgroupParent != null) { ["cgroupParent"] = cgroupParent }
     when (runtime != null) { ["runtime"] = runtime }
+    when (volumesFrom != null) { ["volumesFrom"] = volumesFrom }
     when (groupAdd != null) { ["groupAdd"] = groupAdd }
     when (tty) { ["tty"] = true }
     when (stdinOpen) { ["stdinOpen"] = true }

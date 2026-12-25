@@ -446,3 +446,28 @@ func asMapOr(v any) map[string]any {
 	}
 	return map[string]any{}
 }
+
+// volumesFrom converts volumes_from entries: a service name becomes the
+// name of that service's (first) container, which the container then
+// depends on (returned in deps), and "container:<name>" stays the name.
+// Either may end in ":ro" or ":rw".
+func (p *Project) volumesFrom(svc string, v any) (from Listing, deps []string) {
+	for _, e := range asStrings(v) {
+		src, mode := e, ""
+		if i := strings.LastIndex(e, ":"); i >= 0 && (e[i+1:] == "ro" || e[i+1:] == "rw") {
+			src, mode = e[:i], e[i:]
+		}
+		if name, ok := strings.CutPrefix(src, "container:"); ok {
+			from = append(from, name+mode)
+			continue
+		}
+		c := p.containers[src]
+		if c == "" {
+			p.warn("services.%s.volumes_from %s is not a service in the project", svc, src)
+			continue
+		}
+		from = append(from, c+mode)
+		deps = append(deps, c)
+	}
+	return from, deps
+}

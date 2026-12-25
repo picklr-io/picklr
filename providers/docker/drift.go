@@ -45,6 +45,11 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		}
 		live["ports"] = ports
 		live["publish"] = livePublish(hc.PortBindings)
+		live["capAdd"] = []string(hc.CapAdd)
+		live["capDrop"] = []string(hc.CapDrop)
+		live["privileged"] = hc.Privileged
+		live["readOnly"] = hc.ReadonlyRootfs
+		live["securityOpt"] = hc.SecurityOpt
 	}
 	if ns := c.NetworkSettings; ns != nil {
 		names, aliases := liveNetworks(ns.Networks)
@@ -91,8 +96,10 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 			inputs[k] = subset(recorded, v)
 		case "publish":
 			inputs[k] = matchPublish(recorded, v)
-		case "networks", "networkAliases":
+		case "networks", "networkAliases", "securityOpt":
 			inputs[k] = containsAll(recorded, v)
+		case "capAdd", "capDrop":
+			inputs[k] = matchCapabilities(recorded, v)
 		case "ipam":
 			inputs[k] = matchIPAM(recorded, v)
 		default:
@@ -136,4 +143,35 @@ func subset(recorded, live any) map[string]any {
 func hasReference(v any) bool {
 	b, err := json.Marshal(v)
 	return err == nil && strings.Contains(string(b), "ptr://")
+}
+
+// matchCapabilities compares capability lists ignoring case and the CAP_
+// prefix, since the daemon records "NET_ADMIN" as "CAP_NET_ADMIN".
+func matchCapabilities(recorded, live any) any {
+	norm := func(s string) string { return strings.TrimPrefix(strings.ToUpper(s), "CAP_") }
+	var names []string
+	switch l := live.(type) {
+	case []string:
+		names = l
+	case []any:
+		for _, v := range l {
+			if s, ok := v.(string); ok {
+				names = append(names, s)
+			}
+		}
+	}
+	normalized := make([]any, len(names))
+	for i, n := range names {
+		normalized[i] = norm(n)
+	}
+	rec, _ := recorded.([]any)
+	want := make([]any, len(rec))
+	for i, r := range rec {
+		s, _ := r.(string)
+		want[i] = norm(s)
+	}
+	if got := containsAll(want, normalized); fmt.Sprint(got) == fmt.Sprint(want) && len(normalized) == len(want) {
+		return recorded
+	}
+	return normalized
 }

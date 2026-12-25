@@ -644,6 +644,32 @@ or a changed volume option or label as drift. Attributes that hold a
 `ptr://` reference aren't compared, since state records the reference rather
 than the value it resolved to.
 
+### Container security
+
+`capDrop` and `capAdd` take Linux capability names (with or without the
+`CAP_` prefix, any case; `"ALL"` for every one), `privileged = true` gives the
+container every capability and the host's devices, `readOnly = true` mounts
+its root filesystem read-only, and `securityOpt` passes options such as
+`"no-new-privileges"`:
+
+```pkl
+docker {
+  containers {
+    ["web"] {
+      image = "nginx:1.27"
+      capDrop { "ALL" }
+      capAdd { "NET_BIND_SERVICE"; "CHOWN"; "SETUID"; "SETGID" }
+      readOnly = true
+      securityOpt { "no-new-privileges" }
+    }
+  }
+}
+```
+
+Changing any of them replaces the container. Refresh treats a different
+capability set, privileged or read-only flag, or a missing security option
+as drift.
+
 ### Docker data sources
 
 `picklr:/docker/Data.pkl` looks up objects that already exist:

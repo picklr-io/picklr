@@ -49,6 +49,20 @@ class Container extends Core.Resource {
   /// CPU limit in cores, e.g. `0.5`. Changes in place.
   hidden cpus: Number(this > 0)?
 
+  /// Wait during apply until the healthcheck reports healthy (or, without a
+  /// healthcheck, until the container runs); the apply fails, and the
+  /// container is removed, if it turns unhealthy, exits or takes longer than
+  /// `waitTimeout`. Dependents are created only after it is healthy.
+  hidden wait: Boolean = false
+
+  /// How long `wait` waits.
+  hidden waitTimeout: Duration = 60.s
+
+  /// Fail the apply when the container's process has exited (or keeps
+  /// restarting) right after it starts, with its exit code and last output.
+  /// Set to false for a container that is meant to run once and exit.
+  hidden mustRun: Boolean = true
+
   properties = new {
     ["name"] = outer.name
     ["image"] = image
@@ -68,6 +82,10 @@ class Container extends Core.Resource {
     ["healthcheck"] = healthcheck?.toMap()
     ["logging"] = logging?.toMap()
     ["secrets"] = if (secrets != null) new Listing { for (s in secrets) { s.toMap() } } else null
+    // Only when not the default, so existing containers plan no change.
+    when (wait) { ["wait"] = true }
+    when (waitTimeout != 60.s) { ["waitTimeout"] = "\(waitTimeout.toUnit("ms").value.toInt())ms" }
+    when (!mustRun) { ["mustRun"] = false }
   }
 
   /// Volumes to mount. Format: "volume_name:/target/path" or "/host/path:/container/path"

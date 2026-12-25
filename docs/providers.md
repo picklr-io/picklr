@@ -1256,6 +1256,21 @@ resources {
 }
 ```
 
+### Local file data source
+
+`picklr:/local/Data.pkl`'s `File` reads a file while planning: attributes
+`content` (empty unless the file is UTF-8 text), `content_base64`, `sha256`
+and `size`. Unlike Pkl's own `read()`, the value is recorded with the plan
+and in state, and a missing file fails the plan with its path.
+
+```pkl
+import "picklr:/local/Data.pkl"
+
+local schema = new Data.File { name = "schema"; path = "schema.sql" }
+data { schema }
+// schema.output("sha256"), e.g. as a trigger
+```
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

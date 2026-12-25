@@ -131,6 +131,9 @@ func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanRespo
 		} else if rebuild && !containsString(changed, "buildContext") {
 			changed = append(changed, "buildContext")
 		}
+		if p.tagMoved(ctx, req.PriorStateJson, req.DesiredConfigJson) && !containsString(changed, "name") {
+			changed = append(changed, "name")
+		}
 	}
 	if len(changed) == 0 {
 		return &pb.PlanResponse{Action: pb.PlanResponse_NOOP}, nil
@@ -351,8 +354,16 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 			if digest != "" {
 				prior.RepoDigest = digest
 			}
-		} else {
+		} else if desired.BuildContext != "" {
+			// A pulled image keeps the digest it was pulled at.
 			prior.RepoDigest = ""
+		}
+		if desired.BuildContext == "" && prior.RepoDigest == "" {
+			// State from before pulls recorded their digest: record it now,
+			// so keepUpdated has one to compare.
+			if inspect, err := p.client.ImageInspect(ctx, desired.Name); err == nil {
+				prior.RepoDigest = repoDigest(inspect.RepoDigests, desired.Name)
+			}
 		}
 		prior.KeepLocally = desired.KeepLocally
 		prior.Tags = desired.Tags
@@ -447,6 +458,9 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		ContextHash: hash,
 		KeepLocally: desired.KeepLocally,
 		Tags:        desired.Tags,
+	}
+	if desired.BuildContext == "" {
+		newState.RepoDigest = repoDigest(inspect.RepoDigests, desired.Name)
 	}
 	if desired.Push {
 		digest, err := p.pushImage(ctx, desired.Name, append([]string{desired.Name}, desired.Tags...))
@@ -1024,6 +1038,7 @@ type ImageConfig struct {
 	Network      string            `json:"network"`
 	ExtraHosts   map[string]string `json:"extraHosts"`
 	ShmSize      int64             `json:"shmSize"`
+	KeepUpdated  bool              `json:"keepUpdated"`
 }
 
 type ImageState struct {
@@ -1037,7 +1052,7 @@ type ImageState struct {
 	KeepLocally bool `json:"keep_locally,omitempty"`
 	// Tags are the extra tags applied to the image.
 	Tags []string `json:"tags,omitempty"`
-	// RepoDigest is the registry digest of the pushed image
+	// RepoDigest is the registry digest of the pushed or pulled image
 	// (name@sha256:...), when push is set.
 	RepoDigest string `json:"repo_digest,omitempty"`
 }
@@ -1049,7 +1064,7 @@ var containerInPlace = map[string]bool{"restart": true, "memory": true, "cpus": 
 // imageInPlace lists the image attributes that change without rebuilding or
 // pulling the image: what destroy does with it, its tags and pushes, and
 // how the next build runs.
-var imageInPlace = map[string]bool{"keepLocally": true, "tags": true, "push": true, "noCache": true, "pull": true, "cacheFrom": true, "network": true, "extraHosts": true, "shmSize": true}
+var imageInPlace = map[string]bool{"keepLocally": true, "tags": true, "push": true, "noCache": true, "pull": true, "cacheFrom": true, "network": true, "extraHosts": true, "shmSize": true, "keepUpdated": true}
 
 // containerResources is the memory and CPU limits for a container. Swap is
 // twice the memory, as with docker run --memory, and is set on every update so

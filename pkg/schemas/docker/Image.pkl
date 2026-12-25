@@ -38,6 +38,11 @@ class Image extends Core.Resource {
   /// The size of /dev/shm during the build.
   hidden shmSize: DataSize(isPositive)?
 
+  /// For a pulled image: compare the digest pulled with the registry's
+  /// current digest for the tag when planning, and pull it again (replacing
+  /// the resource) when the tag has moved. Needs the registry reachable.
+  hidden keepUpdated: Boolean(!this || buildContext == null) = false
+
   /// Leave the image on the daemon when this resource is destroyed or
   /// replaced, e.g. when other containers or tools still use it.
   hidden keepLocally: Boolean = false
@@ -68,6 +73,7 @@ class Image extends Core.Resource {
     ["dockerfile"] = dockerfile
     ["force"] = force
     when (keepLocally) { ["keepLocally"] = true }
+    when (keepUpdated) { ["keepUpdated"] = true }
     when (noCache) { ["noCache"] = true }
     when (pull) { ["pull"] = true }
     when (cacheFrom != null) { ["cacheFrom"] = cacheFrom }

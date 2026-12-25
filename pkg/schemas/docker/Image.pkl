@@ -15,8 +15,28 @@ class Image extends Core.Resource {
   /// Dockerfile name (defaults to "Dockerfile")
   hidden dockerfile: String = "Dockerfile"
 
-  /// Force pull/build
+  /// Build without the build cache and pull newer base images (noCache and
+  /// pull together). Turning it on rebuilds the image.
   hidden force: Boolean = false
+
+  /// Build without the build cache. Takes effect at the next build.
+  hidden noCache: Boolean = false
+
+  /// Pull newer versions of the base images when building. Takes effect at
+  /// the next build.
+  hidden pull: Boolean = false
+
+  /// Images to use as cache sources, e.g. "registry.example.com/app:latest".
+  hidden cacheFrom: Listing<String(!isEmpty)>(isDistinct)?
+
+  /// The network for RUN instructions, e.g. "host" or "none".
+  hidden network: String(!isEmpty)?
+
+  /// Extra /etc/hosts entries during the build: hostname to address.
+  hidden extraHosts: Mapping<String, String>?
+
+  /// The size of /dev/shm during the build.
+  hidden shmSize: DataSize(isPositive)?
 
   /// Leave the image on the daemon when this resource is destroyed or
   /// replaced, e.g. when other containers or tools still use it.
@@ -48,6 +68,12 @@ class Image extends Core.Resource {
     ["dockerfile"] = dockerfile
     ["force"] = force
     when (keepLocally) { ["keepLocally"] = true }
+    when (noCache) { ["noCache"] = true }
+    when (pull) { ["pull"] = true }
+    when (cacheFrom != null) { ["cacheFrom"] = cacheFrom }
+    when (network != null) { ["network"] = network }
+    when (extraHosts != null) { ["extraHosts"] = extraHosts }
+    when (shmSize != null) { ["shmSize"] = shmSize.toUnit("b").value.toInt() }
     when (buildArgs != null) { ["buildArgs"] = buildArgs }
     when (labels != null) { ["labels"] = labels }
     when (target != null) { ["target"] = target }

@@ -594,6 +594,14 @@ can be pinned with `ptr://docker_image/<name>/repo_digest`. Turning `push` on,
 or adding tags, pushes in place without rebuilding. Destroy doesn't delete
 anything from the registry.
 
+Builds also take `noCache` (skip the build cache), `pull` (pull newer base
+images), `cacheFrom` (images to use as cache sources), `network` (for `RUN`
+instructions, e.g. `"host"`), `extraHosts` (hostname to address, in
+`/etc/hosts` during the build) and `shmSize` (`/dev/shm` during the build).
+They decide how the next build runs, so changing them updates the resource
+in place without rebuilding. `force = true` builds with `noCache` and `pull`
+together; turning it on rebuilds the image.
+
 ### Networks
 
 `ipam` sets a network's address ranges, so it doesn't clash with a VPN or

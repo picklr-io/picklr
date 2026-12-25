@@ -1344,6 +1344,29 @@ resources {
 }
 ```
 
+### random_uuid and random_shuffle
+
+`RandomUuid` generates a version 4 UUID as `result`. `RandomShuffle`
+records `input` in a random order as the list `result`, keeping only the
+first `resultCount` values when that is set; reference one value with an
+index, such as `result[0]`.
+
+```pkl
+resources {
+  new Random.RandomShuffle {
+    name = "zones"
+    input { "us-east-1a"; "us-east-1b"; "us-east-1c" }
+    resultCount = 2
+  }
+  new EC2.Subnet {
+    name = "a"
+    vpcId = "ptr://aws:EC2.Vpc/main/id"
+    cidrBlock = "10.0.1.0/24"
+    availabilityZone = "ptr://random_shuffle/zones/result[0]"
+  }
+}
+```
+
 ## Time Provider
 
 The time provider records timestamps in state. Its resources go in

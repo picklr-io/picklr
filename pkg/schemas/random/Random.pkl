@@ -113,3 +113,29 @@ class RandomInteger extends Value {
     ["max"] = max
   }
 }
+
+/// A random version 4 UUID, e.g. an idempotency key or a unique name.
+/// Reference it as ptr://random_uuid/<name>/result.
+class RandomUuid extends Value {
+  resourceType = "random_uuid"
+
+  hidden settings = new {}
+}
+
+/// `input` in a random order, e.g. to spread instances over availability
+/// zones. Reference the list as ptr://random_shuffle/<name>/result, or one
+/// value as `result[0]`.
+class RandomShuffle extends Value {
+  resourceType = "random_shuffle"
+
+  /// The values to shuffle.
+  input: Listing<String>
+
+  /// Keep only this many values.
+  resultCount: Int(isBetween(0, input.length))?
+
+  hidden settings = new {
+    ["input"] = input
+    when (resultCount != null) { ["resultCount"] = resultCount }
+  }
+}

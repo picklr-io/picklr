@@ -1361,6 +1361,19 @@ resources {
 }
 ```
 
+### random_pet
+
+`RandomPet` generates a readable name as `result`: `length` words (default
+2) joined by `separator` (default `-`), an animal after one adjective, or
+after an adverb and adjectives for three or more, with an optional
+`prefix` word first, e.g. `dev-boldly-quiet-otter`.
+
+```pkl
+resources {
+  new Random.RandomPet { name = "cluster"; prefix = "dev" }
+}
+```
+
 ### random_uuid and random_shuffle
 
 `RandomUuid` generates a version 4 UUID as `result`. `RandomShuffle`

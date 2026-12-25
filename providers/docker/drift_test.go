@@ -105,4 +105,9 @@ func TestMergeLive_StoppedContainer(t *testing.T) {
 	out, err = mergeLive(oneShot, map[string]any{"image": "alpine", "running": false})
 	require.NoError(t, err)
 	assert.JSONEq(t, string(oneShot), string(out), "a one-shot container may stop")
+
+	runOnce := []byte(`{"name":"job","image":"alpine","attach":true}`)
+	out, err = mergeLive(runOnce, map[string]any{"image": "alpine", "running": false})
+	require.NoError(t, err)
+	assert.JSONEq(t, string(runOnce), string(out), "a run-once container has exited")
 }

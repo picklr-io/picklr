@@ -728,7 +728,16 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		p.removeFailed(resp.ID)
 		return nil, fmt.Errorf("failed to start container: %w", err)
 	}
-	if desired.Wait {
+	var exitCode *int64
+	var output string
+	if desired.Attach {
+		code, logs, err := p.runToExit(ctx, resp.ID, desired.WaitTimeout, desired.Logs)
+		if err != nil {
+			p.removeFailed(resp.ID)
+			return nil, fmt.Errorf("container %s: %w", desired.Name, err)
+		}
+		exitCode, output = &code, logs
+	} else if desired.Wait {
 		timeout := defaultWaitTimeout
 		if desired.WaitTimeout != "" {
 			d, err := time.ParseDuration(desired.WaitTimeout)
@@ -761,6 +770,9 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		Name:      desired.Name,
 		ImageName: desired.Image,
 		PreStop:   desired.PreStop,
+
+		ExitCode:      exitCode,
+		ContainerLogs: output,
 	}
 	if len(desired.Publish) > 0 {
 		if res, err := p.client.ContainerInspect(ctx, resp.ID, client.ContainerInspectOptions{}); err == nil {
@@ -932,6 +944,8 @@ type ContainerConfig struct {
 	Wait         bool                    `json:"wait"`
 	WaitTimeout  string                  `json:"waitTimeout"`
 	MustRun      *bool                   `json:"mustRun"`
+	Attach       bool                    `json:"attach"`
+	Logs         bool                    `json:"logs"`
 	Mounts       []MountConfig           `json:"mounts"`
 	Ulimits      map[string]UlimitConfig `json:"ulimits"`
 	Devices      []DeviceConfig          `json:"devices"`
@@ -987,6 +1001,10 @@ type ContainerState struct {
 	// PreStop is the configured preStop hooks, kept in state because a
 	// delete has only the prior state.
 	PreStop []Hook `json:"pre_stop,omitempty"`
+	// ExitCode and ContainerLogs are recorded for a run-once (attach)
+	// container: its exit code, and its output with logs = true.
+	ExitCode      *int64 `json:"exit_code,omitempty"`
+	ContainerLogs string `json:"container_logs,omitempty"`
 }
 
 type NetworkConfig struct {

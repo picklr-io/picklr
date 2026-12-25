@@ -5,6 +5,7 @@ import "Container.pkl" as ContainerModule
 import "Image.pkl" as ImageModule
 import "Network.pkl" as NetworkModule
 import "Volume.pkl" as VolumeModule
+import "Tag.pkl" as TagModule
 
 /// Another configuration of the Docker provider (see `Config.providerAliases`).
 /// Unset settings come from the provider's own.
@@ -59,14 +60,38 @@ class Config {
   volumes: Mapping<String, VolumeModule.Volume> = new {}
   images: Mapping<String, ImageModule.Image> = new {}
 
+  /// Other names for images, keyed by the new name, e.g.
+  /// `tags { ["myapp:latest"] { sourceImage = "myapp:1.4" } }`.
+  tags: Mapping<String, TagModule.Tag> = new {}
+
   hidden declaredNetworks: Set<String> = networks.keys
   hidden declaredVolumes: Set<String> = volumes.keys
+  hidden declaredImages: Set<String> = images.keys
 
   /// All resources in this provider, flattened and named.
   hidden allResources: Listing<Core.Resource> = new Listing {
     for (entry in networks.toMap().entries) { (entry.value) { name = entry.key } }
     for (entry in volumes.toMap().entries) { (entry.value) { name = entry.key } }
     for (entry in images.toMap().entries) { (entry.value) { name = entry.key } }
+    for (entry in tags.toMap().entries) {
+      (entry.value) {
+        name = entry.key
+        // A tag of an image declared here follows it: created after it,
+        // and re-tagged when it is replaced (rebuilt or pulled again).
+        when (declaredImages.contains(entry.value.sourceImage)) {
+          dependsOn = new Listing<String> {
+            ...(entry.value.dependsOn ?? new Listing<String> {})
+            "docker_image.\(entry.value.sourceImage)"
+          }
+          lifecycle = (entry.value.lifecycle ?? new Core.Lifecycle {}) {
+            replaceTriggeredBy = new Listing<String> {
+              ...(entry.value.lifecycle?.replaceTriggeredBy ?? new Listing<String> {})
+              "docker_image.\(entry.value.sourceImage)"
+            }
+          }
+        }
+      }
+    }
     for (entry in containers.toMap().entries) {
       (entry.value) {
         name = entry.key
@@ -90,6 +115,7 @@ typealias Container = ContainerModule.Container
 typealias Network = NetworkModule.Network
 typealias Volume = VolumeModule.Volume
 typealias Image = ImageModule.Image
+typealias Tag = TagModule.Tag
 
 typealias Secret = ContainerModule.Secret
 typealias Healthcheck = ContainerModule.Healthcheck

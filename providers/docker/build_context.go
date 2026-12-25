@@ -149,9 +149,10 @@ func containsString(list []string, s string) bool {
 
 // AlwaysPlan makes the engine plan docker_image resources even when their
 // configuration is unchanged, so a change to the build context's files
-// rebuilds the image.
+// rebuilds the image, and docker_tag resources, so a source that now names
+// another image is tagged again.
 func (p *Provider) AlwaysPlan(resourceType string) bool {
-	return resourceType == "docker_image"
+	return resourceType == "docker_image" || resourceType == "docker_tag"
 }
 
 // buildHosts turns extra build hosts (hostname to address) into Docker's

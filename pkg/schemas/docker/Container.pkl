@@ -16,6 +16,11 @@ class Container extends Core.Resource {
   /// Port mappings (Host -> Container).
   hidden ports: Mapping<String, Int>?
 
+  /// Published ports with a protocol, a host address, or a host port the
+  /// daemon picks (leave out hostPort; state records the one it bound as
+  /// `published_ports["<containerPort>/<protocol>"]`).
+  hidden publish: Listing<Publish>?
+
   /// Environment variables.
   hidden env: Mapping<String, String>?
 
@@ -69,6 +74,18 @@ class Container extends Core.Resource {
 
     ["command"] = command
     ["ports"] = ports
+    when (publish != null) {
+      ["publish"] = new Listing {
+        for (pub in publish) {
+          new Mapping {
+            ["containerPort"] = pub.containerPort
+            ["protocol"] = pub.protocol
+            when (pub.hostPort != null) { ["hostPort"] = pub.hostPort }
+            when (pub.hostIp != null) { ["hostIp"] = pub.hostIp }
+          }
+        }
+      }
+    }
     ["env"] = env
     ["networks"] = networks
     ["volumes"] = volumes
@@ -126,4 +143,18 @@ class Secret {
 
   /// File path on the host.
   file: String
+}
+
+/// A port published on the host.
+class Publish {
+  /// The port inside the container.
+  containerPort: UInt16(this > 0)
+
+  /// The host port; the daemon picks a free one when unset.
+  hostPort: UInt16(this > 0)?
+
+  protocol: "tcp" | "udp" | "sctp" = "tcp"
+
+  /// The host address to bind, e.g. "127.0.0.1"; every interface when unset.
+  hostIp: String?
 }

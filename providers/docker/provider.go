@@ -478,6 +478,9 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 			HostPort: hostPort,
 		})
 	}
+	if err := publishPorts(desired.Publish, portBindings, exposed); err != nil {
+		return nil, err
+	}
 
 	var binds []string
 	for _, v := range desired.Volumes {
@@ -591,6 +594,11 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		Name:      desired.Name,
 		ImageName: desired.Image,
 	}
+	if len(desired.Publish) > 0 {
+		if res, err := p.client.ContainerInspect(ctx, resp.ID, client.ContainerInspectOptions{}); err == nil {
+			newState.PublishedPorts = publishedPorts(res.Container)
+		}
+	}
 	stateJSON, _ := json.Marshal(newState)
 
 	return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
@@ -698,6 +706,7 @@ type ContainerConfig struct {
 	Name        string             `json:"name"`
 	Command     []string           `json:"command"`
 	Ports       map[string]int     `json:"ports"`
+	Publish     []PublishConfig    `json:"publish"`
 	Env         map[string]string  `json:"env"`
 	Networks    []string           `json:"networks"`
 	Volumes     []string           `json:"volumes"`
@@ -738,6 +747,10 @@ type ContainerState struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	ImageName string `json:"image"`
+	// PublishedPorts maps "<containerPort>/<protocol>" to the host port the
+	// daemon bound, so a random one (publish without hostPort) can be
+	// referenced as ptr://docker_container/<name>/published_ports["80/tcp"].
+	PublishedPorts map[string]int `json:"published_ports,omitempty"`
 }
 
 type NetworkConfig struct {

@@ -21,16 +21,37 @@ type PublicKeyData struct {
 	PublicKeyFingerprintSHA256 string `json:"public_key_fingerprint_sha256"`
 }
 
-// ReadData reads a tls_public_key_data source: the public half of a
-// private key, in the encodings tls_private_key records.
+// ReadData reads the tls data sources: tls_public_key_data (the public half
+// of a private key, in the encodings tls_private_key records) and
+// tls_certificate_data.
 func (p *Provider) ReadData(ctx context.Context, req *pb.ReadDataRequest) (*pb.ReadDataResponse, error) {
-	if req.Type != "tls_public_key_data" {
+	var (
+		v   any
+		err error
+	)
+	switch req.Type {
+	case "tls_public_key_data":
+		v, err = readPublicKeyData(req.ConfigJson)
+	case "tls_certificate_data":
+		v, err = readCertificateData(req.ConfigJson)
+	default:
 		return nil, fmt.Errorf("unknown data source type %s", req.Type)
 	}
+	if err != nil {
+		return nil, err
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ReadDataResponse{StateJson: b}, nil
+}
+
+func readPublicKeyData(config []byte) (any, error) {
 	var cfg struct {
 		PrivateKeyPEM string `json:"privateKeyPem"`
 	}
-	if err := json.Unmarshal(req.ConfigJson, &cfg); err != nil {
+	if err := json.Unmarshal(config, &cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
 	}
 	key, err := parsePrivateKey(cfg.PrivateKeyPEM)
@@ -41,17 +62,13 @@ func (p *Provider) ReadData(ctx context.Context, req *pb.ReadDataRequest) (*pb.R
 	if err != nil {
 		return nil, fmt.Errorf("tls_public_key_data: %w", err)
 	}
-	b, err := json.Marshal(PublicKeyData{
+	return PublicKeyData{
 		Algorithm:                  keyAlgorithm(key),
 		PublicKeyPEM:               st.PublicKeyPEM,
 		PublicKeyOpenSSH:           st.PublicKeyOpenSSH,
 		PublicKeyFingerprintMD5:    st.PublicKeyFingerprintMD5,
 		PublicKeyFingerprintSHA256: st.PublicKeyFingerprintSHA256,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &pb.ReadDataResponse{StateJson: b}, nil
+	}, nil
 }
 
 // keyAlgorithm names a key's algorithm as tls_private_key's setting does.

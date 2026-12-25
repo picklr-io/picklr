@@ -593,6 +593,10 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	hostConfig.PidMode = container.PidMode(desired.PidMode)
 	hostConfig.IpcMode = container.IpcMode(desired.IpcMode)
 	hostConfig.UsernsMode = container.UsernsMode(desired.UsernsMode)
+	hostConfig.UTSMode = container.UTSMode(desired.UTSMode)
+	if len(desired.Tmpfs) > 0 {
+		hostConfig.Tmpfs = desired.Tmpfs
+	}
 	hostConfig.CgroupParent = desired.CgroupParent
 	hostConfig.Runtime = desired.Runtime
 	hostConfig.VolumesFrom = desired.VolumesFrom
@@ -850,6 +854,9 @@ type ContainerConfig struct {
 	PidMode      string                  `json:"pidMode"`
 	IpcMode      string                  `json:"ipcMode"`
 	UsernsMode   string                  `json:"usernsMode"`
+	UTSMode      string                  `json:"utsMode"`
+	Tmpfs        map[string]string       `json:"tmpfs"`
+	DNSOptions   []string                `json:"dnsOptions"`
 	CgroupParent string                  `json:"cgroupParent"`
 	Runtime      string                  `json:"runtime"`
 	VolumesFrom  []string                `json:"volumesFrom"`

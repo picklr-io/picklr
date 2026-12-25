@@ -73,6 +73,7 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		}
 		live["dns"] = dns
 		live["dnsSearch"] = hc.DNSSearch
+		live["dnsOptions"] = hc.DNSOptions
 		live["extraHosts"] = liveExtraHosts(hc.ExtraHosts)
 		live["capAdd"] = []string(hc.CapAdd)
 		live["capDrop"] = []string(hc.CapDrop)
@@ -103,6 +104,8 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["pidMode"] = string(hc.PidMode)
 		live["ipcMode"] = string(hc.IpcMode)
 		live["usernsMode"] = string(hc.UsernsMode)
+		live["utsMode"] = string(hc.UTSMode)
+		live["tmpfs"] = hc.Tmpfs
 		live["cgroupParent"] = hc.CgroupParent
 		live["runtime"] = hc.Runtime
 		live["volumesFrom"] = []string(hc.VolumesFrom)
@@ -153,7 +156,7 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 			inputs[k] = subset(recorded, v)
 		case "publish":
 			inputs[k] = matchPublish(recorded, v)
-		case "networks", "networkAliases", "securityOpt", "dnsSearch", "groupAdd", "tags":
+		case "networks", "networkAliases", "securityOpt", "dnsSearch", "dnsOptions", "groupAdd", "tags":
 			inputs[k] = containsAll(recorded, v)
 		case "dns":
 			inputs[k] = matchAddresses(recorded, v)

@@ -19,6 +19,7 @@ func applyDNS(hc *container.HostConfig, desired ContainerConfig) error {
 		hc.DNS = append(hc.DNS, addr)
 	}
 	hc.DNSSearch = desired.DNSSearch
+	hc.DNSOptions = desired.DNSOptions
 	hosts := make([]string, 0, len(desired.ExtraHosts))
 	for host, addr := range desired.ExtraHosts {
 		if addr != "host-gateway" {

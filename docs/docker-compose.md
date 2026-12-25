@@ -77,6 +77,7 @@ The project name is `--project-name`, else the file's top-level `name`, else the
 | `network_mode` | `networkMode` (`service:web` becomes `container:<web's name>`, and the container depends on web's) |
 | `volumes_from` | `volumesFrom` (a service becomes the name of its container, which the container depends on; `container:<name>` stays the name) |
 | `pid`, `ipc`, `userns_mode`, `cgroup_parent`, `runtime` | `pidMode`, `ipcMode`, `usernsMode`, `cgroupParent`, `runtime` (`service:` as for `network_mode`) |
+| `uts`, `tmpfs` | `utsMode`, `tmpfs` (`path:options` entries as path to options) |
 | `restart` | `restart` (Docker's retry count in `on-failure:N` is dropped, with a warning) |
 | `deploy.restart_policy` | `restart`, when `restart` isn't set: condition `any` (the default) is `always`, `on-failure` is `on-failure`, `none` is `no`; `max_attempts`, `delay` and `window` are reported |
 | `platform`, `domainname` | `platform`, `domainname` |
@@ -85,7 +86,7 @@ The project name is `--project-name`, else the file's top-level `name`, else the
 | `hostname`, `working_dir`, `user`, `mac_address` | `hostname`, `workingDir`, `user`, `macAddress` |
 | `stop_signal`, `stop_grace_period` | `stopSignal`, `stopTimeout` |
 | `init`, `privileged`, `read_only`, `tty`, `stdin_open` | the same settings in camel case |
-| `dns`, `dns_search`, `extra_hosts` | `dns`, `dnsSearch`, `extraHosts` |
+| `dns`, `dns_search`, `dns_opt`, `extra_hosts` | `dns`, `dnsSearch`, `dnsOptions`, `extraHosts` |
 | `cap_add`, `cap_drop`, `security_opt`, `group_add` | `capAdd`, `capDrop`, `securityOpt`, `groupAdd` |
 | `sysctls`, `ulimits`, `devices`, `shm_size` | `sysctls`, `ulimits`, `devices`, `shmSize` |
 | `healthcheck` | `healthcheck` (a string `test` runs with `CMD-SHELL`; `disable` and `NONE` become `disable = true`, which turns off the image's check) |

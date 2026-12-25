@@ -40,7 +40,18 @@ The project name is `--project-name`, else the file's top-level `name`, else the
 | `restart` | `restart` (Docker's retry count in `on-failure:N` is dropped, with a warning) |
 | `labels` | `labels` |
 | `depends_on` | `dependsOn` (start order only: conditions aren't waited for) |
+| `hostname`, `working_dir`, `user`, `mac_address` | `hostname`, `workingDir`, `user`, `macAddress` |
+| `stop_signal`, `stop_grace_period` | `stopSignal`, `stopTimeout` |
+| `init`, `privileged`, `read_only`, `tty`, `stdin_open` | the same settings in camel case |
+| `dns`, `dns_search`, `extra_hosts` | `dns`, `dnsSearch`, `extraHosts` |
+| `cap_add`, `cap_drop`, `security_opt`, `group_add` | `capAdd`, `capDrop`, `securityOpt`, `groupAdd` |
+| `sysctls`, `ulimits`, `devices`, `shm_size` | `sysctls`, `ulimits`, `devices`, `shmSize` |
+| `healthcheck` | `healthcheck` (a string `test` runs with `CMD-SHELL`; `disable` and `NONE` are reported, and the image's own check stays) |
+| `logging` | `logging` |
+| `secrets` | `secrets`, for top-level secrets with a `file` (mounted at `/run/secrets/<name>` unless `target` says otherwise) |
+| `mem_limit`, `mem_reservation`, `memswap_limit`, `cpus`, `cpu_shares`, `cpuset`, `pids_limit` | `memory`, `memoryReservation`, `memorySwap`, `cpus`, `cpuShares`, `cpusetCpus`, `pidsLimit` |
+| `deploy.resources` | `limits.memory`, `limits.cpus`, `limits.pids` and `reservations.memory` as above (as `docker compose up` applies them); the rest of `deploy` is reported |
 
 Networks convert `driver`, `driver_opts`, `internal`, `attachable`, `enable_ipv6`, `ipam` and `labels`; volumes `driver`, `driver_opts` and `labels`.
 
-Anything else, such as anonymous volumes, `deploy`, `profiles` or `build`, is listed in a comment at the top of the generated file and printed by the command, so you can decide what to do with it.
+Anything else, such as anonymous volumes, `deploy.replicas`, `profiles`, `configs` or `build`, is listed in a comment at the top of the generated file and printed by the command, so you can decide what to do with it.

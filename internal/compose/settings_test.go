@@ -1,0 +1,93 @@
+package compose
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
+
+func TestConvert_ContainerSettings(t *testing.T) {
+	p, out := convert(t, `
+services:
+  app:
+    image: alpine
+    hostname: app1
+    working_dir: /srv
+    user: "1000:1000"
+    stop_signal: SIGINT
+    stop_grace_period: 1m30s
+    init: true
+    read_only: true
+    tty: true
+    stdin_open: true
+    dns: 1.1.1.1
+    dns_search: [corp.example]
+    extra_hosts: ["db:10.0.0.5", "v6=::1", "legacy:2001:db8::1"]
+    cap_add: [NET_ADMIN]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    group_add: [audio]
+    sysctls: ["net.core.somaxconn=1024"]
+    ulimits: {nproc: 65535, nofile: {soft: 1024, hard: 4096}}
+    devices: ["/dev/fuse", "/dev/snd:/dev/sound:r", {source: /dev/net/tun, target: /dev/net/tun, permissions: rw}]
+    shm_size: 256m
+    healthcheck: {test: "wget -q -O- localhost", interval: 10s, retries: 5, start_interval: 1s}
+    logging: {driver: json-file, options: {max-size: 10m}}
+    secrets: [api_key, {source: db_pass, target: /etc/db}]
+    mem_limit: 512m
+    memswap_limit: -1
+    cpu_shares: 512
+    deploy:
+      replicas: 2
+      resources:
+        limits: {cpus: "0.5", pids: 100}
+        reservations: {memory: 128m, devices: []}
+secrets:
+  api_key: {file: ./api_key.txt}
+  db_pass: {file: ./db.txt}
+  from_env: {environment: TOKEN}
+`, nil)
+	for _, want := range []string{
+		`hostname = "app1"`, `workingDir = "/srv"`, `user = "1000:1000"`, `stopSignal = "SIGINT"`,
+		"stopTimeout = 90.s", "init = true", "readOnly = true", "tty = true", "stdinOpen = true",
+		"dns {\n        \"1.1.1.1\"", `"corp.example"`,
+		`["db"] = "10.0.0.5"`, `["v6"] = "::1"`, `["legacy"] = "2001:db8::1"`,
+		`"NET_ADMIN"`, `"ALL"`, `"no-new-privileges:true"`, `"audio"`,
+		`["net.core.somaxconn"] = "1024"`,
+		"[\"nproc\"] {\n          soft = 65535\n        }",
+		"[\"nofile\"] {\n          soft = 1024\n          hard = 4096",
+		"hostPath = \"/dev/fuse\"\n        }",
+		"hostPath = \"/dev/snd\"\n          containerPath = \"/dev/sound\"\n          permissions = \"r\"",
+		"hostPath = \"/dev/net/tun\"\n          permissions = \"rw\"",
+		"shmSize = 256.mib",
+		"test {\n          \"CMD-SHELL\"\n          \"wget -q -O- localhost\"",
+		`interval = "10s"`, "retries = 5", `startInterval = "1s"`,
+		`driver = "json-file"`, `["max-size"] = "10m"`,
+		"source = \"api_key\"\n          target = \"/run/secrets/api_key\"\n          file = \"./api_key.txt\"",
+		"target = \"/etc/db\"\n          file = \"./db.txt\"",
+		"memory = 512.mib", `memorySwap = "unlimited"`, "cpuShares = 512",
+		"cpus = 0.5", "pidsLimit = 100", "memoryReservation = 128.mib",
+	} {
+		assert.Contains(t, out, want)
+	}
+	warnings := strings.Join(p.Warnings, "\n")
+	for _, w := range []string{"secrets.from_env", "deploy.replicas", "deploy.resources.reservations.devices"} {
+		assert.Contains(t, warnings, w)
+	}
+	assert.NotContains(t, warnings, "services.app.hostname")
+}
+
+func TestConvert_HealthcheckDisabled(t *testing.T) {
+	p, out := convert(t, `
+services:
+  a: {image: alpine, healthcheck: {disable: true}}
+  b: {image: alpine, healthcheck: {test: [NONE]}}
+  c: {image: alpine, healthcheck: {test: [CMD, true], interval: soon}}
+`, nil)
+	assert.Equal(t, 1, strings.Count(out, "healthcheck {"))
+	warnings := strings.Join(p.Warnings, "\n")
+	assert.Contains(t, warnings, "services.a.healthcheck.disable")
+	assert.Contains(t, warnings, "services.b.healthcheck test NONE")
+	assert.Contains(t, warnings, `services.c.healthcheck.interval "soon"`)
+}

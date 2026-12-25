@@ -1,0 +1,399 @@
+package compose
+
+import (
+	"strconv"
+	"strings"
+	"time"
+)
+
+// convertSecrets records the files of the top-level secrets, which services
+// refer to by name. Only file secrets can be converted.
+func (p *Project) convertSecrets(secrets map[string]any) {
+	for _, key := range sortedKeys(secrets) {
+		m := asMap(secrets[key])
+		if f := str(m["file"]); f != "" {
+			p.secrets[key] = f
+			continue
+		}
+		p.warn("secrets.%s (only file secrets are converted)", key)
+	}
+}
+
+// convertSettings converts the container settings that map one to one onto
+// Docker provider fields. Keys it marks with use are not reported as
+// unconverted.
+func (p *Project) convertSettings(svc string, m map[string]any, use func(...string)) Object {
+	var body Object
+	set := func(key string, v any) { body = append(body, Field{key, v}) }
+	warn := func(format string, args ...any) {
+		p.warn("services.%s."+format, append([]any{svc}, args...)...)
+	}
+
+	for _, kv := range [][2]string{
+		{"hostname", "hostname"}, {"working_dir", "workingDir"}, {"user", "user"},
+		{"stop_signal", "stopSignal"}, {"mac_address", "macAddress"}, {"cpuset", "cpusetCpus"},
+	} {
+		use(kv[0])
+		if v := str(m[kv[0]]); v != "" {
+			if kv[0] == "mac_address" && str(m["network_mode"]) != "" {
+				warn("mac_address with network_mode")
+				continue
+			}
+			set(kv[1], v)
+		}
+	}
+	for _, kv := range [][2]string{
+		{"init", "init"}, {"privileged", "privileged"}, {"read_only", "readOnly"},
+		{"tty", "tty"}, {"stdin_open", "stdinOpen"},
+	} {
+		use(kv[0])
+		if isTrue(m[kv[0]]) {
+			set(kv[1], true)
+		}
+	}
+	for _, kv := range [][2]string{
+		{"dns", "dns"}, {"dns_search", "dnsSearch"}, {"cap_add", "capAdd"},
+		{"cap_drop", "capDrop"}, {"security_opt", "securityOpt"}, {"group_add", "groupAdd"},
+	} {
+		use(kv[0])
+		if l := asStrings(m[kv[0]]); len(l) > 0 {
+			set(kv[1], toListing(l))
+		}
+	}
+
+	use("stop_grace_period")
+	if v := m["stop_grace_period"]; v != nil {
+		if d, ok := duration(v); ok {
+			set("stopTimeout", d)
+		} else {
+			warn("stop_grace_period %q", str(v))
+		}
+	}
+
+	use("extra_hosts")
+	if hosts := extraHosts(m["extra_hosts"]); len(hosts) > 0 {
+		set("extraHosts", hosts)
+	}
+
+	use("sysctls")
+	if s := keyValues(m["sysctls"]); len(s) > 0 {
+		set("sysctls", s)
+	}
+
+	use("ulimits")
+	if u := p.ulimits(svc, asMap(m["ulimits"])); len(u) > 0 {
+		set("ulimits", u)
+	}
+
+	use("devices")
+	if d := p.devices(svc, m["devices"]); len(d) > 0 {
+		set("devices", d)
+	}
+
+	use("shm_size")
+	if v := m["shm_size"]; v != nil {
+		if size, ok := dataSize(v); ok {
+			set("shmSize", size)
+		} else {
+			warn("shm_size %q", str(v))
+		}
+	}
+
+	use("healthcheck")
+	if hc := p.healthcheck(svc, asMap(m["healthcheck"])); hc != nil {
+		set("healthcheck", hc)
+	}
+
+	use("logging")
+	if lg := asMap(m["logging"]); lg != nil {
+		obj := Object{}
+		if d := str(lg["driver"]); d != "" {
+			obj = append(obj, Field{"driver", d})
+		}
+		if o := stringMap(lg["options"]); len(o) > 0 {
+			obj = append(obj, Field{"options", o})
+		}
+		set("logging", obj)
+	}
+
+	use("secrets")
+	if s := p.serviceSecrets(svc, m["secrets"]); len(s) > 0 {
+		set("secrets", s)
+	}
+
+	// Resource limits: the service keys, or deploy.resources as Compose
+	// applies them outside Swarm.
+	use("mem_limit", "memswap_limit", "mem_reservation", "cpus", "cpu_shares", "pids_limit", "deploy")
+	limits, reservations := map[string]any{}, map[string]any{}
+	if deploy := asMap(m["deploy"]); deploy != nil {
+		res := asMap(deploy["resources"])
+		limits, reservations = asMapOr(res["limits"]), asMapOr(res["reservations"])
+		for _, k := range sortedKeys(deploy) {
+			if k != "resources" {
+				warn("deploy.%s", k)
+			}
+		}
+		for _, k := range sortedKeys(res) {
+			if k != "limits" && k != "reservations" {
+				warn("deploy.resources.%s", k)
+			}
+		}
+		for _, k := range sortedKeys(limits) {
+			if k != "memory" && k != "cpus" && k != "pids" {
+				warn("deploy.resources.limits.%s", k)
+			}
+		}
+		for _, k := range sortedKeys(reservations) {
+			if k != "memory" {
+				warn("deploy.resources.reservations.%s", k)
+			}
+		}
+	}
+	first := func(vs ...any) any {
+		for _, v := range vs {
+			if v != nil {
+				return v
+			}
+		}
+		return nil
+	}
+	if v := first(m["mem_limit"], limits["memory"]); v != nil {
+		if size, ok := dataSize(v); ok {
+			set("memory", size)
+		} else {
+			warn("mem_limit %q", str(v))
+		}
+	}
+	if v := first(m["mem_reservation"], reservations["memory"]); v != nil {
+		if size, ok := dataSize(v); ok {
+			set("memoryReservation", size)
+		} else {
+			warn("mem_reservation %q", str(v))
+		}
+	}
+	if v := m["memswap_limit"]; v != nil {
+		if s := str(v); s == "-1" {
+			set("memorySwap", "unlimited")
+		} else if size, ok := dataSize(v); ok {
+			set("memorySwap", size)
+		} else {
+			warn("memswap_limit %q", s)
+		}
+	}
+	if v := first(m["cpus"], limits["cpus"]); v != nil {
+		if n, err := strconv.ParseFloat(str(v), 64); err == nil && n > 0 {
+			set("cpus", Raw(strconv.FormatFloat(n, 'f', -1, 64)))
+		} else {
+			warn("cpus %q", str(v))
+		}
+	}
+	if v := m["cpu_shares"]; v != nil {
+		if n, err := strconv.Atoi(str(v)); err == nil && n >= 2 {
+			set("cpuShares", n)
+		} else {
+			warn("cpu_shares %q", str(v))
+		}
+	}
+	if v := first(m["pids_limit"], limits["pids"]); v != nil {
+		if n, err := strconv.Atoi(str(v)); err == nil && n > 0 {
+			set("pidsLimit", n)
+		} else if str(v) != "-1" && str(v) != "0" {
+			warn("pids_limit %q", str(v))
+		}
+	}
+	return body
+}
+
+// duration converts a Compose duration ("10s", "1m30s", "1.5s") into a Pkl
+// Duration in seconds.
+func duration(v any) (Raw, bool) {
+	d, err := time.ParseDuration(str(v))
+	if err != nil || d < 0 {
+		return "", false
+	}
+	return Raw(strconv.FormatFloat(d.Seconds(), 'f', -1, 64) + ".s"), true
+}
+
+// extraHosts reads a list of "host:ip" / "host=ip" entries or a map. An IPv6
+// address keeps its colons: the host is everything before the first one.
+func extraHosts(v any) Mapping {
+	out := Mapping{}
+	if m := asMap(v); m != nil {
+		for k, ip := range m {
+			out[k] = strings.Trim(str(ip), "[]")
+		}
+		return out
+	}
+	for _, e := range asStrings(v) {
+		host, ip, ok := strings.Cut(e, "=")
+		if !ok {
+			host, ip, _ = strings.Cut(e, ":")
+		}
+		out[host] = strings.Trim(ip, "[]")
+	}
+	return out
+}
+
+// keyValues reads a map or a list of "k=v" entries.
+func keyValues(v any) Mapping {
+	if asMap(v) != nil {
+		return stringMap(v)
+	}
+	out := Mapping{}
+	for _, e := range asStrings(v) {
+		k, val, _ := strings.Cut(e, "=")
+		out[k] = val
+	}
+	return out
+}
+
+func (p *Project) ulimits(svc string, m map[string]any) Mapping {
+	out := Mapping{}
+	for _, name := range sortedKeys(m) {
+		var soft, hard int
+		var err1, err2 error
+		if lim := asMap(m[name]); lim != nil {
+			soft, err1 = strconv.Atoi(str(lim["soft"]))
+			hard, err2 = strconv.Atoi(str(lim["hard"]))
+		} else {
+			soft, err1 = strconv.Atoi(str(m[name]))
+			hard = soft
+		}
+		if err1 != nil || err2 != nil || hard < soft {
+			p.warn("services.%s.ulimits.%s", svc, name)
+			continue
+		}
+		obj := Object{{"soft", soft}}
+		if hard != soft {
+			obj = append(obj, Field{"hard", hard})
+		}
+		out[name] = obj
+	}
+	return out
+}
+
+func (p *Project) devices(svc string, v any) Listing {
+	var out Listing
+	for _, e := range asList(v) {
+		var host, container, perms string
+		if m := asMap(e); m != nil {
+			host, container, perms = str(m["source"]), str(m["target"]), str(m["permissions"])
+		} else {
+			parts := strings.Split(str(e), ":")
+			host = parts[0]
+			if len(parts) > 1 {
+				container = parts[1]
+			}
+			if len(parts) > 2 {
+				perms = parts[2]
+			}
+		}
+		if !strings.HasPrefix(host, "/dev/") {
+			p.warn("services.%s.devices %q", svc, host)
+			continue
+		}
+		obj := Object{{"hostPath", host}}
+		if container != "" && container != host {
+			obj = append(obj, Field{"containerPath", container})
+		}
+		if perms != "" && perms != "rwm" {
+			obj = append(obj, Field{"permissions", perms})
+		}
+		out = append(out, obj)
+	}
+	return out
+}
+
+func (p *Project) healthcheck(svc string, m map[string]any) Object {
+	if m == nil {
+		return nil
+	}
+	if isTrue(m["disable"]) {
+		p.warn("services.%s.healthcheck.disable (the image's health check stays)", svc)
+		return nil
+	}
+	var test Listing
+	switch t := m["test"].(type) {
+	case string:
+		test = Listing{"CMD-SHELL", t}
+	case []any:
+		test = toListing(asStrings(t))
+	}
+	if len(test) == 0 {
+		p.warn("services.%s.healthcheck without test", svc)
+		return nil
+	}
+	if test[0] == "NONE" {
+		p.warn("services.%s.healthcheck test NONE (the image's health check stays)", svc)
+		return nil
+	}
+	obj := Object{{"test", test}}
+	for _, kv := range [][2]string{
+		{"interval", "interval"}, {"timeout", "timeout"},
+		{"start_period", "startPeriod"}, {"start_interval", "startInterval"},
+	} {
+		if v := str(m[kv[0]]); v != "" {
+			if _, err := time.ParseDuration(v); err != nil {
+				p.warn("services.%s.healthcheck.%s %q", svc, kv[0], v)
+				continue
+			}
+			obj = append(obj, Field{kv[1], v})
+		}
+	}
+	if r := m["retries"]; r != nil {
+		if n, err := strconv.Atoi(str(r)); err == nil {
+			obj = append(obj, Field{"retries", n})
+		}
+	}
+	for _, k := range sortedKeys(m) {
+		switch k {
+		case "test", "interval", "timeout", "start_period", "start_interval", "retries", "disable":
+		default:
+			p.warn("services.%s.healthcheck.%s", svc, k)
+		}
+	}
+	return obj
+}
+
+func (p *Project) serviceSecrets(svc string, v any) Listing {
+	var out Listing
+	for _, e := range asList(v) {
+		source, target := str(e), ""
+		if m := asMap(e); m != nil {
+			source, target = str(m["source"]), str(m["target"])
+			for _, k := range sortedKeys(m) {
+				if k != "source" && k != "target" {
+					p.warn("services.%s.secrets.%s.%s", svc, source, k)
+				}
+			}
+		}
+		file, ok := p.secrets[source]
+		if !ok {
+			p.warn("services.%s.secrets %s (not a file secret)", svc, source)
+			continue
+		}
+		if target == "" {
+			target = source
+		}
+		if !strings.HasPrefix(target, "/") {
+			target = "/run/secrets/" + target
+		}
+		out = append(out, Object{{"source", source}, {"target", target}, {"file", file}})
+	}
+	return out
+}
+
+func toListing(l []string) Listing {
+	out := make(Listing, len(l))
+	for i, s := range l {
+		out[i] = s
+	}
+	return out
+}
+
+func asMapOr(v any) map[string]any {
+	if m := asMap(v); m != nil {
+		return m
+	}
+	return map[string]any{}
+}

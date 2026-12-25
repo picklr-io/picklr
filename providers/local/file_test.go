@@ -156,3 +156,29 @@ func TestLocalFileSource(t *testing.T) {
 	_, err = p.Apply(ctx, &pb.ApplyRequest{Type: "local_file", DesiredConfigJson: cfg})
 	assert.ErrorContains(t, err, "source")
 }
+
+func TestLocalFileDirectoryMode(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	path := filepath.Join(root, "secrets", "keys", "id")
+	cfg, _ := json.Marshal(map[string]any{"path": path, "content": "k", "mode": 0o600, "directoryMode": 0o700})
+	_, err := New().Apply(ctx, &pb.ApplyRequest{Type: "local_file", DesiredConfigJson: cfg})
+	require.NoError(t, err)
+	for _, d := range []string{filepath.Join(root, "secrets"), filepath.Join(root, "secrets", "keys")} {
+		info, err := os.Stat(d)
+		require.NoError(t, err)
+		assert.Equal(t, os.FileMode(0o700), info.Mode().Perm(), d)
+	}
+	rootInfo, _ := os.Stat(root)
+	before := rootInfo.Mode().Perm()
+
+	// Default 0755, and existing directories are left alone.
+	other := filepath.Join(root, "pub", "f")
+	cfg, _ = json.Marshal(map[string]any{"path": other, "content": "x", "mode": 0o644})
+	_, err = New().Apply(ctx, &pb.ApplyRequest{Type: "local_file", DesiredConfigJson: cfg})
+	require.NoError(t, err)
+	info, _ := os.Stat(filepath.Dir(other))
+	assert.Equal(t, os.FileMode(0o755), info.Mode().Perm())
+	rootInfo, _ = os.Stat(root)
+	assert.Equal(t, before, rootInfo.Mode().Perm())
+}

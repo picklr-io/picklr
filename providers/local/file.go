@@ -22,6 +22,7 @@ type FileConfig struct {
 	ContentBase64 string `json:"contentBase64"`
 	Source        string `json:"source"`
 	Mode          int64  `json:"mode"`
+	DirectoryMode int64  `json:"directoryMode"`
 }
 
 // FileState records what was written.
@@ -79,6 +80,13 @@ func sourceChanged(desiredJSON, priorStateJSON []byte) (bool, error) {
 	return digest(data) != prior.SHA256, nil
 }
 
+func (c FileConfig) dirPerm() fs.FileMode {
+	if c.DirectoryMode == 0 {
+		return 0o755
+	}
+	return fs.FileMode(c.DirectoryMode) & fs.ModePerm
+}
+
 func digest(b []byte) string {
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
@@ -105,7 +113,7 @@ func applyFile(req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", desired.Path, err)
 	}
-	if err := writeFile(desired.Path, data, desired.perm()); err != nil {
+	if err := writeFile(desired.Path, data, desired.perm(), desired.dirPerm()); err != nil {
 		return nil, err
 	}
 	state, _ := json.Marshal(fileState(desired.Path, data))
@@ -117,10 +125,10 @@ func fileState(path string, data []byte) FileState {
 }
 
 // writeFile writes data to path atomically (a temporary file renamed over
-// it), creating missing directories, and sets its mode.
-func writeFile(path string, data []byte, perm fs.FileMode) error {
+// it), creating missing directories with dirPerm, and sets its mode.
+func writeFile(path string, data []byte, perm, dirPerm fs.FileMode) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := mkdirAll(dir, dirPerm); err != nil {
 		return fmt.Errorf("creating %s: %w", dir, err)
 	}
 	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".tmp-*")
@@ -142,6 +150,26 @@ func writeFile(path string, data []byte, perm fs.FileMode) error {
 		return fmt.Errorf("writing %s: %w", path, err)
 	}
 	return nil
+}
+
+// mkdirAll creates dir and its missing parents with exactly perm (MkdirAll
+// alone would apply the umask), leaving existing directories alone.
+func mkdirAll(dir string, perm fs.FileMode) error {
+	if _, err := os.Stat(dir); err == nil {
+		return nil
+	}
+	if parent := filepath.Dir(dir); parent != dir {
+		if err := mkdirAll(parent, perm); err != nil {
+			return err
+		}
+	}
+	if err := os.Mkdir(dir, perm); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return nil
+		}
+		return err
+	}
+	return os.Chmod(dir, perm)
 }
 
 // readFile reports a deleted file as missing, and a file whose content or

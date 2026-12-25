@@ -37,6 +37,15 @@ providers: Mapping<String, Mapping<String, Any>> = new {
   when (docker != null && (docker.host != null || docker.certPath != null || docker.apiVersion != null)) {
     ["docker"] = dockerSettings(docker.host, docker.certPath, docker.apiVersion)
   }
+  when (docker != null && docker.providerAliases != null) {
+    for (alias, s in docker.providerAliases) {
+      ["docker.\(alias)"] = dockerSettings(
+        s.host ?? docker.host,
+        s.certPath ?? docker.certPath,
+        s.apiVersion ?? docker.apiVersion
+      )
+    }
+  }
   when (aws != null) {
     ["aws"] = awsSettings(aws.region, aws.profile, aws.endpoint, aws.accessKey, aws.secretKey, aws.sharedCredentialsFile)
     when (aws.providerAliases != null) {

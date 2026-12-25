@@ -6,6 +6,19 @@ import "Image.pkl" as ImageModule
 import "Network.pkl" as NetworkModule
 import "Volume.pkl" as VolumeModule
 
+/// Another configuration of the Docker provider (see `Config.providerAliases`).
+/// Unset settings come from the provider's own.
+class Alias {
+  /// The Docker daemon, e.g. "tcp://build-host:2376".
+  host: String?
+
+  /// A directory holding ca.pem, cert.pem and key.pem.
+  certPath: String?
+
+  /// The Docker API version to use.
+  apiVersion: String?
+}
+
 class Config {
   /// The Docker daemon to manage, e.g. "unix:///var/run/docker.sock" or
   /// "tcp://build-host:2376". Unset uses DOCKER_HOST, else the local daemon.
@@ -18,6 +31,12 @@ class Config {
   /// The Docker API version to use, e.g. "1.45". Unset uses DOCKER_API_VERSION,
   /// else the version the daemon offers.
   apiVersion: String?
+
+  /// More configurations of the Docker provider, by alias, for resources on
+  /// other daemons. A resource picks one with `providerAlias`. Settings an
+  /// alias leaves unset come from the ones above, e.g.
+  /// `providerAliases { ["build"] { host = "tcp://build-host:2376" } }`.
+  providerAliases: Mapping<String(!contains(".")), Alias>?
 
   containers: Mapping<String, ContainerModule.Container> = new {}
   networks: Mapping<String, NetworkModule.Network> = new {}

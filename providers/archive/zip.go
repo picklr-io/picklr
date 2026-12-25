@@ -1,8 +1,10 @@
 package archive
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"crypto/md5"
 	"crypto/sha256"
 	"encoding/base64"
@@ -20,6 +22,7 @@ import (
 // FileConfig is an archive_file's configuration.
 type FileConfig struct {
 	OutputPath string            `json:"outputPath"`
+	Type       string            `json:"type"`
 	Sources    map[string]string `json:"sources"`
 	Files      map[string]string `json:"files"`
 	SourceDir  string            `json:"sourceDir"`
@@ -181,8 +184,57 @@ func sourcesHash(entries map[string]entry) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// build writes the entries into a zip, in name order with fixed timestamps.
-func build(entries map[string]entry) ([]byte, error) {
+// build writes the entries as an archive of the given type ("zip", the
+// default, or "tar.gz").
+func build(kind string, entries map[string]entry) ([]byte, error) {
+	switch kind {
+	case "", "zip":
+		return buildZip(entries)
+	case "tar.gz":
+		return buildTarGz(entries)
+	}
+	return nil, fmt.Errorf("unknown archive type %q (want zip or tar.gz)", kind)
+}
+
+// buildTarGz writes the entries into a gzipped tar, in name order with
+// fixed timestamps, no owners and no gzip name or time, so the same
+// entries always give the same bytes.
+func buildTarGz(entries map[string]entry) ([]byte, error) {
+	var buf bytes.Buffer
+	gz, err := gzip.NewWriterLevel(&buf, gzip.BestCompression)
+	if err != nil {
+		return nil, err
+	}
+	tw := tar.NewWriter(gz)
+	for _, name := range sortedNames(entries) {
+		e := entries[name]
+		hdr := &tar.Header{
+			Typeflag: tar.TypeReg,
+			Name:     name,
+			Mode:     int64(e.mode),
+			Size:     int64(len(e.data)),
+			ModTime:  modified,
+			Format:   tar.FormatPAX,
+		}
+		if err := tw.WriteHeader(hdr); err != nil {
+			return nil, err
+		}
+		if _, err := tw.Write(e.data); err != nil {
+			return nil, err
+		}
+	}
+	if err := tw.Close(); err != nil {
+		return nil, err
+	}
+	if err := gz.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// buildZip writes the entries into a zip, in name order with fixed
+// timestamps.
+func buildZip(entries map[string]entry) ([]byte, error) {
 	var buf bytes.Buffer
 	w := zip.NewWriter(&buf)
 	for _, name := range sortedNames(entries) {

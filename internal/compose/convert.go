@@ -55,16 +55,22 @@ var projectNameRe = regexp.MustCompile(`[^a-z0-9_-]+`)
 
 // LoadFile reads and converts a Compose file.
 func LoadFile(path string, opts Options) (*Project, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
+	return LoadFiles([]string{path}, opts)
+}
+
+// LoadFiles reads Compose files, merges them in order as Compose does (later
+// files override earlier ones) and converts the result. The .env file and
+// the default project name come from the first file's directory.
+func LoadFiles(paths []string, opts Options) (*Project, error) {
+	if len(paths) == 0 {
+		return nil, fmt.Errorf("no compose file")
 	}
-	dotenv, err := LoadDotEnv(filepath.Join(filepath.Dir(path), ".env"))
+	dotenv, err := LoadDotEnv(filepath.Join(filepath.Dir(paths[0]), ".env"))
 	if err != nil {
 		return nil, fmt.Errorf("reading .env: %w", err)
 	}
 	if opts.Project == "" {
-		abs, _ := filepath.Abs(path)
+		abs, _ := filepath.Abs(paths[0])
 		opts.Project = filepath.Base(filepath.Dir(abs))
 	}
 	lookup := func(name string) (string, bool) {
@@ -74,18 +80,43 @@ func LoadFile(path string, opts Options) (*Project, error) {
 		v, ok := dotenv[name]
 		return v, ok
 	}
-	return Convert(data, opts.Project, lookup)
+	missing := map[string]bool{}
+	var docs []map[string]any
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		doc, err := parseDoc(data, lookup, missing)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+		docs = append(docs, doc)
+	}
+	return convertDoc(mergeDocs(docs), opts.Project, missing)
+}
+
+func parseDoc(data []byte, lookup func(string) (string, bool), missing map[string]bool) (map[string]any, error) {
+	var doc map[string]any
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return nil, fmt.Errorf("parsing compose file: %w", err)
+	}
+	interpolateAll(doc, lookup, missing)
+	return doc, nil
 }
 
 // Convert converts Compose YAML. defaultProject is used when the file has no
 // `name`.
 func Convert(data []byte, defaultProject string, lookup func(string) (string, bool)) (*Project, error) {
-	var doc map[string]any
-	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return nil, fmt.Errorf("parsing compose file: %w", err)
-	}
 	missing := map[string]bool{}
-	interpolateAll(doc, lookup, missing)
+	doc, err := parseDoc(data, lookup, missing)
+	if err != nil {
+		return nil, err
+	}
+	return convertDoc(doc, defaultProject, missing)
+}
+
+func convertDoc(doc map[string]any, defaultProject string, missing map[string]bool) (*Project, error) {
 	name := str(doc["name"])
 	if name == "" {
 		name = defaultProject

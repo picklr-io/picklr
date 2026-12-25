@@ -2,6 +2,7 @@ module picklr.Config
 
 import "aws/Provider.pkl"
 import "docker/Docker.pkl"
+import "dns/Dns.pkl"
 import "Resource.pkl"
 import "Backend.pkl"
 
@@ -11,6 +12,9 @@ hidden docker: Docker.Config?
 
 // AWS provider configuration
 hidden aws: Provider.Config?
+
+/// DNS provider settings, e.g. `dns { server = "10.0.0.2:53" }`.
+hidden dns: Dns.Config?
 
 /// The Picklr versions this configuration works with, e.g. ">= 0.39.0, < 1.0.0":
 /// comma-separated conditions using =, !=, >, >=, <, <= or ~> ("~> 0.39" allows
@@ -46,6 +50,9 @@ providers: Mapping<String, Mapping<String, Any>> = new {
         s.registryAuth ?? docker.registryAuth
       )
     }
+  }
+  when (dns != null && dns.server != null) {
+    ["dns"] { ["server"] = dns.server }
   }
   when (aws != null) {
     ["aws"] = awsSettings(aws.region, aws.profile, aws.endpoint, aws.accessKey, aws.secretKey, aws.sharedCredentialsFile)

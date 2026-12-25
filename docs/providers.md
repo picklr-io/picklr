@@ -1773,8 +1773,17 @@ aws {
 ## DNS Provider
 
 The dns provider looks up DNS records while planning, through data sources
-in `picklr:/dns/Dns.pkl`. It needs no settings and asks the system
-resolver. Results are sorted, so an unchanged record set reads the same
+in `picklr:/dns/Dns.pkl`. It asks the system resolver unless the `dns`
+block names a server (host:port; UDP, then TCP for a truncated answer),
+which makes lookups reproducible, e.g. against a split-horizon resolver:
+
+```pkl
+dns { server = "10.0.0.2:53" }
+```
+
+Another configuration of the provider takes its settings from `providers`,
+e.g. `providers { ["dns.public"] { ["server"] = "1.1.1.1:53" } }` with
+`providerAlias = "public"` on a data source. Results are sorted, so an unchanged record set reads the same
 every time; a name that doesn't exist fails the plan.
 
 ### dns_a_record_data and dns_aaaa_record_data

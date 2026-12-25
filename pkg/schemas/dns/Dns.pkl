@@ -2,6 +2,14 @@ module picklr.dns.Dns
 
 import "../Resource.pkl" as Core
 
+/// The dns provider's settings: Config.pkl's `dns` block.
+class Config {
+  /// The DNS server to ask, as host:port (e.g. "10.0.0.2:53" or
+  /// "[2001:db8::53]:53"), over UDP and, for a truncated answer, TCP.
+  /// Unset asks the system resolver.
+  server: String(contains(":"))?
+}
+
 /// A DNS lookup made while planning. Add one to `data`; reference its
 /// attributes with `output()`. Results are sorted, so a record set that
 /// hasn't changed reads the same every time.

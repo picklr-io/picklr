@@ -78,6 +78,8 @@ The project name is `--project-name`, else the file's top-level `name`, else the
 | `volumes_from` | `volumesFrom` (a service becomes the name of its container, which the container depends on; `container:<name>` stays the name) |
 | `pid`, `ipc`, `userns_mode`, `cgroup_parent`, `runtime` | `pidMode`, `ipcMode`, `usernsMode`, `cgroupParent`, `runtime` (`service:` as for `network_mode`) |
 | `restart` | `restart` (Docker's retry count in `on-failure:N` is dropped, with a warning) |
+| `deploy.restart_policy` | `restart`, when `restart` isn't set: condition `any` (the default) is `always`, `on-failure` is `on-failure`, `none` is `no`; `max_attempts`, `delay` and `window` are reported |
+| `platform`, `domainname` | `platform`, `domainname` |
 | `labels` | `labels` |
 | `depends_on` | `dependsOn`. With `condition: service_healthy` the dependency gets `wait = true`, so apply creates the dependent only once it is healthy. With `service_completed_successfully` it gets `mustRun = false`, since it is meant to exit, but Picklr doesn't wait for it to finish (reported). A `required: false` dependency on a service no active profile enables isn't reported |
 | `hostname`, `working_dir`, `user`, `mac_address` | `hostname`, `workingDir`, `user`, `macAddress` |

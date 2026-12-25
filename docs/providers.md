@@ -719,7 +719,8 @@ container sharing the stack of one that has since been replaced is drift too.
 ### Entrypoint, hostname and DNS
 
 `entrypoint` replaces the image's entrypoint (`command` then becomes its
-arguments). `hostname` sets the container's hostname, `dns` and `dnsSearch`
+arguments). `hostname` sets the container's hostname and `domainname` its
+domain name, `dns` and `dnsSearch`
 its resolvers and search domains, and `extraHosts` adds `/etc/hosts` entries
 (an address, or `"host-gateway"` for the host):
 
@@ -739,8 +740,18 @@ docker {
 }
 ```
 
-Refresh treats a different entrypoint, hostname or DNS server, a missing
-search domain, or a changed extra host as drift.
+Refresh treats a different entrypoint, hostname, domain name or DNS server, a
+missing search domain, or a changed extra host as drift.
+
+### Platform
+
+`platform = "linux/arm64"` (os/arch, optionally with a variant such as
+`linux/arm/v7`) creates the container for that platform, pulling that variant
+of a multi-platform image when the local image is for another one. Running an
+architecture other than the host's needs emulation (QEMU/binfmt) on the
+Docker host. Refresh reads the platform from the container's image (a
+platform without a variant matches any variant), and changing it replaces the
+container.
 
 ### Container mounts
 

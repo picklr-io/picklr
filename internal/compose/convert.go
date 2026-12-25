@@ -407,7 +407,11 @@ func (p *Project) convertService(svc string, m map[string]any) {
 	}
 
 	use("restart")
-	if r := str(m["restart"]); r != "" && r != "no" {
+	r := str(m["restart"])
+	if r == "" {
+		r = p.restartPolicy(svc, asMap(asMap(m["deploy"])["restart_policy"]))
+	}
+	if r != "" && r != "no" {
 		if base, _, ok := strings.Cut(r, ":"); ok {
 			p.warn("services.%s.restart retry count (%s)", svc, r)
 			r = base
@@ -545,6 +549,31 @@ func (p *Project) dependencyConditions(services map[string]any) {
 				p.warn("services.%s waits for %s to complete; Picklr creates %s first but doesn't wait for it to exit", svc, dep, dep)
 			}
 		}
+	}
+}
+
+// restartPolicy converts deploy.restart_policy, which Compose applies when
+// restart is unset: condition any (the default) is "always", on-failure is
+// "on-failure" and none is "no". Its retry settings have no equivalent.
+func (p *Project) restartPolicy(svc string, m map[string]any) string {
+	if m == nil {
+		return ""
+	}
+	for _, k := range sortedKeys(m) {
+		if k != "condition" {
+			p.warn("services.%s.deploy.restart_policy.%s", svc, k)
+		}
+	}
+	switch c := str(m["condition"]); c {
+	case "", "any":
+		return "always"
+	case "on-failure":
+		return "on-failure"
+	case "none":
+		return "no"
+	default:
+		p.warn("services.%s.deploy.restart_policy.condition %q", svc, c)
+		return ""
 	}
 }
 

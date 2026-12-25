@@ -52,6 +52,14 @@ class Container extends Core.Resource {
   /// The container's hostname.
   hidden hostname: String?
 
+  /// The container's DNS domain name.
+  hidden domainname: String(!isEmpty)?
+
+  /// Create the container for this platform, e.g. "linux/arm64" (pulling
+  /// that variant of the image if it isn't present; running another
+  /// architecture needs emulation on the host).
+  hidden platform: String(matches(Regex("[a-z0-9]+/[a-z0-9_]+(/[a-z0-9]+)?")))?
+
   /// The signal sent to stop the container, e.g. "SIGQUIT" (the image's
   /// STOPSIGNAL, else SIGTERM, by default).
   hidden stopSignal: String(matches(Regex("SIG[A-Z0-9+-]+|[0-9]+")))?
@@ -250,6 +258,8 @@ class Container extends Core.Resource {
     when (macAddress != null) { ["macAddress"] = macAddress.toLowerCase() }
     when (entrypoint != null) { ["entrypoint"] = entrypoint }
     when (hostname != null) { ["hostname"] = hostname }
+    when (domainname != null) { ["domainname"] = domainname }
+    when (platform != null) { ["platform"] = platform }
     when (stopSignal != null) { ["stopSignal"] = stopSignal }
     when (stopTimeout != null) { ["stopTimeout"] = stopTimeout.toUnit("s").value.toInt() }
     when (init) { ["init"] = true }

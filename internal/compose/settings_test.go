@@ -184,3 +184,29 @@ services:
 	}
 	assert.ElementsMatch(t, []string{`services.bad.oom_score_adj "2000"`, `services.bad.mem_swappiness "101"`}, p.Warnings)
 }
+
+func TestConvert_PlatformAndRestartPolicy(t *testing.T) {
+	p, out := convert(t, `
+services:
+  a: {image: alpine, platform: linux/arm64, domainname: corp.example, deploy: {restart_policy: {condition: on-failure, max_attempts: 3}}}
+  b: {image: alpine, deploy: {restart_policy: {}}}
+  c: {image: alpine, restart: unless-stopped, deploy: {restart_policy: {condition: none}}}
+  d: {image: alpine, deploy: {restart_policy: {condition: none}}}
+`, nil)
+	section := func(name, next string) string {
+		i := strings.Index(out, `["myapp-`+name+`-1"]`)
+		j := len(out)
+		if next != "" {
+			j = strings.Index(out, `["myapp-`+next+`-1"]`)
+		}
+		return out[i:j]
+	}
+	a := section("a", "b")
+	assert.Contains(t, a, `platform = "linux/arm64"`)
+	assert.Contains(t, a, `domainname = "corp.example"`)
+	assert.Contains(t, a, `restart = "on-failure"`)
+	assert.Contains(t, section("b", "c"), `restart = "always"`, "any is the default condition")
+	assert.Contains(t, section("c", "d"), `restart = "unless-stopped"`, "restart wins")
+	assert.NotContains(t, section("d", ""), "restart =")
+	assert.Equal(t, []string{"services.a.deploy.restart_policy.max_attempts"}, p.Warnings)
+}

@@ -202,6 +202,9 @@ func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadRespo
 					return nil, err
 				}
 				live := liveContainer(res.Container)
+				if recordsPlatform(req.CurrentInputsJson) {
+					p.livePlatform(ctx, live, res.Container.Image)
+				}
 				p.resolveContainerModes(ctx, live)
 				return live, nil
 			}
@@ -492,17 +495,32 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		return &pb.ApplyResponse{NewStateJson: req.PriorStateJson}, nil
 	}
 
-	// Like `docker run`, pull the image only when it isn't present locally
-	// (manage updates with a docker_image resource).
-	if _, err := p.client.ImageInspect(ctx, desired.Image); err != nil {
-		if !cerrdefs.IsNotFound(err) {
-			return nil, fmt.Errorf("failed to inspect image %s: %w", desired.Image, err)
+	var platform *ocispec.Platform
+	if desired.Platform != "" {
+		pl, err := parsePlatform(desired.Platform)
+		if err != nil {
+			return nil, err
 		}
+		platform = &pl
+	}
+
+	// Like `docker run`, pull the image only when it isn't present locally
+	// (for the configured platform; manage updates with a docker_image
+	// resource).
+	img, err := p.client.ImageInspect(ctx, desired.Image)
+	if err != nil && !cerrdefs.IsNotFound(err) {
+		return nil, fmt.Errorf("failed to inspect image %s: %w", desired.Image, err)
+	}
+	if err != nil || (platform != nil && !samePlatform(*platform, img.Os, img.Architecture, img.Variant)) {
 		auth, err := p.registryAuth(desired.Image)
 		if err != nil {
 			return nil, fmt.Errorf("failed to encode registry credentials: %w", err)
 		}
-		reader, err := p.client.ImagePull(ctx, desired.Image, client.ImagePullOptions{RegistryAuth: auth})
+		var platforms []ocispec.Platform
+		if platform != nil {
+			platforms = []ocispec.Platform{*platform}
+		}
+		reader, err := p.client.ImagePull(ctx, desired.Image, client.ImagePullOptions{RegistryAuth: auth, Platforms: platforms})
 		if err != nil {
 			return nil, fmt.Errorf("failed to pull image %s: %w", desired.Image, err)
 		}
@@ -613,6 +631,7 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		User:         desired.User,
 		Entrypoint:   desired.Entrypoint,
 		Hostname:     desired.Hostname,
+		Domainname:   desired.Domainname,
 		StopSignal:   desired.StopSignal,
 		StopTimeout:  desired.StopTimeout,
 		Tty:          desired.Tty,
@@ -645,6 +664,7 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		HostConfig:       hostConfig,
 		NetworkingConfig: endpoint,
 		Name:             desired.Name,
+		Platform:         platform,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create container: %w", err)
@@ -823,6 +843,8 @@ type ContainerConfig struct {
 	OomScoreAdj  *int                    `json:"oomScoreAdj"`
 	OomKillOff   bool                    `json:"oomKillDisable"`
 	Swappiness   *int64                  `json:"memorySwappiness"`
+	Platform     string                  `json:"platform"`
+	Domainname   string                  `json:"domainname"`
 	CpusetCpus   string                  `json:"cpusetCpus"`
 	GroupAdd     []string                `json:"groupAdd"`
 	PidMode      string                  `json:"pidMode"`

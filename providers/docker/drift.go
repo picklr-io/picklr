@@ -21,6 +21,7 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["user"] = cfg.User
 		live["entrypoint"] = []string(cfg.Entrypoint)
 		live["hostname"] = cfg.Hostname
+		live["domainname"] = cfg.Domainname
 		live["tty"] = cfg.Tty
 		live["healthcheck"] = liveHealthcheck(cfg.Healthcheck)
 		live["stdinOpen"] = cfg.OpenStdin
@@ -177,6 +178,8 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 				continue
 			}
 			inputs[k] = v
+		case "platform":
+			inputs[k] = matchPlatform(recorded, v)
 		case "blkioWeight":
 			// Docker discards the weight (with a warning) where the kernel
 			// doesn't support IO weights, and an update can't set it to 0,

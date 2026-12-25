@@ -133,6 +133,11 @@ class Container extends Core.Resource {
   /// file it uses: ["config"] = read("app.conf").text.sha256.
   hidden triggers: Mapping<String, String>?
 
+  /// Files copied into the container after it is created and before it
+  /// starts, e.g. a configuration file without a bind mount. A change
+  /// replaces the container.
+  hidden uploads: Listing<Upload>(isDistinctBy((it) -> it.path))?
+
   /// OCI annotations, passed to the runtime (non-identifying metadata).
   hidden annotations: Mapping<String(!isEmpty), String>?
 
@@ -421,6 +426,7 @@ class Container extends Core.Resource {
     ["secrets"] = if (secrets != null) new Listing { for (s in secrets) { s.toMap() } } else null
     when (annotations != null) { ["annotations"] = annotations }
     when (triggers != null) { ["triggers"] = triggers }
+    when (uploads != null) { ["uploads"] = new Listing { for (u in uploads) { u.toMap() } } }
     when (gpus != null) { ["gpus"] = new Listing { for (g in gpus) { g.toMap() } } }
     when (postStart != null) { ["postStart"] = new Listing { for (h in postStart) { h.toMap() } } }
     when (preStop != null) { ["preStop"] = new Listing { for (h in preStop) { h.toMap() } } }
@@ -460,6 +466,35 @@ class GpuRequest {
     when (driver != null) { ["driver"] = driver }
     ["capabilities"] = capabilities
     when (options != null) { ["options"] = options }
+  }
+}
+
+/// A file copied into a container. Give exactly one of `content`,
+/// `contentBase64` or `source`.
+class Upload {
+  /// Where the file goes in the container (missing directories are created).
+  path: String(startsWith("/"), !endsWith("/"))
+
+  /// The file's text.
+  content: String?
+
+  /// The file's bytes, base64-encoded, for binary files.
+  contentBase64: String(content == null)?
+
+  /// A file on the Docker host to copy, relative paths (./, ../) resolved
+  /// against the directory Picklr runs in. Pkl's read("file").text in
+  /// `content` instead also replaces the container when the file changes.
+  source: String(content == null && contentBase64 == null)?
+
+  /// Permission bits, e.g. 0o755 for a script.
+  mode: Int(isBetween(0, 0o7777)) = 0o644
+
+  function toMap(): Mapping<String, Any> = new {
+    ["path"] = path
+    when (content != null) { ["content"] = content }
+    when (contentBase64 != null) { ["contentBase64"] = contentBase64 }
+    when (source != null) { ["source"] = source }
+    when (mode != 0o644) { ["mode"] = mode }
   }
 }
 

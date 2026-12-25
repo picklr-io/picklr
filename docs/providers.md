@@ -1790,6 +1790,27 @@ data { api }
 outputs { ["api_ip"] = api.output("addrs[0]") }
 ```
 
+### TXT, CNAME, MX, NS and SRV lookups
+
+| Class | Type | Attributes |
+|-------|------|------------|
+| `Dns.TxtRecordSet` | `dns_txt_record_set_data` | `records` (sorted) |
+| `Dns.CnameRecord` | `dns_cname_record_data` | `cname` (with a trailing dot; the name itself when it has no CNAME) |
+| `Dns.MxRecordSet` | `dns_mx_record_set_data` | `mx`: `preference` and `exchange`, by preference |
+| `Dns.NsRecordSet` | `dns_ns_record_set_data` | `nameservers` (sorted) |
+| `Dns.SrvRecordSet` | `dns_srv_record_set_data` | `name`, and `srv`: `priority`, `weight`, `port`, `target`, by priority then highest weight |
+
+All but `SrvRecordSet` take `host`; `SrvRecordSet` takes `service`, `proto`
+and `domain` (without underscores) and looks up
+`_<service>._<proto>.<domain>`.
+
+```pkl
+local mail = new Dns.MxRecordSet { name = "mail"; host = "example.com" }
+local sip = new Dns.SrvRecordSet { name = "sip"; service = "sip"; proto = "tcp"; domain = "example.com" }
+data { mail; sip }
+outputs { ["primary_mx"] = mail.output("mx[0].exchange") }
+```
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

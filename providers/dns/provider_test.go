@@ -58,3 +58,7 @@ func TestLookupErrors(t *testing.T) {
 func TestSystemResolverLocalhost(t *testing.T) {
 	assert.Contains(t, read(t, New(), "dns_a_record_data", map[string]string{"host": "localhost"})["addrs"], "127.0.0.1")
 }
+
+func readReq(typ, cfg string) *pb.ReadDataRequest {
+	return &pb.ReadDataRequest{Type: typ, ConfigJson: []byte(cfg)}
+}

@@ -1392,6 +1392,31 @@ resources {
 Rotation happens when Picklr plans, so run plans on a schedule (e.g. in CI)
 for it to happen on time.
 
+### time_sleep
+
+`Sleep` waits `createDuration` when it is created and `destroyDuration`
+before it is destroyed, for APIs that need time between dependent changes.
+Resources that depend on it are created after the wait, and what it depends
+on is destroyed after the destroy wait. Changing the durations updates it in
+place without waiting. A wait cut short (by a second interrupt or the
+resource's apply `timeout`) fails without a retry.
+
+```pkl
+resources {
+  new IAM.Role { name = "app" /* ... */ }
+  new Time.Sleep {
+    name = "role-propagation"
+    createDuration = 10.s
+    dependsOn { "aws:IAM.Role.app" }
+  }
+  new Lambda.Function {
+    name = "app"
+    // ...
+    dependsOn { "time_sleep.role-propagation" }
+  }
+}
+```
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

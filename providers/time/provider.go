@@ -34,6 +34,7 @@ func (p *Provider) Configure(ctx context.Context, req *pb.ConfigureRequest) (*pb
 // resource.
 var inPlace = map[string]map[string]bool{
 	"time_rotating": rotationSettings,
+	"time_sleep":    sleepSettings,
 }
 
 func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanResponse, error) {
@@ -62,6 +63,9 @@ func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanRespo
 
 func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
 	if req.DesiredConfigJson == nil {
+		if _, err := p.Delete(ctx, &pb.DeleteRequest{Type: req.Type, CurrentStateJson: req.PriorStateJson}); err != nil {
+			return nil, err
+		}
 		return &pb.ApplyResponse{}, nil
 	}
 	var state any
@@ -71,6 +75,8 @@ func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyRe
 		state, err = p.applyStatic(req.DesiredConfigJson)
 	case "time_rotating":
 		state, err = p.applyRotating(req.DesiredConfigJson, req.PriorStateJson)
+	case "time_sleep":
+		state, err = p.applySleep(ctx, req.DesiredConfigJson, req.PriorStateJson)
 	default:
 		return nil, fmt.Errorf("unknown resource type: %s", req.Type)
 	}
@@ -84,8 +90,14 @@ func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyRe
 	return &pb.ApplyResponse{NewStateJson: b}, nil
 }
 
-// Delete forgets the resource: nothing exists outside state.
+// Delete forgets the resource (nothing exists outside state), after a
+// time_sleep's destroy wait.
 func (p *Provider) Delete(ctx context.Context, req *pb.DeleteRequest) (*pb.DeleteResponse, error) {
+	if req.Type == "time_sleep" && len(req.CurrentStateJson) > 0 {
+		if err := p.destroySleep(ctx, req.CurrentStateJson); err != nil {
+			return nil, fmt.Errorf("time_sleep: %w", err)
+		}
+	}
 	return &pb.DeleteResponse{}, nil
 }
 

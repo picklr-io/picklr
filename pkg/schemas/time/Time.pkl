@@ -64,3 +64,25 @@ class Rotating extends Value {
     when (rotationRfc3339 != null) { ["rotationRfc3339"] = rotationRfc3339 }
   }
 }
+
+/// A wait, for APIs that need time between dependent changes: resources
+/// that depend on it (with `dependsOn` or a reference) are created
+/// `createDuration` after what it depends on, and what it depends on is
+/// destroyed `destroyDuration` after its dependents.
+///
+/// Changing the durations updates it in place without waiting. Attributes:
+/// `create_duration`, `destroy_duration`.
+class Sleep extends Value {
+  resourceType = "time_sleep"
+
+  /// How long to wait when it is created.
+  createDuration: Duration(isPositive)?
+
+  /// How long to wait before it is destroyed.
+  destroyDuration: Duration(isPositive)?
+
+  hidden settings = new {
+    when (createDuration != null) { ["createDuration"] = "\(createDuration.toUnit("ms").value.toInt())ms" }
+    when (destroyDuration != null) { ["destroyDuration"] = "\(destroyDuration.toUnit("ms").value.toInt())ms" }
+  }
+}

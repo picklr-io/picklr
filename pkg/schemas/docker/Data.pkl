@@ -43,3 +43,20 @@ class Volume extends Core.Data {
     ["volume"] = volume
   }
 }
+
+/// An image in its registry, by name and tag, read without pulling it (with
+/// the provider's registryAuth credentials).
+///
+/// Attributes: `digest`, `name_with_digest` (the repository with
+/// `@<digest>`, to pin a container's image) and `platforms`.
+class RegistryImage extends Core.Data {
+  provider = "docker"
+  resourceType = "docker_registry_image_data"
+
+  /// e.g. "nginx:1.27" or "registry.example.com/team/app:main".
+  image: String(!isEmpty)
+
+  properties = new {
+    ["name"] = image
+  }
+}

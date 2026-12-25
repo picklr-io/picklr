@@ -1,6 +1,7 @@
 package compose
 
 import (
+	"fmt"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -192,7 +193,7 @@ func (p *Project) convertSettings(svc string, m map[string]any, use func(...stri
 
 	// Resource limits: the service keys, or deploy.resources as Compose
 	// applies them outside Swarm.
-	use("mem_limit", "memswap_limit", "mem_reservation", "cpus", "cpu_shares", "pids_limit", "deploy",
+	use("mem_limit", "gpus", "memswap_limit", "mem_reservation", "cpus", "cpu_shares", "pids_limit", "deploy",
 		"cpu_period", "cpu_quota", "blkio_config")
 	limits, reservations := map[string]any{}, map[string]any{}
 	if deploy := asMap(m["deploy"]); deploy != nil {
@@ -214,11 +215,15 @@ func (p *Project) convertSettings(svc string, m map[string]any, use func(...stri
 			}
 		}
 		for _, k := range sortedKeys(reservations) {
-			if k != "memory" {
+			if k != "memory" && k != "devices" {
 				warn("deploy.resources.reservations.%s", k)
 			}
 		}
 	}
+	if g := p.gpus(svc, m["gpus"], reservations["devices"]); len(g) > 0 {
+		set("gpus", g)
+	}
+
 	first := func(vs ...any) any {
 		for _, v := range vs {
 			if v != nil {
@@ -667,4 +672,68 @@ func blkioDeviceLimits(key string, v any, warn func(string, ...any)) Mapping {
 		}
 	}
 	return out
+}
+
+// gpus converts gpus ("all" or a list of requests) and
+// deploy.resources.reservations.devices to GpuRequest objects.
+func (p *Project) gpus(svc string, gpus, devices any) Listing {
+	var out Listing
+	if str(gpus) == "all" {
+		out = append(out, Object{{"count", "all"}})
+	} else if list, ok := gpus.([]any); ok {
+		for i, e := range list {
+			if g, ok := p.gpuRequest(fmt.Sprintf("services.%s.gpus[%d]", svc, i), asMap(e)); ok {
+				out = append(out, g)
+			}
+		}
+	}
+	list, _ := devices.([]any)
+	for i, e := range list {
+		if g, ok := p.gpuRequest(fmt.Sprintf("services.%s.deploy.resources.reservations.devices[%d]", svc, i), asMap(e)); ok {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+func (p *Project) gpuRequest(where string, m map[string]any) (Object, bool) {
+	var g Object
+	switch c := str(m["count"]); {
+	case c == "all":
+		g = append(g, Field{"count", "all"})
+	case c != "":
+		n, err := strconv.Atoi(c)
+		if err != nil || n <= 0 {
+			p.warn("%s.count %q", where, c)
+			return nil, false
+		}
+		g = append(g, Field{"count", n})
+	}
+	if ids := asStrings(m["device_ids"]); len(ids) > 0 {
+		if m["count"] != nil {
+			p.warn("%s has both count and device_ids", where)
+			return nil, false
+		}
+		g = append(g, Field{"deviceIds", toListing(ids)})
+	}
+	if d := str(m["driver"]); d != "" {
+		g = append(g, Field{"driver", d})
+	}
+	if caps := asStrings(m["capabilities"]); len(caps) > 0 && !(len(caps) == 1 && caps[0] == "gpu") {
+		g = append(g, Field{"capabilities", toListing(caps)})
+	}
+	if o := keyValues(m["options"]); len(o) > 0 {
+		g = append(g, Field{"options", o})
+	}
+	for _, k := range sortedKeys(m) {
+		switch k {
+		case "count", "device_ids", "driver", "capabilities", "options":
+		default:
+			p.warn("%s.%s", where, k)
+		}
+	}
+	if g == nil {
+		g = Object{{"count", "all"}}
+	}
+	return g, true
 }

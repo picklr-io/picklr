@@ -1231,6 +1231,31 @@ resources {
 }
 ```
 
+### local_command
+
+`picklr:/local/Command.pkl` runs `command` (a program and its arguments; no
+shell, so write `"sh"; "-c"; "..."` for one) when the resource is created,
+with extra `environment` variables and an optional `workingDir`, stopping it
+after `runTimeout` (default 10 minutes). A non-zero exit fails the apply
+with the last lines of stderr; a failed command is never retried. State
+records `exit_code` and `stdout` (trimmed, the last 64 KiB), which other
+resources can reference. `destroyCommand` runs on destroy and before a
+replacement; changing it is an in-place update. Any other change, including
+`triggers`, replaces the resource and runs the command again.
+
+```pkl
+import "picklr:/local/Command.pkl"
+
+resources {
+  new Command.Command {
+    name = "migrate"
+    command { "./scripts/migrate.sh" }
+    environment { ["DATABASE_URL"] = "ptr://aws:RDS.Instance/db/endpoint" }
+    triggers { ["schema"] = read("schema.sql").text.sha256 }
+  }
+}
+```
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

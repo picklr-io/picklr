@@ -1,0 +1,44 @@
+module picklr.`local`.Command
+
+import "../Resource.pkl" as Core
+
+/// A command run on the machine Picklr runs on when the resource is
+/// created, for glue no provider covers. Add it to `resources`. Any change
+/// but `destroyCommand` replaces it, running it again: use `triggers` to
+/// rerun it when something it depends on changes.
+///
+/// Attributes: `exit_code`, `stdout` (trimmed, at most 64 KiB), e.g.
+/// ptr://local_command/<name>/stdout.
+class Command extends Core.Resource {
+  provider = "local"
+  resourceType = "local_command"
+
+  /// The program and its arguments (no shell: use "sh", "-c", "..." for
+  /// one).
+  command: Listing<String>(!isEmpty)
+
+  /// Extra environment variables, added to Picklr's own.
+  environment: Mapping<String, String>?
+
+  /// The directory to run it in, relative to the directory Picklr runs in.
+  workingDir: String?
+
+  /// A command run when the resource is destroyed (or replaced), with the
+  /// same environment and directory.
+  destroyCommand: Listing<String>(!isEmpty)?
+
+  /// Arbitrary values whose change runs the command again.
+  triggers: Mapping<String, String>?
+
+  /// How long the command may run before it is stopped and fails.
+  runTimeout: Duration = 10.min
+
+  properties = new {
+    ["command"] = command
+    when (environment != null) { ["environment"] = environment }
+    when (workingDir != null) { ["workingDir"] = workingDir }
+    when (destroyCommand != null) { ["destroyCommand"] = destroyCommand }
+    when (triggers != null) { ["triggers"] = triggers }
+    when (runTimeout != 10.min) { ["runTimeout"] = "\(runTimeout.toUnit("ms").value.toInt())ms" }
+  }
+}

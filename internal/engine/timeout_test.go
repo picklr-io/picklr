@@ -125,3 +125,13 @@ func TestRetryWithBackoff_ContextCancelled(t *testing.T) {
 
 	assert.Error(t, err)
 }
+
+type permanentErr struct{}
+
+func (permanentErr) Error() string   { return "command failed: i/o timeout" }
+func (permanentErr) Permanent() bool { return true }
+
+func TestIsTransientError_Permanent(t *testing.T) {
+	assert.False(t, IsTransientError(permanentErr{}))
+	assert.False(t, IsTransientError(fmt.Errorf("apply: %w", permanentErr{})), "wrapped")
+}

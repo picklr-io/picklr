@@ -3,6 +3,7 @@ package docker
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	cerrdefs "github.com/containerd/errdefs"
 	"github.com/moby/moby/client"
@@ -30,4 +31,50 @@ func (p *Provider) retag(ctx context.Context, image string, have, want []string)
 		}
 	}
 	return nil
+}
+
+// newTags returns the tags in want that aren't in have.
+func newTags(have, want []string) []string {
+	var out []string
+	for _, t := range want {
+		if !containsString(have, t) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// pushImage pushes each reference with the credentials for its registry and
+// returns the image's registry digest for its name (name@sha256:...), or ""
+// when the daemon reports none.
+func (p *Provider) pushImage(ctx context.Context, image string, refs []string) (string, error) {
+	for _, ref := range refs {
+		auth, err := p.registryAuth(ref)
+		if err != nil {
+			return "", fmt.Errorf("failed to encode registry credentials: %w", err)
+		}
+		resp, err := p.client.ImagePush(ctx, ref, client.ImagePushOptions{RegistryAuth: auth})
+		if err != nil {
+			return "", fmt.Errorf("failed to push %s: %w", ref, err)
+		}
+		err = readStream(resp)
+		resp.Close()
+		if err != nil {
+			return "", fmt.Errorf("failed to push %s: %w", ref, err)
+		}
+	}
+	inspect, err := p.client.ImageInspect(ctx, image)
+	if err != nil {
+		return "", fmt.Errorf("failed to inspect pushed image: %w", err)
+	}
+	repo := image
+	if i := strings.LastIndex(repo, ":"); i > strings.LastIndex(repo, "/") {
+		repo = repo[:i]
+	}
+	for _, d := range inspect.RepoDigests {
+		if strings.HasPrefix(d, repo+"@") {
+			return d, nil
+		}
+	}
+	return "", nil
 }

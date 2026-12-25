@@ -570,6 +570,13 @@ Destroying (or replacing) an image removes it from the daemon. Set `keepLocally 
 new tags are added and dropped ones untagged. Destroy removes them with the
 image unless `keepLocally` is set.
 
+`push = true` pushes the image and its tags to their registry after the
+build, with the `registryAuth` credentials for that registry, and records the
+pushed digest in state as `repo_digest` (`name@sha256:...`), so a container
+can be pinned with `ptr://docker_image/<name>/repo_digest`. Turning `push` on,
+or adding tags, pushes in place without rebuilding. Destroy doesn't delete
+anything from the registry.
+
 ### Networks
 
 `ipam` sets a network's address ranges, so it doesn't clash with a VPN or

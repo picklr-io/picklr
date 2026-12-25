@@ -37,6 +37,11 @@ class Image extends Core.Resource {
   /// More tags for the image, e.g. "my-app:latest". Changes in place.
   hidden tags: Listing<String>(isDistinct)?
 
+  /// Push the image and its tags to their registry after building, with the
+  /// provider's `registryAuth` credentials. Destroy doesn't delete them from
+  /// the registry.
+  hidden push: Boolean = false
+
   properties = new {
     ["name"] = outer.name
     ["buildContext"] = buildContext
@@ -48,5 +53,6 @@ class Image extends Core.Resource {
     when (target != null) { ["target"] = target }
     when (platform != null) { ["platform"] = platform }
     when (tags != null) { ["tags"] = tags }
+    when (push) { ["push"] = true }
   }
 }

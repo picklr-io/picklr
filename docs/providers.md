@@ -509,6 +509,11 @@ every second: `healthcheck { test { ... }; interval = "1m"; startPeriod =
 live container (durations as durations, so `"1m"` is Docker's `"1m0s"`); a
 different check, for example on an imported container, replaces it.
 
+Refresh also checks `volumes` (bind strings, relative host paths resolved as
+on create), `secrets` (each file bound read-only at its target) and
+`logging` (the driver and the configured options) against the live
+container.
+
 ### Configuration
 
 By default the provider talks to the daemon the `DOCKER_HOST`, `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY` and `DOCKER_API_VERSION` environment variables name, else the local one. Settings in the `docker` block take precedence:

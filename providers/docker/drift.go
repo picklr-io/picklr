@@ -81,6 +81,9 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["init"] = hc.Init != nil && *hc.Init
 		live["networkMode"] = string(hc.NetworkMode)
 		live["cpuShares"] = hc.CPUShares
+		live["volumes"] = []string(hc.Binds)
+		live["secrets"] = []string(hc.Binds)
+		live["logging"] = map[string]any{"driver": hc.LogConfig.Type, "options": hc.LogConfig.Config}
 		live["cpusetCpus"] = hc.CpusetCpus
 		live["groupAdd"] = []string(hc.GroupAdd)
 	}
@@ -138,6 +141,12 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 			inputs[k] = matchDevices(recorded, v)
 		case "mounts":
 			inputs[k] = matchMounts(recorded, v)
+		case "volumes":
+			inputs[k] = matchVolumes(recorded, v)
+		case "secrets":
+			inputs[k] = matchSecrets(recorded, v)
+		case "logging":
+			inputs[k] = matchLogging(recorded, v)
 		case "healthcheck":
 			inputs[k] = matchHealthcheck(recorded, v)
 		case "ipv4Address", "macAddress":

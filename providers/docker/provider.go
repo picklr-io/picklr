@@ -137,8 +137,11 @@ func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanRespo
 		return &pb.PlanResponse{Action: pb.PlanResponse_NOOP}, nil
 	}
 	forced := changed
-	if req.Type == "docker_container" {
+	switch req.Type {
+	case "docker_container":
 		forced = append(changes.Outside(changed, containerInPlace), removedLimits(req.PriorInputsJson, req.DesiredConfigJson)...)
+	case "docker_image":
+		forced = changes.Outside(changed, imageInPlace)
 	}
 	if len(forced) == 0 {
 		return &pb.PlanResponse{Action: pb.PlanResponse_UPDATE, ChangedAttributes: changed}, nil
@@ -288,7 +291,7 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
 			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
 		}
-		if prior.ID != "" {
+		if prior.ID != "" && !prior.KeepLocally {
 			_, err := p.client.ImageRemove(ctx, prior.ID, client.ImageRemoveOptions{Force: true})
 			if err != nil {
 				if !cerrdefs.IsNotFound(err) {
@@ -302,6 +305,18 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 	var desired ImageConfig
 	if err := json.Unmarshal(req.DesiredConfigJson, &desired); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
+	}
+
+	// An update only changes keepLocally (imageInPlace); every other change
+	// is a replacement, which the engine applies as a create.
+	if len(req.PriorStateJson) > 0 {
+		var prior ImageState
+		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
+		}
+		prior.KeepLocally = desired.KeepLocally
+		stateJSON, _ := json.Marshal(prior)
+		return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
 	}
 
 	var platforms []ocispec.Platform
@@ -379,6 +394,7 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		ID:          inspect.ID,
 		Name:        desired.Name,
 		ContextHash: hash,
+		KeepLocally: desired.KeepLocally,
 	}
 	stateJSON, _ := json.Marshal(newState)
 
@@ -721,6 +737,7 @@ type ImageConfig struct {
 	Labels       map[string]string `json:"labels"`
 	Target       string            `json:"target"`
 	Platform     string            `json:"platform"`
+	KeepLocally  bool              `json:"keepLocally"`
 }
 
 type ImageState struct {
@@ -729,11 +746,18 @@ type ImageState struct {
 	// ContextHash is contextHash of the build context the image was built
 	// from; a plan rebuilds the image when the files change.
 	ContextHash string `json:"context_hash,omitempty"`
+	// KeepLocally leaves the image on the daemon when the resource is
+	// destroyed or replaced.
+	KeepLocally bool `json:"keep_locally,omitempty"`
 }
 
 // containerInPlace lists the container attributes that change without
 // recreating the container.
 var containerInPlace = map[string]bool{"restart": true, "memory": true, "cpus": true}
+
+// imageInPlace lists the image attributes that change without rebuilding or
+// pulling the image: only what destroy does with it.
+var imageInPlace = map[string]bool{"keepLocally": true}
 
 // containerResources is the memory and CPU limits for a container. Swap is
 // twice the memory, as with docker run --memory, and is set on every update so

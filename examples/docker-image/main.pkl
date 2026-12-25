@@ -1,12 +1,17 @@
 amends "../../pkg/schemas/Config.pkl"
-import "../../pkg/schemas/docker/Docker.pkl"
 
+// Builds an image from the Dockerfile beside this file. The key is the
+// image's name and tag. Changing a file of the build context (here, this
+// directory minus what .dockerignore leaves out) rebuilds it on the next apply.
 docker {
   images {
-    ["picklr-custom"] {
-      name = "picklr-custom:v1"
+    ["picklr-custom:v1"] {
       buildContext = "."
       dockerfile = "Dockerfile"
+      buildArgs { ["GREETING"] = "Hello from Picklr" }
+      labels { ["org.picklr.example"] = "docker-image" }
+      // Leave the image behind on destroy, e.g. for containers outside Picklr.
+      keepLocally = true
     }
   }
 }

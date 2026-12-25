@@ -133,3 +133,57 @@ RUN exit 1
 	out, err = run(t, dir, "destroy", "--auto-approve")
 	require.NoError(t, err, out)
 }
+
+const dockerKeepConfig = `amends "picklr:/Config.pkl"
+
+docker {
+  images {
+    ["picklr-e2e-build:keep"] {
+      buildContext = %q
+      keepLocally = %t
+    }
+  }
+}
+`
+
+// TestDockerImageKeepLocally checks that keepLocally leaves the image on
+// destroy, and that switching it is an in-place update.
+func TestDockerImageKeepLocally(t *testing.T) {
+	if !dockerAvailable() {
+		t.Skip("no Docker daemon available")
+	}
+	if err := exec.Command("docker", "image", "inspect", "alpine:3.20").Run(); err != nil {
+		if out, err := exec.Command("docker", "pull", "alpine:3.20").CombinedOutput(); err != nil {
+			t.Skipf("cannot pull alpine:3.20: %s", out)
+		}
+	}
+	const image = "picklr-e2e-build:keep"
+	cleanup := func() { _ = exec.Command("docker", "rmi", "-f", image).Run() }
+	cleanup()
+	t.Cleanup(cleanup)
+
+	dir := t.TempDir()
+	ctx := filepath.Join(dir, "app")
+	require.NoError(t, os.MkdirAll(ctx, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(ctx, "Dockerfile"), []byte("FROM alpine:3.20\nLABEL picklr=keep\n"), 0o644))
+
+	writeConfig(t, dir, fmt.Sprintf(dockerKeepConfig, ctx, true))
+	out, err := run(t, dir, "apply", "--auto-approve")
+	require.NoError(t, err, out)
+	out, err = run(t, dir, "destroy", "--auto-approve")
+	require.NoError(t, err, out)
+	_, ok := dockerInspect(t, "image", image, "{{.Id}}")
+	assert.True(t, ok, "keepLocally leaves the image")
+
+	out, err = run(t, dir, "apply", "--auto-approve")
+	require.NoError(t, err, out)
+	writeConfig(t, dir, fmt.Sprintf(dockerKeepConfig, ctx, false))
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "will be updated in-place", out)
+	out, err = run(t, dir, "apply", "--auto-approve")
+	require.NoError(t, err, out)
+	out, err = run(t, dir, "destroy", "--auto-approve")
+	require.NoError(t, err, out)
+	_, ok = dockerInspect(t, "image", image, "{{.Id}}")
+	assert.False(t, ok, "without keepLocally destroy removes the image")
+}

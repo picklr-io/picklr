@@ -18,6 +18,10 @@ class Image extends Core.Resource {
   /// Force pull/build
   hidden force: Boolean = false
 
+  /// Leave the image on the daemon when this resource is destroyed or
+  /// replaced, e.g. when other containers or tools still use it.
+  hidden keepLocally: Boolean = false
+
   /// Build arguments (ARG values in the Dockerfile).
   hidden buildArgs: Mapping<String, String>?
 
@@ -35,6 +39,7 @@ class Image extends Core.Resource {
     ["buildContext"] = buildContext
     ["dockerfile"] = dockerfile
     ["force"] = force
+    when (keepLocally) { ["keepLocally"] = true }
     when (buildArgs != null) { ["buildArgs"] = buildArgs }
     when (labels != null) { ["labels"] = labels }
     when (target != null) { ["target"] = target }

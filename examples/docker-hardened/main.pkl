@@ -1,0 +1,77 @@
+amends "../../pkg/schemas/Config.pkl"
+
+// A web server and a cache on a private network with a fixed subnet. The web
+// server is published on 127.0.0.1 only and runs with a read-only root
+// filesystem, no capabilities beyond the ones it needs, and resource limits.
+docker {
+  networks {
+    ["hardened-backend"] {
+      internal = true
+      ipam {
+        new { subnet = "172.31.250.0/24"; gateway = "172.31.250.1" }
+      }
+    }
+    ["hardened-frontend"] {
+      ipam {
+        new { subnet = "172.31.251.0/24" }
+      }
+    }
+  }
+
+  volumes {
+    ["hardened-cache-data"] {
+      labels { ["org.picklr.example"] = "docker-hardened" }
+    }
+  }
+
+  containers {
+    ["hardened-cache"] {
+      image = "redis:7-alpine"
+      networks { "ptr://docker_network/hardened-backend/name" }
+      networkAliases { "cache" }
+      mounts {
+        new { type = "volume"; source = "ptr://docker_volume/hardened-cache-data/name"; target = "/data" }
+      }
+      capDrop { "ALL" }
+      capAdd { "SETUID"; "SETGID" }
+      securityOpt { "no-new-privileges" }
+      memory = 128.mib
+      pidsLimit = 64
+      ulimits { ["nofile"] { soft = 10000 } }
+      restart = "unless-stopped"
+    }
+
+    ["hardened-web"] {
+      image = "nginx:1.27-alpine"
+      networks {
+        "ptr://docker_network/hardened-frontend/name"
+        "ptr://docker_network/hardened-backend/name"
+      }
+      publish {
+        new { containerPort = 8080; hostPort = 8080; hostIp = "127.0.0.1" }
+      }
+      readOnly = true
+      mounts {
+        new { type = "bind"; source = "./config/nginx.conf"; target = "/etc/nginx/nginx.conf"; readOnly = true }
+        new { type = "tmpfs"; target = "/var/cache/nginx"; tmpfsSize = 16.mib }
+        new { type = "tmpfs"; target = "/var/run"; tmpfsSize = 1.mib }
+      }
+      capDrop { "ALL" }
+      capAdd { "CHOWN"; "SETUID"; "SETGID" }
+      securityOpt { "no-new-privileges" }
+      memory = 64.mib
+      cpus = 0.5
+      pidsLimit = 100
+      extraHosts { ["metrics.internal"] = "host-gateway" }
+      healthcheck {
+        test { "CMD"; "wget"; "-qO-"; "http://127.0.0.1:8080/" }
+        interval = "5s"
+        timeout = "2s"
+        retries = 3
+      }
+      wait = true
+      restart = "unless-stopped"
+      dependsOn { "docker_container.hardened-cache" }
+    }
+  }
+}

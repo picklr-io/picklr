@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/netip"
 	"path/filepath"
-	"strings"
 	"time"
 
 	cerrdefs "github.com/containerd/errdefs"
@@ -523,18 +522,7 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 
 	var binds []string
 	for _, v := range desired.Volumes {
-		parts := strings.SplitN(v, ":", 2)
-		if len(parts) > 0 {
-			if strings.HasPrefix(parts[0], "./") || strings.HasPrefix(parts[0], "../") {
-				abs, err := filepath.Abs(parts[0])
-				if err == nil {
-					parts[0] = abs
-					binds = append(binds, strings.Join(parts, ":"))
-					continue
-				}
-			}
-		}
-		binds = append(binds, v)
+		binds = append(binds, containerBind(v))
 	}
 
 	hostConfig := &container.HostConfig{
@@ -588,11 +576,7 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 
 	// Mount secrets
 	for _, secret := range desired.Secrets {
-		absPath, err := filepath.Abs(secret.File)
-		if err != nil {
-			return nil, fmt.Errorf("failed to resolve secret file path: %w", err)
-		}
-		hostConfig.Binds = append(hostConfig.Binds, fmt.Sprintf("%s:%s:ro", absPath, secret.Target))
+		hostConfig.Binds = append(hostConfig.Binds, secretBind(secret.File, secret.Target))
 	}
 
 	config := &container.Config{

@@ -124,6 +124,11 @@ class Container extends Core.Resource {
   /// Labels to add to the container.
   hidden labels: Mapping<String, String>?
 
+  /// Device requests, usually GPUs: e.g. new { count = "all" } for every
+  /// GPU, like docker run --gpus all (needs the vendor's container toolkit,
+  /// such as NVIDIA's, on the Docker host).
+  hidden gpus: Listing<GpuRequest>?
+
   /// OCI annotations, passed to the runtime (non-identifying metadata).
   hidden annotations: Mapping<String(!isEmpty), String>?
 
@@ -411,6 +416,7 @@ class Container extends Core.Resource {
     ["logging"] = logging?.toMap()
     ["secrets"] = if (secrets != null) new Listing { for (s in secrets) { s.toMap() } } else null
     when (annotations != null) { ["annotations"] = annotations }
+    when (gpus != null) { ["gpus"] = new Listing { for (g in gpus) { g.toMap() } } }
     when (postStart != null) { ["postStart"] = new Listing { for (h in postStart) { h.toMap() } } }
     when (preStop != null) { ["preStop"] = new Listing { for (h in preStop) { h.toMap() } } }
     // Only when not the default, so existing containers plan no change.
@@ -421,6 +427,35 @@ class Container extends Core.Resource {
 
   /// Volumes to mount. Format: "volume_name:/target/path" or "/host/path:/container/path"
   hidden volumes: Listing<String>?
+}
+
+/// A request for devices, usually GPUs, from a device driver.
+class GpuRequest {
+  /// How many devices: a number or "all". Leave unset when naming deviceIds.
+  count: (Int(isPositive) | "all")?
+
+  /// Specific devices by ID or index, e.g. "0" or "GPU-3a23c669".
+  deviceIds: Listing<String(!isEmpty)>(isDistinct, count == null)?
+
+  /// The device driver, e.g. "nvidia" (Docker picks one by capability
+  /// otherwise).
+  driver: String(!isEmpty)?
+
+  /// Capabilities the devices must all have, e.g. "gpu", "compute",
+  /// "utility".
+  capabilities: Listing<String(!isEmpty)>(!isEmpty) = new { "gpu" }
+
+  /// Options passed to the driver.
+  options: Mapping<String, String>?
+
+  function toMap(): Mapping<String, Any> = new {
+    when (count != null) { ["count"] = if (count == "all") -1 else count }
+    when (count == null && deviceIds == null) { ["count"] = -1 }
+    when (deviceIds != null) { ["deviceIds"] = deviceIds }
+    when (driver != null) { ["driver"] = driver }
+    ["capabilities"] = capabilities
+    when (options != null) { ["options"] = options }
+  }
 }
 
 /// A command run in the container with exec (postStart, preStop).

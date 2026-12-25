@@ -110,6 +110,7 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["cgroupnsMode"] = string(hc.CgroupnsMode)
 		live["deviceCgroupRules"] = hc.DeviceCgroupRules
 		live["annotations"] = hc.Annotations
+		live["gpus"] = liveGpus(hc.DeviceRequests)
 		live["tmpfs"] = hc.Tmpfs
 		live["cgroupParent"] = hc.CgroupParent
 		live["runtime"] = hc.Runtime

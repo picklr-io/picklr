@@ -881,6 +881,23 @@ them:
 }
 ```
 
+### GPUs
+
+`gpus` requests devices from a device driver, like `docker run --gpus`:
+`new { count = "all" }` for every GPU, a `count`, or specific `deviceIds`,
+with an optional `driver` (e.g. `"nvidia"`), `capabilities` (`"gpu"` by
+default; a device must have them all) and driver `options`. The Docker host
+needs the vendor's container toolkit; without it the container can't start
+and the apply fails with Docker's error. Changing a request replaces the
+container.
+
+```pkl
+["trainer"] {
+  image = "nvidia/cuda:12.6.0-base-ubuntu24.04"
+  gpus { new { driver = "nvidia"; deviceIds { "0"; "1" }; capabilities { "gpu"; "compute" } } }
+}
+```
+
 ### Terminal, stdin and groups
 
 `tty = true` allocates a pseudo-terminal and `stdinOpen = true` keeps stdin

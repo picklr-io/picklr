@@ -612,6 +612,7 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	if len(desired.Annotations) > 0 {
 		hostConfig.Annotations = desired.Annotations
 	}
+	hostConfig.DeviceRequests = deviceRequests(desired.Gpus)
 	if len(desired.Tmpfs) > 0 {
 		hostConfig.Tmpfs = desired.Tmpfs
 	}
@@ -697,6 +698,9 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	}
 
 	if _, err := p.client.ContainerStart(ctx, resp.ID, client.ContainerStartOptions{}); err != nil {
+		// Like a failed check, don't leave the created container behind:
+		// nothing records it, and its name would block the next apply.
+		p.removeFailed(resp.ID)
 		return nil, fmt.Errorf("failed to start container: %w", err)
 	}
 	if desired.Wait {
@@ -886,6 +890,7 @@ type ContainerConfig struct {
 	CgroupnsMode string                  `json:"cgroupnsMode"`
 	DeviceRules  []string                `json:"deviceCgroupRules"`
 	Annotations  map[string]string       `json:"annotations"`
+	Gpus         []GpuRequest            `json:"gpus"`
 	PostStart    []Hook                  `json:"postStart"`
 	PreStop      []Hook                  `json:"preStop"`
 	Tmpfs        map[string]string       `json:"tmpfs"`

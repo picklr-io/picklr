@@ -386,6 +386,18 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 						}
 					}
 				}
+				if action == pb.PlanResponse_UPDATE {
+					for _, attr := range resp.ChangedAttributes {
+						if _, ok := change.Diff[attr]; ok {
+							continue
+						}
+						if v, ok := res.Properties[attr]; ok {
+							// Configured the same, but what it names changed
+							// (a local_file's source file).
+							change.Diff[attr] = &ir.PropertyDiff{Before: v, After: v, Action: "noop"}
+						}
+					}
+				}
 			} else {
 				change.Diff = buildCreateDiff(res.Properties)
 			}

@@ -1211,8 +1211,11 @@ Picklr runs on. Its resources go in `resources`; it needs no settings.
 ### local_file
 
 `picklr:/local/File.pkl` writes a file: `path` (relative to the directory
-Picklr runs in; missing directories are created), `content` or
-`contentBase64`, and `mode` (default `0o644`). Content and mode change in
+Picklr runs in; missing directories are created), `content`,
+`contentBase64` or `source` (a file to copy, relative to the same directory),
+and `mode` (default `0o644`). Every plan compares a copied file with its
+source, so editing the source updates the copy in place (the plan marks
+`source` "contents changed"). Content and mode change in
 place; a new path replaces the file. Destroy removes it. With `--refresh`, a
 file deleted or edited outside Picklr is written again. State records the
 file's `sha256` and `size`, and the content hashes `content_md5`,

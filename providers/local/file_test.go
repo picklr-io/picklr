@@ -121,3 +121,38 @@ func TestLocalFileHashes(t *testing.T) {
 	assert.JSONEq(t, string(res.NewStateJson), string(read.NewStateJson))
 	assert.Empty(t, read.NewInputsJson)
 }
+
+func TestLocalFileSource(t *testing.T) {
+	ctx := context.Background()
+	p := New()
+	dir := t.TempDir()
+	src := filepath.Join(dir, "src.conf")
+	path := filepath.Join(dir, "out", "copy.conf")
+	require.NoError(t, os.WriteFile(src, []byte("v1"), 0o644))
+	cfg, _ := json.Marshal(map[string]any{"path": path, "source": src, "mode": 0o644})
+	assert.True(t, p.AlwaysPlan("local_file"))
+	assert.True(t, p.AlwaysPlan("local_sensitive_file"))
+	assert.False(t, p.AlwaysPlan("local_command"))
+
+	res, err := p.Apply(ctx, &pb.ApplyRequest{Type: "local_file", DesiredConfigJson: cfg})
+	require.NoError(t, err)
+	b, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "v1", string(b))
+
+	plan, err := p.Plan(ctx, &pb.PlanRequest{Type: "local_file", PriorStateJson: res.NewStateJson, PriorInputsJson: cfg, DesiredConfigJson: cfg})
+	require.NoError(t, err)
+	assert.Equal(t, pb.PlanResponse_NOOP, plan.Action)
+
+	require.NoError(t, os.WriteFile(src, []byte("v2"), 0o644))
+	plan, err = p.Plan(ctx, &pb.PlanRequest{Type: "local_file", PriorStateJson: res.NewStateJson, PriorInputsJson: cfg, DesiredConfigJson: cfg})
+	require.NoError(t, err)
+	assert.Equal(t, pb.PlanResponse_UPDATE, plan.Action)
+	assert.Equal(t, []string{"source"}, plan.ChangedAttributes)
+
+	require.NoError(t, os.Remove(src))
+	_, err = p.Plan(ctx, &pb.PlanRequest{Type: "local_file", PriorStateJson: res.NewStateJson, PriorInputsJson: cfg, DesiredConfigJson: cfg})
+	assert.ErrorContains(t, err, "source")
+	_, err = p.Apply(ctx, &pb.ApplyRequest{Type: "local_file", DesiredConfigJson: cfg})
+	assert.ErrorContains(t, err, "source")
+}

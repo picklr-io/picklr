@@ -22,6 +22,7 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["entrypoint"] = []string(cfg.Entrypoint)
 		live["hostname"] = cfg.Hostname
 		live["tty"] = cfg.Tty
+		live["healthcheck"] = liveHealthcheck(cfg.Healthcheck)
 		live["stdinOpen"] = cfg.OpenStdin
 		live["stopSignal"] = cfg.StopSignal
 		if cfg.StopTimeout != nil {
@@ -137,6 +138,8 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 			inputs[k] = matchDevices(recorded, v)
 		case "mounts":
 			inputs[k] = matchMounts(recorded, v)
+		case "healthcheck":
+			inputs[k] = matchHealthcheck(recorded, v)
 		case "ipv4Address", "macAddress":
 			inputs[k] = matchOne(recorded, v)
 		case "stopSignal":

@@ -620,13 +620,15 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		interval, _ := time.ParseDuration(desired.Healthcheck.Interval)
 		timeout, _ := time.ParseDuration(desired.Healthcheck.Timeout)
 		startPeriod, _ := time.ParseDuration(desired.Healthcheck.StartPeriod)
+		startInterval, _ := time.ParseDuration(desired.Healthcheck.StartInterval)
 
 		config.Healthcheck = &container.HealthConfig{
-			Test:        test,
-			Interval:    interval,
-			Timeout:     timeout,
-			StartPeriod: startPeriod,
-			Retries:     desired.Healthcheck.Retries,
+			Test:          test,
+			Interval:      interval,
+			Timeout:       timeout,
+			StartPeriod:   startPeriod,
+			StartInterval: startInterval,
+			Retries:       desired.Healthcheck.Retries,
 		}
 	}
 
@@ -836,11 +838,12 @@ type ContainerConfig struct {
 }
 
 type HealthcheckConfig struct {
-	Test        []string `json:"test"`
-	Interval    string   `json:"interval"`
-	Timeout     string   `json:"timeout"`
-	StartPeriod string   `json:"startPeriod"`
-	Retries     int      `json:"retries"`
+	Test          []string `json:"test"`
+	Interval      string   `json:"interval"`
+	Timeout       string   `json:"timeout"`
+	StartPeriod   string   `json:"startPeriod"`
+	Retries       int      `json:"retries"`
+	StartInterval string   `json:"startInterval"`
 }
 
 type LoggingConfig struct {

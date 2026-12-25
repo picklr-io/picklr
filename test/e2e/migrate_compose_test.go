@@ -26,7 +26,7 @@ services:
     command: redis-server --appendonly yes
     networks: [back]
     volumes: ["data:/data"]
-    userns_mode: host
+    oom_score_adj: 100
 networks:
   front: {}
   back: {internal: true}
@@ -45,7 +45,7 @@ func TestMigrateFromCompose(t *testing.T) {
 	out, err := run(t, dir, "migrate-from-compose")
 	require.NoError(t, err, out)
 	assert.Contains(t, out, "Wrote main.pkl: 2 containers, 2 networks, 2 volumes")
-	assert.Contains(t, out, "services.db.userns_mode")
+	assert.Contains(t, out, "services.db.oom_score_adj")
 
 	out, err = run(t, dir, "validate")
 	require.NoError(t, err, out)

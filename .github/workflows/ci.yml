@@ -58,4 +58,6 @@ jobs:
         env:
           PICKLR_TEST_AWS_ENDPOINT: http://localhost:5000
           PICKLR_TEST_GCS_ENDPOINT: http://localhost:4443
-        run: go test -race ./...
+        # The e2e package alone takes close to 10 minutes, go test's default
+        # per-package timeout.
+        run: go test -race -timeout 30m ./...

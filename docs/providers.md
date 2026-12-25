@@ -1271,6 +1271,37 @@ data { schema }
 // schema.output("sha256"), e.g. as a trigger
 ```
 
+## Random Provider
+
+The random provider generates values once, when the resource is created,
+and keeps them in state, so they stay the same on every plan. Any change to
+a resource's settings, or to its `triggers` (a string map of values it
+depends on), replaces it with a new value. Its resources go in `resources`;
+it needs no settings. Values come from the operating system's secure random
+source.
+
+### random_string
+
+`picklr:/random/Random.pkl`'s `RandomString` generates `length` characters
+from the enabled classes: `lower`, `upper`, `numeric` and `special` (all on
+by default; `overrideSpecial` replaces the default special characters
+`!@#$%&*()-_=+[]{}<>:?`), with at least `minLower`, `minUpper`,
+`minNumeric` and `minSpecial` of each. Reference it as
+`ptr://random_string/<name>/result`.
+
+```pkl
+import "picklr:/random/Random.pkl"
+
+resources {
+  new Random.RandomString {
+    name = "suffix"
+    length = 8
+    upper = false
+    special = false
+  }
+}
+```
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

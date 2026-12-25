@@ -1,0 +1,68 @@
+module picklr.random.Random
+
+import "../Resource.pkl" as Core
+
+/// Settings every random resource shares. A random value is generated once,
+/// when the resource is created, and kept in state: any change to its
+/// settings or `triggers` replaces it, generating a new one.
+abstract class Value extends Core.Resource {
+  provider = "random"
+
+  /// Arbitrary values whose change generates a new value, e.g. the name of
+  /// the database a password belongs to.
+  triggers: Mapping<String, String>?
+
+  hidden settings: Mapping<String, Any>
+
+  properties = new {
+    ...settings
+    when (triggers != null) { ["triggers"] = triggers }
+  }
+}
+
+/// Character classes and lengths for `RandomString` and `RandomPassword`.
+abstract class Chars extends Value {
+  /// How many characters to generate.
+  length: Int(isBetween(1, 1024))
+
+  /// Use lowercase letters.
+  lower: Boolean = true
+
+  /// Use uppercase letters.
+  upper: Boolean = true
+
+  /// Use digits.
+  numeric: Boolean = true
+
+  /// Use special characters.
+  special: Boolean = true
+
+  /// The special characters to use instead of the default
+  /// `!@#$%&*()-_=+[]{}<>:?`.
+  overrideSpecial: String(!isEmpty)?
+
+  /// At least this many lowercase letters (and so on for each class).
+  minLower: UInt = 0
+  minUpper: UInt = 0
+  minNumeric: UInt = 0
+  minSpecial: UInt = 0
+
+  hidden settings = new {
+    ["length"] = length
+    ["lower"] = lower
+    ["upper"] = upper
+    ["numeric"] = numeric
+    ["special"] = special
+    when (overrideSpecial != null) { ["overrideSpecial"] = overrideSpecial }
+    when (minLower > 0) { ["minLower"] = minLower }
+    when (minUpper > 0) { ["minUpper"] = minUpper }
+    when (minNumeric > 0) { ["minNumeric"] = minNumeric }
+    when (minSpecial > 0) { ["minSpecial"] = minSpecial }
+  }
+}
+
+/// A random string, e.g. a name suffix. Add it to `resources`; reference it
+/// as ptr://random_string/<name>/result.
+class RandomString extends Chars {
+  resourceType = "random_string"
+}

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/picklr-io/picklr/internal/logging"
 	"github.com/picklr-io/picklr/pkg/plugin"
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
@@ -33,7 +34,7 @@ func PluginDirs(dir string) []string {
 
 // loadPlugin starts the plugin for provider name and registers it.
 func (r *Registry) loadPlugin(name string) error {
-	c, path, err := startPlugin(name)
+	c, path, err := startPlugin(ir.BaseProvider(name))
 	if err != nil {
 		return err
 	}

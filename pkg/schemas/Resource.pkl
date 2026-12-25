@@ -17,6 +17,12 @@ abstract class Resource {
   /// Provider that manages this resource (e.g., "aws", "docker")
   provider: String
 
+  /// Which of the provider's configurations manages this resource, e.g.
+  /// "west" for the settings under `aws { providerAliases { ["west"] { ... } } }`
+  /// (or `providers { ["aws.west"] { ... } }`). Unset uses the provider's
+  /// own settings.
+  providerAlias: String(!contains("."))?
+
   /// Lifecycle configuration
   lifecycle: Lifecycle?
 
@@ -49,6 +55,10 @@ abstract class Data {
 
   /// Provider that reads this data source
   provider: String
+
+  /// Which of the provider's configurations reads this data source (see
+  /// `Resource.providerAlias`).
+  providerAlias: String(!contains("."))?
 
   /// Explicit dependencies on other resources or data sources
   dependsOn: Listing<String>?

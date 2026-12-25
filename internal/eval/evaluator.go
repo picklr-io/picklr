@@ -72,10 +72,12 @@ func (e *Evaluator) LoadConfig(ctx context.Context, entryPoint string, propertie
 	for _, res := range cfg.Resources {
 		res.Properties = normalizeMap(res.Properties)
 		res.ForEach = normalizeMap(res.ForEach)
+		res.Provider = ir.ProviderName(res.Provider, res.ProviderAlias)
 	}
 	for _, d := range cfg.Data {
 		d.Properties = normalizeMap(d.Properties)
 		d.ForEach = normalizeMap(d.ForEach)
+		d.Provider = ir.ProviderName(d.Provider, d.ProviderAlias)
 	}
 
 	return &cfg, nil

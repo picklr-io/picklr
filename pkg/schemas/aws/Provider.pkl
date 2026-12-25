@@ -46,6 +46,28 @@ import "SES.pkl"
 import "CloudTrail.pkl"
 import "VPN.pkl"
 
+/// Another configuration of the AWS provider (see `Config.providerAliases`). Unset
+/// settings come from the provider's own.
+class Alias {
+  /// The region, e.g. "us-west-2".
+  region: String?
+
+  /// The profile for API operations.
+  profile: String?
+
+  /// Custom endpoint URL for every AWS service.
+  endpoint: String?
+
+  /// Shared credentials file path.
+  sharedCredentialsFile: String?
+
+  /// Access key for API operations.
+  accessKey: String?
+
+  /// Secret key for API operations.
+  secretKey: String?
+}
+
 /// Configuration for the AWS Provider.
 class Config {
   /// List of Kinesis Streams.
@@ -72,6 +94,12 @@ class Config {
 
   /// Secret key for API operations.
   secretKey: String?
+
+  /// More configurations of the AWS provider, by alias, for resources in
+  /// another region or account. A resource or data source picks one with
+  /// `providerAlias`. Settings an alias leaves unset come from the ones
+  /// above, e.g. `providerAliases { ["west"] { region = "us-west-2" } }`.
+  providerAliases: Mapping<String(!contains(".")), Alias>?
 
   /// List of S3 Buckets to manage.
   buckets: Listing<S3.Bucket>?

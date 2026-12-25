@@ -86,6 +86,25 @@ aws {
 
 Without explicit credentials the standard SDK chain applies (environment variables, shared credentials, SSO, instance or task roles). The settings are saved in state, so `destroy`, `refresh` and `import` use the same account and region.
 
+#### More than one region or account
+
+`providerAliases` adds other configurations of the provider. A resource or data source picks one with `providerAlias`; settings an alias leaves unset come from the `aws` block:
+
+```pkl
+aws {
+  region = "eu-west-1"
+  providerAliases {
+    ["us"] { region = "us-east-1" }                 // e.g. ACM certificates for CloudFront
+    ["audit"] { region = "eu-west-1"; profile = "audit" }
+  }
+  certificates {
+    new ACM.Certificate { name = "site"; domainName = "example.com"; providerAlias = "us" }
+  }
+}
+```
+
+Each alias is its own provider instance, keyed `aws.<alias>` in the configuration's `providers` and in state, so `destroy` and `refresh` use the same settings. A resource whose alias has no settings is refused by `validate` and `plan`. Any provider can have aliases: give the settings under `providers { ["<provider>.<alias>"] { ... } }`.
+
 ### DynamoDB tables
 
 A table's `billingMode`, `readCapacity` and `writeCapacity` (for `PROVISIONED` billing), `ttlAttribute`, `pointInTimeRecovery`, `deletionProtection` and `tags` all change in place; only the name, attributes and key schema force a new table. With `deletionProtection = true`, turn it off (and apply) before destroying the table.

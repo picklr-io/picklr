@@ -66,3 +66,16 @@ abstract class Chars extends Value {
 class RandomString extends Chars {
   resourceType = "random_string"
 }
+
+/// A random password: 16 characters by default, with at least one of each
+/// enabled class. Its `result` is sensitive, so plans and state output
+/// mask it; reference it as ptr://random_password/<name>/result.
+class RandomPassword extends Chars {
+  resourceType = "random_password"
+  length = 16
+  minLower = if (lower) 1 else 0
+  minUpper = if (upper) 1 else 0
+  minNumeric = if (numeric) 1 else 0
+  minSpecial = if (special) 1 else 0
+  sensitiveProperties = new Listing { "result" }
+}

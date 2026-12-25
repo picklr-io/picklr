@@ -47,7 +47,8 @@ func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanRespo
 
 // generators make a resource type's state from its configuration.
 var generators = map[string]func([]byte) (any, error){
-	"random_string": generateString,
+	"random_string":   generateString,
+	"random_password": generateString,
 }
 
 func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {

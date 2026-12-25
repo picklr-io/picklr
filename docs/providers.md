@@ -1302,6 +1302,25 @@ resources {
 }
 ```
 
+### random_password
+
+`RandomPassword` takes the same settings with password defaults: 16
+characters and at least one of each enabled class. Its `result` is
+sensitive (`sensitiveProperties { "result" }`), so plans, `state show` and
+`show` mask it; `picklr output` still prints an output that references it
+(mark that output sensitive with `sensitiveOutputs` too).
+
+```pkl
+resources {
+  new Random.RandomPassword { name = "db" }
+  new RDS.Instance {
+    name = "db"
+    // ...
+    masterUserPassword = "ptr://random_password/db/result"
+  }
+}
+```
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

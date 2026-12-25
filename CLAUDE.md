@@ -73,7 +73,7 @@ Resource types use a namespaced format: `<provider>:<Service>.<Resource>`
 - Docker: `docker_container`, `docker_network`, `docker_volume`, `docker_image`
 - Null: `null_resource`
 - Local: `local_file` (`providers/local`, schemas in `pkg/schemas/local/` (module names quote `local`, a Pkl keyword); `file.go`: atomic write, Read reports a deleted file missing and edited content or mode as drift), `local_command` (`command.go`: runs on create, `destroyCommand` on destroy (in place), state `exit_code`/`stdout`; failures are a `commandError` whose `Permanent()` makes `engine.IsTransientError` skip the retry) and the `local_file_data` data source (`data.go`)
-- Random: `random_string` (`providers/random`, schemas in `pkg/schemas/random/Random.pkl`; `generators` by type, any change replaces, Read returns state unchanged; `randomChars` in `string.go` uses crypto/rand)
+- Random: `random_string` and `random_password` (the same generator; Random.pkl sets `sensitiveProperties { "result" }`, which masks the output of that name) (`providers/random`, schemas in `pkg/schemas/random/Random.pkl`; `generators` by type, any change replaces, Read returns state unchanged; `randomChars` in `string.go` uses crypto/rand)
 
 ### Resource References (ptr://)
 

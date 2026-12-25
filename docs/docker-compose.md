@@ -37,6 +37,14 @@ picklr migrate-from-compose compose.yaml compose.prod.yaml -o prod/main.pkl
 
 Files merge with Compose's rules. Maps such as `environment` and `labels` merge by key, whether they are written as maps or as lists. `command`, `entrypoint`, `image` and a healthcheck's `test` are replaced. `volumes` and `devices` merge by target path, and `secrets` and `configs` by name. `networks` and `depends_on` merge by name. Other lists, such as `ports`, `dns` and `cap_add`, are appended without duplicates. The `.env` file and the default project name come from the first file's directory.
 
+## Profiles
+
+Services with `profiles` are converted only when one of their profiles is active, as with `docker compose up`. Enable profiles with `--profile` (repeatable) or `COMPOSE_PROFILES` (comma-separated); `*` enables them all. Services left out are listed at the top of the generated file. A service that depends on one of them is reported.
+
+```bash
+picklr migrate-from-compose --profile debug --profile tools
+```
+
 ## Names
 
 Resources get the names Compose gives them, so they line up with what `docker compose up` created:
@@ -83,4 +91,4 @@ The project name is `--project-name`, else the file's top-level `name`, else the
 
 Networks convert `driver`, `driver_opts`, `internal`, `attachable`, `enable_ipv6`, `ipam` and `labels`; volumes `driver`, `driver_opts` and `labels`.
 
-Anything else, such as anonymous volumes, `deploy.replicas`, `profiles` or `configs`, is listed in a comment at the top of the generated file and printed by the command, so you can decide what to do with it.
+Anything else, such as anonymous volumes, `deploy.replicas` or `configs`, is listed in a comment at the top of the generated file and printed by the command, so you can decide what to do with it.

@@ -99,3 +99,23 @@ func TestMigrateFromCompose_Override(t *testing.T) {
 	out, err = run(t, dir, "validate")
 	require.NoError(t, err, out)
 }
+
+// TestMigrateFromCompose_Profiles checks --profile and COMPOSE_PROFILES.
+func TestMigrateFromCompose_Profiles(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte(
+		"name: prof\nservices:\n  web: {image: nginx}\n  debug: {image: busybox, profiles: [debug]}\n"), 0o644))
+
+	out, err := run(t, dir, "migrate-from-compose")
+	require.NoError(t, err, out)
+	assert.Contains(t, out, "1 containers")
+	assert.Contains(t, out, "Left out (no active profile; use --profile): debug")
+
+	out, err = run(t, dir, "migrate-from-compose", "--stdout", "--profile", "debug")
+	require.NoError(t, err, out)
+	assert.Contains(t, out, `["prof-debug-1"]`)
+
+	out, err = runEnv(t, dir, []string{"COMPOSE_PROFILES=debug"}, "migrate-from-compose", "--stdout")
+	require.NoError(t, err, out)
+	assert.Contains(t, out, `["prof-debug-1"]`)
+}

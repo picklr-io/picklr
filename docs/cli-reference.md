@@ -487,8 +487,9 @@ Reads the files named, merged in order. Without arguments it reads `COMPOSE_FILE
 | `-p`, `--project-name` | Project name (default the file's `name`, else its directory's name) |
 | `--stdout` | Print the configuration instead of writing it |
 | `--force` | Overwrite the output file if it exists (by default the command refuses) |
+| `--profile` | Enable a profile (repeatable; default `COMPOSE_PROFILES`). Services whose profiles are all inactive are left out |
 | `--import` | Add `imports` entries for the containers, networks, volumes and images that exist already (asking the Docker daemon), so the first apply adopts what `docker compose up` made |
-| `--json` | Print `project`, `source`, `files`, `output`, `containers`, `networks`, `volumes`, `images`, `imports` and `warnings` (with `--stdout`, the configuration as `config`) |
+| `--json` | Print `project`, `source`, `files`, `output`, `containers`, `networks`, `volumes`, `images`, `skipped` (services no active profile enables), `imports` and `warnings` (with `--stdout`, the configuration as `config`) |
 
 ## JSON Output
 

@@ -150,6 +150,9 @@ func Render(p *Project, amends string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "amends %s\n\n", Quote(amends))
 	fmt.Fprintf(&b, "// Converted from the Compose project %q by picklr migrate-from-compose.\n", p.Name)
+	if len(p.Skipped) > 0 {
+		fmt.Fprintf(&b, "//\n// Services left out (no active profile): %s\n", strings.Join(p.Skipped, ", "))
+	}
 	if len(p.Warnings) > 0 {
 		b.WriteString("//\n// Not converted:\n")
 		for _, w := range p.Warnings {

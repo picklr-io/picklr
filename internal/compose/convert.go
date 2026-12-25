@@ -28,6 +28,9 @@ type Project struct {
 	Networks   []Named
 	Volumes    []Named
 	Containers []Named
+	// Skipped are the services left out because none of their profiles is
+	// active.
+	Skipped []string
 	// Imports are Config.pkl imports entries (see --import).
 	Imports Listing
 	// Warnings name the settings that weren't converted.
@@ -49,6 +52,9 @@ type Options struct {
 	Project string
 	// Env holds the variables used for interpolation (on top of .env).
 	Env map[string]string
+	// Profiles are the active profiles; services with profiles are skipped
+	// unless one of theirs is active ("*" activates all).
+	Profiles []string
 }
 
 var projectNameRe = regexp.MustCompile(`[^a-z0-9_-]+`)
@@ -93,7 +99,7 @@ func LoadFiles(paths []string, opts Options) (*Project, error) {
 		}
 		docs = append(docs, doc)
 	}
-	return convertDoc(mergeDocs(docs), opts.Project, missing)
+	return convertDoc(mergeDocs(docs), opts.Project, opts.Profiles, missing)
 }
 
 func parseDoc(data []byte, lookup func(string) (string, bool), missing map[string]bool) (map[string]any, error) {
@@ -113,10 +119,10 @@ func Convert(data []byte, defaultProject string, lookup func(string) (string, bo
 	if err != nil {
 		return nil, err
 	}
-	return convertDoc(doc, defaultProject, missing)
+	return convertDoc(doc, defaultProject, nil, missing)
 }
 
-func convertDoc(doc map[string]any, defaultProject string, missing map[string]bool) (*Project, error) {
+func convertDoc(doc map[string]any, defaultProject string, profiles []string, missing map[string]bool) (*Project, error) {
 	name := str(doc["name"])
 	if name == "" {
 		name = defaultProject
@@ -145,6 +151,10 @@ func convertDoc(doc map[string]any, defaultProject string, missing map[string]bo
 	services, _ := doc["services"].(map[string]any)
 	if len(services) == 0 {
 		return nil, fmt.Errorf("the compose file has no services")
+	}
+	services = p.activeServices(services, profiles)
+	if len(services) == 0 {
+		return nil, fmt.Errorf("no service is enabled by the active profiles (%s)", strings.Join(profiles, ", "))
 	}
 	for _, svc := range sortedKeys(services) {
 		m, _ := services[svc].(map[string]any)
@@ -303,7 +313,7 @@ func (p *Project) convertService(svc string, m map[string]any) {
 		}
 	}
 
-	use("image", "build")
+	use("image", "build", "profiles")
 	image := str(m["image"])
 	built := false
 	if m["build"] != nil {

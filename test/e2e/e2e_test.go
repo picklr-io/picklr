@@ -301,6 +301,17 @@ func TestExamples(t *testing.T) {
 			out, err := run(t, dir, "plan", file)
 			require.NoError(t, err, out)
 			assert.Contains(t, out, "Plan Summary")
+			// An example's own tests pass (they use a throwaway state).
+			if file == "main.pkl" && dirExists(filepath.Join(dir, "tests")) {
+				out, err := run(t, dir, "test")
+				require.NoError(t, err, out)
+				assert.Contains(t, out, " 0 failed")
+			}
 		})
 	}
+}
+
+func dirExists(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }

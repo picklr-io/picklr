@@ -1179,6 +1179,7 @@ capabilities, tmpfs mounts, limits and a health check it waits for.
 | `Image` | `image` (name or ID) | `id`, `repo_tags`, `repo_digests`, `created` |
 | `Network` | `network` (name or ID) | `id`, `driver`, `internal`, `subnets`, `gateways`, `labels` |
 | `Volume` | `volume` | `name`, `driver`, `mountpoint`, `labels` |
+| `Container` | `container` (name or ID) | `id`, `name`, `image`, `image_id`, `running`, `status`, `ip_addresses` (network to IPv4 address), `published_ports` (`"80/tcp"` to host port), `labels` |
 | `RegistryImage` | `image` (name and tag, read from the registry without pulling, with `registryAuth`) | `digest`, `name_with_digest` (`<repository>@<digest>`), `platforms` |
 
 ```pkl

@@ -913,7 +913,7 @@ type ContainerConfig struct {
 	Command      []string                `json:"command"`
 	Ports        map[string]int          `json:"ports"`
 	Publish      []PublishConfig         `json:"publish"`
-	Env          map[string]string       `json:"env"`
+	Env          scalarMap               `json:"env"`
 	Networks     []string                `json:"networks"`
 	Aliases      []string                `json:"networkAliases"`
 	NetworkMode  string                  `json:"networkMode"`

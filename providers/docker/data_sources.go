@@ -6,18 +6,20 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
 )
 
-// ReadData reads a Docker data source: an image, network or volume that
-// already exists, or an image in its registry.
+// ReadData reads a Docker data source: an image, network, volume or
+// container that already exists, or an image in its registry.
 func (p *Provider) ReadData(ctx context.Context, req *pb.ReadDataRequest) (*pb.ReadDataResponse, error) {
 	var cfg struct {
-		Image   string `json:"image"`
-		Network string `json:"network"`
-		Volume  string `json:"volume"`
-		Name    string `json:"name"`
+		Image     string `json:"image"`
+		Network   string `json:"network"`
+		Volume    string `json:"volume"`
+		Name      string `json:"name"`
+		Container string `json:"container"`
 	}
 	if len(req.ConfigJson) > 0 {
 		if err := json.Unmarshal(req.ConfigJson, &cfg); err != nil {
@@ -75,6 +77,12 @@ func (p *Provider) ReadData(ctx context.Context, req *pb.ReadDataRequest) (*pb.R
 			"mountpoint": v.Mountpoint,
 			"labels":     labelsOrEmpty(v.Labels),
 		}
+	case "docker_container_data":
+		res, err := p.client.ContainerInspect(ctx, cfg.Container, client.ContainerInspectOptions{})
+		if err != nil {
+			return nil, fmt.Errorf("container %s: %w", cfg.Container, err)
+		}
+		out = containerData(res.Container)
 	case "docker_registry_image_data":
 		var err error
 		if out, err = p.registryImage(ctx, cfg.Name); err != nil {
@@ -141,4 +149,40 @@ func repository(name string) string {
 		name = name[:i]
 	}
 	return name
+}
+
+// containerData is a docker_container_data's attributes.
+func containerData(c container.InspectResponse) map[string]any {
+	out := map[string]any{
+		"id":              c.ID,
+		"name":            strings.TrimPrefix(c.Name, "/"),
+		"image_id":        c.Image,
+		"image":           "",
+		"running":         false,
+		"status":          "",
+		"labels":          map[string]string{},
+		"ip_addresses":    map[string]string{},
+		"published_ports": map[string]int{},
+	}
+	if c.Config != nil {
+		out["image"] = c.Config.Image
+		out["labels"] = labelsOrEmpty(c.Config.Labels)
+	}
+	if c.State != nil {
+		out["running"] = c.State.Running
+		out["status"] = string(c.State.Status)
+	}
+	if c.NetworkSettings != nil {
+		ips := map[string]string{}
+		for name, ep := range c.NetworkSettings.Networks {
+			if ep != nil && ep.IPAddress.IsValid() {
+				ips[name] = ep.IPAddress.String()
+			}
+		}
+		out["ip_addresses"] = ips
+		if ports := publishedPorts(c); ports != nil {
+			out["published_ports"] = ports
+		}
+	}
+	return out
 }

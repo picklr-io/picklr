@@ -581,6 +581,9 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		hostConfig.RestartPolicy = container.RestartPolicy{Name: restartMode(desired.Restart)}
 	}
 	hostConfig.Resources = containerResources(desired)
+	// Device limits are set only on create: changing them replaces the
+	// container.
+	desired.blkioDevices.apply(&hostConfig.Resources)
 	mounts, err := containerMounts(desired.Mounts)
 	if err != nil {
 		return nil, err
@@ -916,6 +919,9 @@ type ContainerConfig struct {
 	Privileged   bool                    `json:"privileged"`
 	ReadOnly     bool                    `json:"readOnly"`
 	SecurityOpt  []string                `json:"securityOpt"`
+
+	// Per-device block IO weights and throttles.
+	blkioDevices
 }
 
 type HealthcheckConfig struct {

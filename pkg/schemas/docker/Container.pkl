@@ -205,6 +205,21 @@ class Container extends Core.Resource {
   /// to 1000 (where the kernel supports IO weights). Changes in place.
   hidden blkioWeight: Int(isBetween(10, 1000))?
 
+  /// Block IO weights by device, e.g. ["/dev/sda"] = 200 (from 10 to 1000).
+  hidden blkioWeightDevice: Mapping<String(startsWith("/dev/")), Int(isBetween(10, 1000))>?
+
+  /// Read rate limits by device, e.g. ["/dev/sda"] = 10.mib (per second).
+  hidden blkioDeviceReadBps: Mapping<String(startsWith("/dev/")), DataSize(isPositive)>?
+
+  /// Write rate limits by device (per second).
+  hidden blkioDeviceWriteBps: Mapping<String(startsWith("/dev/")), DataSize(isPositive)>?
+
+  /// Read operations per second by device.
+  hidden blkioDeviceReadIops: Mapping<String(startsWith("/dev/")), Int(isPositive)>?
+
+  /// Write operations per second by device.
+  hidden blkioDeviceWriteIops: Mapping<String(startsWith("/dev/")), Int(isPositive)>?
+
   /// Extra groups (names or IDs) for the container's user.
   hidden groupAdd: Listing<String>(isDistinct)?
 
@@ -366,6 +381,15 @@ class Container extends Core.Resource {
     when (cpuPeriod != null) { ["cpuPeriod"] = cpuPeriod }
     when (cpuQuota != null) { ["cpuQuota"] = cpuQuota }
     when (blkioWeight != null) { ["blkioWeight"] = blkioWeight }
+    when (blkioWeightDevice != null) { ["blkioWeightDevice"] = blkioWeightDevice }
+    when (blkioDeviceReadBps != null) {
+      ["blkioDeviceReadBps"] = blkioDeviceReadBps.toMap().mapValues((_, v) -> v.toUnit("b").value.toInt()).toMapping()
+    }
+    when (blkioDeviceWriteBps != null) {
+      ["blkioDeviceWriteBps"] = blkioDeviceWriteBps.toMap().mapValues((_, v) -> v.toUnit("b").value.toInt()).toMapping()
+    }
+    when (blkioDeviceReadIops != null) { ["blkioDeviceReadIops"] = blkioDeviceReadIops }
+    when (blkioDeviceWriteIops != null) { ["blkioDeviceWriteIops"] = blkioDeviceWriteIops }
     when (oomScoreAdj != null) { ["oomScoreAdj"] = oomScoreAdj }
     when (oomKillDisable) { ["oomKillDisable"] = true }
     when (memorySwappiness != null) { ["memorySwappiness"] = memorySwappiness }

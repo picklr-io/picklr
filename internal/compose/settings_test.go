@@ -172,7 +172,7 @@ services:
 		assert.Contains(t, out, want)
 	}
 	assert.ElementsMatch(t, []string{
-		`services.app.blkio_config.device_read_bps`, `services.bad.cpu_quota "10"`, `services.bad.blkio_config.weight "5"`,
+		`services.bad.cpu_quota "10"`, `services.bad.blkio_config.weight "5"`,
 	}, p.Warnings)
 }
 
@@ -296,4 +296,29 @@ services:
 	assert.Contains(t, out, `pullPolicy = "never"`)
 	assert.Equal(t, 2, strings.Count(out, "pullPolicy"))
 	assert.Equal(t, []string{`services.d.pull_policy "daily"`}, p.Warnings)
+}
+
+func TestConvert_BlkioDevices(t *testing.T) {
+	p, out := convert(t, `
+services:
+  app:
+    image: alpine
+    blkio_config:
+      weight_device: [{path: /dev/sda, weight: 200}, {path: /dev/sdb, weight: 5}]
+      device_read_bps: [{path: /dev/sda, rate: 12mb}]
+      device_write_bps: [{path: /dev/sda, rate: 1024}]
+      device_read_iops: [{path: /dev/sda, rate: 120}]
+      device_write_iops: [{rate: 30}]
+`, nil)
+	for _, want := range []string{
+		"blkioWeightDevice {", `["/dev/sda"] = 200`, "blkioDeviceReadBps {", `["/dev/sda"] = 12.mib`,
+		`["/dev/sda"] = 1024.b`, "blkioDeviceReadIops {", `["/dev/sda"] = 120`,
+	} {
+		assert.Contains(t, out, want)
+	}
+	assert.NotContains(t, out, "blkioDeviceWriteIops")
+	assert.ElementsMatch(t, []string{
+		`services.app.blkio_config.weight_device /dev/sdb "5"`,
+		`services.app.blkio_config.device_write_iops entry without a path`,
+	}, p.Warnings)
 }

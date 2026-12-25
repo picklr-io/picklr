@@ -86,6 +86,7 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["cpuPeriod"] = hc.CPUPeriod
 		live["cpuQuota"] = hc.CPUQuota
 		live["blkioWeight"] = hc.BlkioWeight
+		liveBlkioDevices(live, hc.Resources)
 		live["oomScoreAdj"] = hc.OomScoreAdj
 		// Docker discards the OOM-killer opt-out and swappiness (leaving
 		// them unset) where cgroup v2 can't apply them, so they are
@@ -192,6 +193,13 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 			// doesn't support IO weights, and an update can't set it to 0,
 			// so a live 0 means it wasn't applied, not that it changed.
 			if w, ok := v.(uint16); ok && w == 0 {
+				continue
+			}
+			inputs[k] = v
+		case "blkioWeightDevice", "blkioDeviceReadBps", "blkioDeviceWriteBps", "blkioDeviceReadIops", "blkioDeviceWriteIops":
+			// Like the OOM settings, Docker drops device limits the
+			// kernel can't apply, so none read back isn't drift.
+			if m, ok := v.(map[string]uint64); ok && len(m) == 0 {
 				continue
 			}
 			inputs[k] = v

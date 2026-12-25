@@ -100,7 +100,7 @@ The project name is `--project-name`, else the file's top-level `name`, else the
 | `secrets` | `secrets`, for top-level secrets with a `file` (mounted at `/run/secrets/<name>` unless `target` says otherwise) |
 | `mem_limit`, `mem_reservation`, `memswap_limit`, `cpus`, `cpu_shares`, `cpuset`, `cpu_period`, `cpu_quota`, `pids_limit` | `memory`, `memoryReservation`, `memorySwap`, `cpus`, `cpuShares`, `cpusetCpus`, `cpuPeriod`, `cpuQuota`, `pidsLimit` |
 | `oom_score_adj`, `oom_kill_disable`, `mem_swappiness` | `oomScoreAdj`, `oomKillDisable`, `memorySwappiness` |
-| `blkio_config.weight` | `blkioWeight` (the per-device settings are reported) |
+| `blkio_config` | `blkioWeight`, `blkioWeightDevice`, `blkioDeviceReadBps`, `blkioDeviceWriteBps`, `blkioDeviceReadIops`, `blkioDeviceWriteIops` (device path to limit) |
 | `deploy.resources` | `limits.memory`, `limits.cpus`, `limits.pids` and `reservations.memory` as above (as `docker compose up` applies them); the rest of `deploy` is reported |
 
 Networks convert `driver`, `driver_opts`, `internal`, `attachable`, `enable_ipv6`, `ipam` and `labels`; volumes `driver`, `driver_opts` and `labels`.

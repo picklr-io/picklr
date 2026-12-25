@@ -1,10 +1,13 @@
 package compose
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestConvert_ContainerSettings(t *testing.T) {
@@ -245,4 +248,37 @@ services:
 	}
 	assert.Equal(t, 1, strings.Count(out, `"docker_container.myapp-db-1"`), "one dependency")
 	assert.Equal(t, []string{"services.app.links missing is not a service in the project"}, p.Warnings)
+}
+
+func TestConvert_AnnotationsHooksLabelFile(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "app.labels"), []byte("team=core\ntier=web\n"), 0o644))
+	main := filepath.Join(dir, "compose.yaml")
+	require.NoError(t, os.WriteFile(main, []byte(`
+services:
+  app:
+    image: alpine
+    label_file: app.labels
+    labels: {tier: api}
+    annotations: [com.example.key=value]
+    post_start:
+      - command: ./init.sh --fast
+        user: root
+        environment: {MODE: warm}
+    pre_stop:
+      - {command: [sh, -c, "kill -TERM 1"], privileged: true, working_dir: /app}
+      - {user: root}
+`), 0o644))
+	p, err := LoadFiles([]string{main}, Options{Project: "e"})
+	require.NoError(t, err)
+	out := Render(p, "picklr:/Config.pkl")
+	for _, want := range []string{
+		`["team"] = "core"`, `["tier"] = "api"`, `["com.example.key"] = "value"`,
+		`postStart {`, `"./init.sh"`, `"--fast"`, `user = "root"`, `["MODE"] = "warm"`,
+		`preStop {`, `"kill -TERM 1"`, `privileged = true`, `workingDir = "/app"`,
+	} {
+		assert.Contains(t, out, want)
+	}
+	assert.NotContains(t, out, `"web"`, "labels win over label_file")
+	assert.Equal(t, []string{"services.app.pre_stop[1] without command"}, p.Warnings)
 }

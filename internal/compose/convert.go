@@ -426,8 +426,8 @@ func (p *Project) convertService(svc string, m map[string]any) {
 		set("restart", r)
 	}
 
-	use("labels")
-	if l := stringMap(m["labels"]); len(l) > 0 {
+	use("labels", "label_file")
+	if l := p.serviceLabels(svc, m); len(l) > 0 {
 		set("labels", l)
 	}
 

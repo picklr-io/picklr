@@ -1,6 +1,7 @@
 package compose
 
 import (
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -124,6 +125,18 @@ func (p *Project) convertSettings(svc string, m map[string]any, use func(...stri
 	use("extra_hosts")
 	if hosts := extraHosts(m["extra_hosts"]); len(hosts) > 0 {
 		set("extraHosts", hosts)
+	}
+
+	use("annotations")
+	if a := keyValues(m["annotations"]); len(a) > 0 {
+		set("annotations", a)
+	}
+
+	for _, kv := range [][2]string{{"post_start", "postStart"}, {"pre_stop", "preStop"}} {
+		use(kv[0])
+		if h := p.hooks(svc, kv[0], m[kv[0]]); len(h) > 0 {
+			set(kv[1], h)
+		}
 	}
 
 	use("tmpfs")
@@ -549,4 +562,64 @@ func (p *Project) links(svc string, links, external any) (out Mapping, deps []st
 		out[alias] = name
 	}
 	return out, deps
+}
+
+// hooks converts post_start or pre_stop entries to Hook objects.
+func (p *Project) hooks(svc, key string, v any) Listing {
+	var out Listing
+	list, _ := v.([]any)
+	for i, e := range list {
+		m := asMap(e)
+		cmd := commandList(m["command"])
+		if len(cmd) == 0 {
+			p.warn("services.%s.%s[%d] without command", svc, key, i)
+			continue
+		}
+		h := Object{{"command", cmd}}
+		if u := str(m["user"]); u != "" {
+			h = append(h, Field{"user", u})
+		}
+		if d := str(m["working_dir"]); d != "" {
+			h = append(h, Field{"workingDir", d})
+		}
+		if env := keyValues(m["environment"]); len(env) > 0 {
+			h = append(h, Field{"environment", env})
+		}
+		if isTrue(m["privileged"]) {
+			h = append(h, Field{"privileged", true})
+		}
+		for _, k := range sortedKeys(m) {
+			switch k {
+			case "command", "user", "working_dir", "environment", "privileged":
+			default:
+				p.warn("services.%s.%s[%d].%s", svc, key, i, k)
+			}
+		}
+		out = append(out, h)
+	}
+	return out
+}
+
+// serviceLabels reads label_file files (KEY=VALUE lines, relative to the
+// project directory, in order) and then labels, which win.
+func (p *Project) serviceLabels(svc string, m map[string]any) Mapping {
+	labels := Mapping{}
+	for _, f := range asStrings(m["label_file"]) {
+		path := f
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(p.dir, path)
+		}
+		vars, err := LoadDotEnv(path)
+		if err != nil {
+			p.warn("services.%s.label_file %s could not be read", svc, f)
+			continue
+		}
+		for k, v := range vars {
+			labels[k] = v
+		}
+	}
+	for k, v := range stringMap(m["labels"]) {
+		labels[k] = v
+	}
+	return labels
 }

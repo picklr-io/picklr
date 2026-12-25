@@ -462,6 +462,7 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		}
 
 		if prior.ID != "" {
+			p.runPreStop(ctx, prior)
 			timeout := 10 // seconds
 			_, _ = p.client.ContainerStop(ctx, prior.ID, client.ContainerStopOptions{Timeout: &timeout})
 			if _, err := p.client.ContainerRemove(ctx, prior.ID, client.ContainerRemoveOptions{Force: true}); err != nil {
@@ -492,7 +493,11 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		}); err != nil {
 			return nil, fmt.Errorf("failed to update container %s: %w", prior.Name, err)
 		}
-		return &pb.ApplyResponse{NewStateJson: req.PriorStateJson}, nil
+		// Hooks change in place: postStart runs only when a container
+		// starts, and preStop is read from state on delete.
+		prior.PreStop = desired.PreStop
+		stateJSON, _ := json.Marshal(prior)
+		return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
 	}
 
 	var platform *ocispec.Platform
@@ -597,6 +602,9 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	hostConfig.Links = containerLinks(desired.Links)
 	hostConfig.CgroupnsMode = container.CgroupnsMode(desired.CgroupnsMode)
 	hostConfig.DeviceCgroupRules = desired.DeviceRules
+	if len(desired.Annotations) > 0 {
+		hostConfig.Annotations = desired.Annotations
+	}
 	if len(desired.Tmpfs) > 0 {
 		hostConfig.Tmpfs = desired.Tmpfs
 	}
@@ -705,10 +713,18 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		}
 	}
 
+	for i, h := range desired.PostStart {
+		if err := p.runHook(ctx, resp.ID, h); err != nil {
+			p.removeFailed(resp.ID)
+			return nil, fmt.Errorf("container %s: postStart hook %d: %w", desired.Name, i+1, err)
+		}
+	}
+
 	newState := ContainerState{
 		ID:        resp.ID,
 		Name:      desired.Name,
 		ImageName: desired.Image,
+		PreStop:   desired.PreStop,
 	}
 	if len(desired.Publish) > 0 {
 		if res, err := p.client.ContainerInspect(ctx, resp.ID, client.ContainerInspectOptions{}); err == nil {
@@ -861,6 +877,9 @@ type ContainerConfig struct {
 	Links        map[string]string       `json:"links"`
 	CgroupnsMode string                  `json:"cgroupnsMode"`
 	DeviceRules  []string                `json:"deviceCgroupRules"`
+	Annotations  map[string]string       `json:"annotations"`
+	PostStart    []Hook                  `json:"postStart"`
+	PreStop      []Hook                  `json:"preStop"`
 	Tmpfs        map[string]string       `json:"tmpfs"`
 	DNSOptions   []string                `json:"dnsOptions"`
 	CgroupParent string                  `json:"cgroupParent"`
@@ -923,6 +942,9 @@ type ContainerState struct {
 	// daemon bound, so a random one (publish without hostPort) can be
 	// referenced as ptr://docker_container/<name>/published_ports["80/tcp"].
 	PublishedPorts map[string]int `json:"published_ports,omitempty"`
+	// PreStop is the configured preStop hooks, kept in state because a
+	// delete has only the prior state.
+	PreStop []Hook `json:"pre_stop,omitempty"`
 }
 
 type NetworkConfig struct {
@@ -994,7 +1016,7 @@ type ImageState struct {
 
 // containerInPlace lists the container attributes that change without
 // recreating the container.
-var containerInPlace = map[string]bool{"restart": true, "memory": true, "cpus": true, "memoryReservation": true, "memorySwap": true, "pidsLimit": true, "cpuShares": true, "cpusetCpus": true, "cpuPeriod": true, "cpuQuota": true, "blkioWeight": true, "wait": true, "waitTimeout": true, "mustRun": true}
+var containerInPlace = map[string]bool{"restart": true, "memory": true, "cpus": true, "memoryReservation": true, "memorySwap": true, "pidsLimit": true, "cpuShares": true, "cpusetCpus": true, "cpuPeriod": true, "cpuQuota": true, "blkioWeight": true, "wait": true, "waitTimeout": true, "mustRun": true, "postStart": true, "preStop": true}
 
 // imageInPlace lists the image attributes that change without rebuilding or
 // pulling the image: only what destroy does with it.

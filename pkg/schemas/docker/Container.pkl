@@ -118,6 +118,18 @@ class Container extends Core.Resource {
   /// Labels to add to the container.
   hidden labels: Mapping<String, String>?
 
+  /// OCI annotations, passed to the runtime (non-identifying metadata).
+  hidden annotations: Mapping<String(!isEmpty), String>?
+
+  /// Commands run in the container (with exec) after it starts, in order;
+  /// a failing one fails the apply and removes the container.
+  hidden postStart: Listing<Hook>?
+
+  /// Commands run in the container (with exec) before it is stopped and
+  /// removed, in order. Failures are ignored: the container is removed
+  /// anyway.
+  hidden preStop: Listing<Hook>?
+
   /// Working directory inside the container.
   hidden workingDir: String?
 
@@ -367,6 +379,9 @@ class Container extends Core.Resource {
     ["healthcheck"] = healthcheck?.toProperties()
     ["logging"] = logging?.toMap()
     ["secrets"] = if (secrets != null) new Listing { for (s in secrets) { s.toMap() } } else null
+    when (annotations != null) { ["annotations"] = annotations }
+    when (postStart != null) { ["postStart"] = new Listing { for (h in postStart) { h.toMap() } } }
+    when (preStop != null) { ["preStop"] = new Listing { for (h in preStop) { h.toMap() } } }
     // Only when not the default, so existing containers plan no change.
     when (wait) { ["wait"] = true }
     when (waitTimeout != 60.s) { ["waitTimeout"] = "\(waitTimeout.toUnit("ms").value.toInt())ms" }
@@ -375,6 +390,32 @@ class Container extends Core.Resource {
 
   /// Volumes to mount. Format: "volume_name:/target/path" or "/host/path:/container/path"
   hidden volumes: Listing<String>?
+}
+
+/// A command run in the container with exec (postStart, preStop).
+class Hook {
+  /// The command and its arguments.
+  command: Listing<String>(!isEmpty)
+
+  /// The user to run it as (the container's user otherwise).
+  user: String(!isEmpty)?
+
+  /// The working directory (the container's otherwise).
+  workingDir: String(!isEmpty)?
+
+  /// Extra environment variables.
+  environment: Mapping<String, String>?
+
+  /// Run it with extended privileges.
+  privileged: Boolean = false
+
+  function toMap(): Mapping<String, Any> = new {
+    ["command"] = command
+    when (user != null) { ["user"] = user }
+    when (workingDir != null) { ["workingDir"] = workingDir }
+    when (environment != null) { ["environment"] = environment }
+    when (privileged) { ["privileged"] = true }
+  }
 }
 
 class Healthcheck {

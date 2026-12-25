@@ -108,6 +108,7 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["links"] = liveLinks(hc.Links)
 		live["cgroupnsMode"] = string(hc.CgroupnsMode)
 		live["deviceCgroupRules"] = hc.DeviceCgroupRules
+		live["annotations"] = hc.Annotations
 		live["tmpfs"] = hc.Tmpfs
 		live["cgroupParent"] = hc.CgroupParent
 		live["runtime"] = hc.Runtime
@@ -153,7 +154,7 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 			continue
 		}
 		switch k {
-		case "env", "labels", "ports", "driverOpts", "extraHosts", "ulimits", "sysctls", "options":
+		case "env", "labels", "annotations", "ports", "driverOpts", "extraHosts", "ulimits", "sysctls", "options":
 			// A port published by publish is a binding too, so ports
 			// compares only its own host ports.
 			inputs[k] = subset(recorded, v)

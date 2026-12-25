@@ -282,3 +282,18 @@ services:
 	assert.NotContains(t, out, `"web"`, "labels win over label_file")
 	assert.Equal(t, []string{"services.app.pre_stop[1] without command"}, p.Warnings)
 }
+
+func TestConvert_PullPolicy(t *testing.T) {
+	p, out := convert(t, `
+services:
+  a: {image: alpine, pull_policy: always}
+  b: {image: alpine, pull_policy: never}
+  c: {image: alpine, pull_policy: if_not_present}
+  d: {image: alpine, pull_policy: daily}
+  e: {build: ., pull_policy: build}
+`, nil)
+	assert.Contains(t, out, `pullPolicy = "always"`)
+	assert.Contains(t, out, `pullPolicy = "never"`)
+	assert.Equal(t, 2, strings.Count(out, "pullPolicy"))
+	assert.Equal(t, []string{`services.d.pull_policy "daily"`}, p.Warnings)
+}

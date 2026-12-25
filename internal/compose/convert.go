@@ -358,6 +358,18 @@ func (p *Project) convertService(svc string, m map[string]any) {
 	}
 	set("image", image)
 
+	use("pull_policy")
+	switch pp := str(m["pull_policy"]); {
+	case pp == "" || pp == "missing" || pp == "if_not_present":
+	case built:
+		// The image is built by its docker_image, so there is nothing to
+		// pull.
+	case pp == "always" || pp == "never":
+		set("pullPolicy", pp)
+	default:
+		p.warn("services.%s.pull_policy %q", svc, pp)
+	}
+
 	use("command", "entrypoint")
 	if c := commandList(m["command"]); c != nil {
 		set("command", c)

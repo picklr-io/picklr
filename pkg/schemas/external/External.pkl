@@ -1,0 +1,36 @@
+module picklr.`external`.External
+
+import "../Resource.pkl" as Core
+
+/// A program run while planning to look something up: it gets `query` as a
+/// JSON object on stdin and prints a JSON object of strings, recorded as
+/// `result`. Add it to `data`; reference a value as
+/// `ptr://external_data/<name>/result.<key>` (or `output("result.<key>")`).
+///
+/// A non-zero exit fails the plan with the program's stderr. Every plan runs
+/// it again, so it should only read, never change anything.
+class Program extends Core.Data {
+  provider = "external"
+  resourceType = "external_data"
+
+  /// The program and its arguments, e.g. `new { "python3"; "scripts/ami.py" }`.
+  /// A program without a slash is looked up on PATH; a relative path is
+  /// resolved from `workingDir`.
+  program: Listing<String>(!isEmpty)
+
+  /// Passed to the program as a JSON object on stdin.
+  query: Mapping<String, String>?
+
+  /// Where to run it, relative to the directory Picklr runs in.
+  workingDir: String?
+
+  /// How long it may run.
+  timeoutSeconds: Int(isPositive) = 60
+
+  properties = new {
+    ["program"] = program
+    ["query"] = query ?? new Mapping {}
+    when (workingDir != null) { ["workingDir"] = workingDir }
+    ["timeoutSeconds"] = timeoutSeconds
+  }
+}

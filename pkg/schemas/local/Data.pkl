@@ -1,0 +1,20 @@
+module picklr.`local`.Data
+
+import "../Resource.pkl" as Core
+
+/// A file on the machine Picklr runs on, read while planning, so a plan
+/// shows what changes when the file does.
+///
+/// Attributes: `content` (when the file is UTF-8 text), `content_base64`,
+/// `sha256` and `size`.
+class File extends Core.Data {
+  provider = "local"
+  resourceType = "local_file_data"
+
+  /// Relative to the directory Picklr runs in.
+  path: String(!isEmpty)
+
+  properties = new {
+    ["path"] = path
+  }
+}

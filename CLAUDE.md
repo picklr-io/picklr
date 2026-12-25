@@ -72,7 +72,7 @@ Resource types use a namespaced format: `<provider>:<Service>.<Resource>`
 - AWS: `aws:S3.Bucket`, `aws:EC2.Instance`, `aws:IAM.Role`, `aws:Lambda.Function`
 - Docker: `docker_container`, `docker_network`, `docker_volume`, `docker_image`
 - Null: `null_resource`
-- Local: `local_file` (`providers/local`, schemas in `pkg/schemas/local/` (module names quote `local`, a Pkl keyword); `file.go`: atomic write, Read reports a deleted file missing and edited content or mode as drift), `local_command` (`command.go`: runs on create, `destroyCommand` on destroy (in place), state `exit_code`/`stdout`; failures are a `commandError` whose `Permanent()` makes `engine.IsTransientError` skip the retry)
+- Local: `local_file` (`providers/local`, schemas in `pkg/schemas/local/` (module names quote `local`, a Pkl keyword); `file.go`: atomic write, Read reports a deleted file missing and edited content or mode as drift), `local_command` (`command.go`: runs on create, `destroyCommand` on destroy (in place), state `exit_code`/`stdout`; failures are a `commandError` whose `Permanent()` makes `engine.IsTransientError` skip the retry) and the `local_file_data` data source (`data.go`)
 
 ### Resource References (ptr://)
 

@@ -129,6 +129,10 @@ class Container extends Core.Resource {
   /// such as NVIDIA's, on the Docker host).
   hidden gpus: Listing<GpuRequest>?
 
+  /// Arbitrary values whose change replaces the resource, e.g. a hash of a
+  /// file it uses: ["config"] = read("app.conf").text.sha256.
+  hidden triggers: Mapping<String, String>?
+
   /// OCI annotations, passed to the runtime (non-identifying metadata).
   hidden annotations: Mapping<String(!isEmpty), String>?
 
@@ -416,6 +420,7 @@ class Container extends Core.Resource {
     ["logging"] = logging?.toMap()
     ["secrets"] = if (secrets != null) new Listing { for (s in secrets) { s.toMap() } } else null
     when (annotations != null) { ["annotations"] = annotations }
+    when (triggers != null) { ["triggers"] = triggers }
     when (gpus != null) { ["gpus"] = new Listing { for (g in gpus) { g.toMap() } } }
     when (postStart != null) { ["postStart"] = new Listing { for (h in postStart) { h.toMap() } } }
     when (preStop != null) { ["preStop"] = new Listing { for (h in preStop) { h.toMap() } } }

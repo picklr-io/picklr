@@ -612,6 +612,22 @@ replacement that pulls it again:
 registry can't be reached, the plan logs a warning and treats the image as
 unchanged. Switching `keepUpdated` is an in-place update.
 
+### Triggers
+
+`triggers` on a `docker_image` or `docker_container` is a map of strings
+that Docker never sees: any change to it replaces the resource. Use it for
+what Picklr can't otherwise see change, such as a configuration file a
+container reads from a bind mount, or files an image's Dockerfile copies
+from outside its build context:
+
+```pkl
+["api"] {
+  image = "myapp:1.4"
+  mounts { new { type = "bind"; source = "./api.conf"; target = "/etc/api.conf"; readOnly = true } }
+  triggers { ["config"] = read("api.conf").text.sha256 }
+}
+```
+
 ### Networks
 
 `ipam` sets a network's address ranges, so it doesn't clash with a VPN or

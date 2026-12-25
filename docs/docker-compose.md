@@ -26,6 +26,17 @@ After that, manage the resources with Picklr only. `docker compose down` would r
 
 A service with `build` gets a `docker_image` with the same name Compose gives it (the service's `image`, else `<project>-<service>`), and the container depends on it, so the image is built first. `context`, `dockerfile`, `args`, `labels`, `target`, `tags` and a single entry in `platforms` are converted. Remote contexts (Git URLs) and other build keys, such as `cache_from` or `ssh`, are reported.
 
+## Files
+
+Like `docker compose`, the command reads the files named on the command line, merged in order (later files override earlier ones). Without arguments it reads the files `COMPOSE_FILE` lists (separated by `:`, or `;` on Windows, or `COMPOSE_PATH_SEPARATOR`). Without that, it reads `compose.yaml` (or `compose.yml`, `docker-compose.yaml`, `docker-compose.yml`) together with its override file, `compose.override.yaml` and so on, when one exists:
+
+```bash
+picklr migrate-from-compose                                   # compose.yaml + compose.override.yaml
+picklr migrate-from-compose compose.yaml compose.prod.yaml -o prod/main.pkl
+```
+
+Files merge with Compose's rules. Maps such as `environment` and `labels` merge by key, whether they are written as maps or as lists. `command`, `entrypoint`, `image` and a healthcheck's `test` are replaced. `volumes` and `devices` merge by target path, and `secrets` and `configs` by name. `networks` and `depends_on` merge by name. Other lists, such as `ports`, `dns` and `cap_add`, are appended without duplicates. The `.env` file and the default project name come from the first file's directory.
+
 ## Names
 
 Resources get the names Compose gives them, so they line up with what `docker compose up` created:

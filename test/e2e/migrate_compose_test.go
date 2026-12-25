@@ -66,3 +66,36 @@ func TestMigrateFromCompose(t *testing.T) {
 	assert.Equal(t, []string{"shop-db-1", "shop-web-1"}, res.Containers)
 	assert.Contains(t, res.Config, "hostPort = 8080")
 }
+
+// TestMigrateFromCompose_Override checks that compose.override.yaml is merged
+// by default, that named files replace the defaults, and COMPOSE_FILE.
+func TestMigrateFromCompose_Override(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644))
+	}
+	write("compose.yaml", "name: ovr\nservices:\n  web:\n    image: nginx:1.26\n")
+	write("compose.override.yaml", "services:\n  web:\n    image: nginx:1.27\n  extra:\n    image: redis:7\n")
+	write("compose.prod.yaml", "services:\n  web:\n    image: nginx:1.27-alpine\n")
+
+	out, err := run(t, dir, "migrate-from-compose", "--stdout")
+	require.NoError(t, err, out)
+	assert.Contains(t, out, `image = "nginx:1.27"`)
+	assert.Contains(t, out, `["ovr-extra-1"]`)
+
+	out, err = run(t, dir, "migrate-from-compose", "--stdout", "compose.yaml", "compose.prod.yaml")
+	require.NoError(t, err, out)
+	assert.Contains(t, out, `image = "nginx:1.27-alpine"`)
+	assert.NotContains(t, out, "ovr-extra-1", "named files don't load the override")
+
+	out, err = runEnv(t, dir, []string{"COMPOSE_FILE=compose.yaml:compose.prod.yaml"}, "migrate-from-compose", "--stdout")
+	require.NoError(t, err, out)
+	assert.Contains(t, out, `image = "nginx:1.27-alpine"`)
+
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "main.pkl"), nil, 0o644))
+	out, err = run(t, dir, "migrate-from-compose", "--force")
+	require.NoError(t, err, out)
+	assert.Contains(t, out, "from compose.yaml, compose.override.yaml")
+	out, err = run(t, dir, "validate")
+	require.NoError(t, err, out)
+}

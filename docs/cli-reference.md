@@ -468,18 +468,18 @@ Resources `main.pkl` configures (at the same address) are recorded with their co
 | `--dry-run` | Print each Terraform address, the Picklr address it becomes and whether `main.pkl` configures it, without writing state or taking the lock |
 | `--json` | Print the result as JSON: `dry_run`, `state_file`, `workspace`, `serial`, `lineage`, `resources` (`address`, `type`, `provider`, `terraform_address`, `configured`), `unconfigured` and `outputs` |
 
-### `picklr migrate-from-compose [compose-file]`
+### `picklr migrate-from-compose [compose-file...]`
 
 Convert a Docker Compose file into a Picklr configuration for the Docker provider.
 
 ```bash
 picklr migrate-from-compose
-picklr migrate-from-compose docker-compose.prod.yml -o prod/main.pkl
+picklr migrate-from-compose compose.yaml compose.prod.yaml -o prod/main.pkl
 picklr migrate-from-compose --stdout
 picklr migrate-from-compose --import
 ```
 
-Reads the file named, or the first of `compose.yaml`, `compose.yml`, `docker-compose.yaml` and `docker-compose.yml` in the current directory, and writes `main.pkl` (owner-only, since it can hold values from the environment). Variables are interpolated from the environment and the `.env` file beside the compose file. Names follow Compose's, so the configuration can take over what `docker compose up` made: see [Docker Compose](docker-compose.md) for what is converted. Settings that can't be converted are listed in comments at the top of the file and printed.
+Reads the files named, merged in order. Without arguments it reads `COMPOSE_FILE`, else the first of `compose.yaml`, `compose.yml`, `docker-compose.yaml` and `docker-compose.yml` in the current directory together with its override file (`compose.override.yaml` and so on), and writes `main.pkl` (owner-only, since it can hold values from the environment). Variables are interpolated from the environment and the `.env` file beside the compose file. Names follow Compose's, so the configuration can take over what `docker compose up` made: see [Docker Compose](docker-compose.md) for what is converted. Settings that can't be converted are listed in comments at the top of the file and printed.
 
 | Flag | Description |
 |------|-------------|
@@ -488,7 +488,7 @@ Reads the file named, or the first of `compose.yaml`, `compose.yml`, `docker-com
 | `--stdout` | Print the configuration instead of writing it |
 | `--force` | Overwrite the output file if it exists (by default the command refuses) |
 | `--import` | Add `imports` entries for the containers, networks, volumes and images that exist already (asking the Docker daemon), so the first apply adopts what `docker compose up` made |
-| `--json` | Print `project`, `source`, `output`, `containers`, `networks`, `volumes`, `images`, `imports` and `warnings` (with `--stdout`, the configuration as `config`) |
+| `--json` | Print `project`, `source`, `files`, `output`, `containers`, `networks`, `volumes`, `images`, `imports` and `warnings` (with `--stdout`, the configuration as `config`) |
 
 ## JSON Output
 

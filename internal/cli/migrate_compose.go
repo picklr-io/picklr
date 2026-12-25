@@ -14,13 +14,16 @@ import (
 )
 
 var migrateComposeCmd = &cobra.Command{
-	Use:   "migrate-from-compose [compose-file]",
+	Use:   "migrate-from-compose [compose-file...]",
 	Short: "Convert a Docker Compose file into a Picklr configuration",
 	Long: `Reads a Docker Compose file and writes a main.pkl that manages the same
 containers, networks and volumes with the Docker provider.
 
-Without an argument it looks for compose.yaml, compose.yml,
-docker-compose.yaml or docker-compose.yml in the current directory.
+Without an argument it reads the files COMPOSE_FILE names, else the first
+of compose.yaml, compose.yml, docker-compose.yaml and docker-compose.yml in
+the current directory together with its override file
+(compose.override.yaml and so on), as docker compose does. Several files
+are merged in order, later ones overriding earlier ones.
 Variables are interpolated from the environment and the .env file beside
 the compose file, as Compose does. Names follow Compose's (networks and
 volumes <project>_<name>, containers container_name or
@@ -31,10 +34,10 @@ get imports entries, so the first apply adopts them.
 
 Example:
   picklr migrate-from-compose
-  picklr migrate-from-compose docker-compose.prod.yml -o prod/main.pkl
+  picklr migrate-from-compose compose.yaml compose.prod.yaml -o prod/main.pkl
   picklr migrate-from-compose --stdout
   picklr migrate-from-compose --import`,
-	Args: cobra.MaximumNArgs(1),
+	Args: cobra.ArbitraryArgs,
 	RunE: runMigrateCompose,
 }
 
@@ -64,6 +67,7 @@ func init() {
 type composeResult struct {
 	Project    string   `json:"project"`
 	Source     string   `json:"source"`
+	Files      []string `json:"files"`
 	Output     string   `json:"output,omitempty"`
 	Containers []string `json:"containers"`
 	Networks   []string `json:"networks"`
@@ -74,30 +78,44 @@ type composeResult struct {
 	Config     string   `json:"config,omitempty"`
 }
 
-func findComposeFile(args []string) (string, error) {
-	if len(args) == 1 {
-		return args[0], nil
+// findComposeFiles returns the files to read: the arguments, else
+// COMPOSE_FILE, else the default file and its override.
+func findComposeFiles(args []string) ([]string, error) {
+	if len(args) > 0 {
+		return args, nil
+	}
+	if env := os.Getenv("COMPOSE_FILE"); env != "" {
+		sep := os.Getenv("COMPOSE_PATH_SEPARATOR")
+		if sep == "" {
+			sep = string(os.PathListSeparator)
+		}
+		return strings.Split(env, sep), nil
 	}
 	for _, f := range composeFiles {
 		if _, err := os.Stat(f); err == nil {
-			return f, nil
+			files := []string{f}
+			if o := compose.FindOverride(f); o != "" {
+				files = append(files, o)
+			}
+			return files, nil
 		}
 	}
-	return "", fmt.Errorf("no compose file found (looked for %s)", strings.Join(composeFiles, ", "))
+	return nil, fmt.Errorf("no compose file found (looked for %s)", strings.Join(composeFiles, ", "))
 }
 
 func runMigrateCompose(cmd *cobra.Command, args []string) error {
-	src, err := findComposeFile(args)
+	files, err := findComposeFiles(args)
 	if err != nil {
 		return err
 	}
+	src := strings.Join(files, ", ")
 	env := map[string]string{}
 	for _, kv := range os.Environ() {
 		if k, v, ok := strings.Cut(kv, "="); ok {
 			env[k] = v
 		}
 	}
-	project, err := compose.LoadFile(src, compose.Options{Project: composeProject, Env: env})
+	project, err := compose.LoadFiles(files, compose.Options{Project: composeProject, Env: env})
 	if err != nil {
 		return err
 	}
@@ -110,7 +128,8 @@ func runMigrateCompose(cmd *cobra.Command, args []string) error {
 
 	res := composeResult{
 		Project:    project.Name,
-		Source:     src,
+		Source:     files[0],
+		Files:      files,
 		Containers: names(project.Containers),
 		Networks:   names(project.Networks),
 		Volumes:    names(project.Volumes),

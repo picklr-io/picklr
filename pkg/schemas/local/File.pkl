@@ -5,7 +5,7 @@ import "../Resource.pkl" as Core
 /// A file on the machine Picklr runs on, written from the configuration.
 /// Add it to `resources`. Mark the content sensitive with
 /// `sensitiveProperties { "content" }` to mask it in plans.
-class File extends Core.Resource {
+open class File extends Core.Resource {
   provider = "local"
   resourceType = "local_file"
 
@@ -27,4 +27,14 @@ class File extends Core.Resource {
     when (contentBase64 != null) { ["contentBase64"] = contentBase64 } else { ["content"] = content ?? "" }
     ["mode"] = mode
   }
+}
+
+/// A file whose content is secret, e.g. a private key from a
+/// `tls_private_key`: `content` and `contentBase64` are masked in plans and
+/// state output, and the mode defaults to 0o600. Otherwise the same as
+/// `File`.
+class SensitiveFile extends File {
+  resourceType = "local_sensitive_file"
+  mode = 0o600
+  sensitiveProperties = new Listing { "content"; "contentBase64" }
 }

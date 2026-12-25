@@ -22,6 +22,9 @@ import (
 type Provider struct {
 	pb.UnimplementedProviderServer
 	client *client.Client
+	// credentials are the registry credentials from the provider settings,
+	// by registry host.
+	credentials map[string]credentials
 }
 
 func New() *Provider {
@@ -86,7 +89,10 @@ func (p *Provider) Configure(ctx context.Context, req *pb.ConfigureRequest) (*pb
 				Detail:   err.Error(),
 			}}}, nil
 		}
+		var raw map[string]any
+		_ = json.Unmarshal(req.ConfigJson, &raw)
 		p.client = cli
+		p.credentials = registryCredentials(raw)
 		return &pb.ConfigureResponse{}, nil
 	}
 	if err := p.ensureClient(); err != nil {
@@ -314,7 +320,11 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		io.Copy(io.Discard, resp.Body)
 	} else {
 		// PULL only
-		reader, err := p.client.ImagePull(ctx, desired.Name, client.ImagePullOptions{})
+		auth, err := p.registryAuth(desired.Name)
+		if err != nil {
+			return nil, fmt.Errorf("failed to encode registry credentials: %w", err)
+		}
+		reader, err := p.client.ImagePull(ctx, desired.Name, client.ImagePullOptions{RegistryAuth: auth})
 		if err != nil {
 			return nil, fmt.Errorf("failed to pull image: %w", err)
 		}
@@ -384,7 +394,11 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		if !cerrdefs.IsNotFound(err) {
 			return nil, fmt.Errorf("failed to inspect image %s: %w", desired.Image, err)
 		}
-		reader, err := p.client.ImagePull(ctx, desired.Image, client.ImagePullOptions{})
+		auth, err := p.registryAuth(desired.Image)
+		if err != nil {
+			return nil, fmt.Errorf("failed to encode registry credentials: %w", err)
+		}
+		reader, err := p.client.ImagePull(ctx, desired.Image, client.ImagePullOptions{RegistryAuth: auth})
 		if err != nil {
 			return nil, fmt.Errorf("failed to pull image %s: %w", desired.Image, err)
 		}

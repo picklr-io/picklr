@@ -17,6 +17,15 @@ class Alias {
 
   /// The Docker API version to use.
   apiVersion: String?
+
+  /// Registry credentials (see `Config.registryAuth`).
+  registryAuth: Mapping<String, RegistryCredentials>?
+}
+
+/// A registry username and password (or access token).
+class RegistryCredentials {
+  username: String(!isEmpty)
+  password: String(!isEmpty)
 }
 
 class Config {
@@ -31,6 +40,13 @@ class Config {
   /// The Docker API version to use, e.g. "1.45". Unset uses DOCKER_API_VERSION,
   /// else the version the daemon offers.
   apiVersion: String?
+
+  /// Credentials for pulling images from private registries, by registry host
+  /// ("ghcr.io", "registry.example.com:5000", or "docker.io" for images
+  /// without a registry host), e.g.
+  /// `registryAuth { ["ghcr.io"] { username = "me"; password = read("env:GHCR_TOKEN") } }`.
+  /// The password is saved in state with the other provider settings.
+  registryAuth: Mapping<String, RegistryCredentials>?
 
   /// More configurations of the Docker provider, by alias, for resources on
   /// other daemons. A resource picks one with `providerAlias`. Settings an

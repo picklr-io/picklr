@@ -34,15 +34,16 @@ data: Listing<Resource.Data> = new {}
 /// configurations are keyed "<provider>.<alias>" (e.g. "aws.west"); add
 /// settings for any provider's alias here, e.g. `providers { ["docker.remote"] { ... } }`.
 providers: Mapping<String, Mapping<String, Any>> = new {
-  when (docker != null && (docker.host != null || docker.certPath != null || docker.apiVersion != null)) {
-    ["docker"] = dockerSettings(docker.host, docker.certPath, docker.apiVersion)
+  when (docker != null && (docker.host != null || docker.certPath != null || docker.apiVersion != null || docker.registryAuth != null)) {
+    ["docker"] = dockerSettings(docker.host, docker.certPath, docker.apiVersion, docker.registryAuth)
   }
   when (docker != null && docker.providerAliases != null) {
     for (alias, s in docker.providerAliases) {
       ["docker.\(alias)"] = dockerSettings(
         s.host ?? docker.host,
         s.certPath ?? docker.certPath,
-        s.apiVersion ?? docker.apiVersion
+        s.apiVersion ?? docker.apiVersion,
+        s.registryAuth ?? docker.registryAuth
       )
     }
   }
@@ -63,7 +64,19 @@ providers: Mapping<String, Mapping<String, Any>> = new {
   }
 }
 
-local function dockerSettings(host: String?, certPath: String?, apiVersion: String?): Mapping<String, Any> = new {
+local function dockerSettings(
+  host: String?,
+  certPath: String?,
+  apiVersion: String?,
+  registryAuth: Mapping<String, Docker.RegistryCredentials>?
+): Mapping<String, Any> = new {
+  // Flat keys, so the settings stay a map of strings.
+  when (registryAuth != null) {
+    for (registry, creds in registryAuth) {
+      ["registryUsername:\(registry)"] = creds.username
+      ["registryPassword:\(registry)"] = creds.password
+    }
+  }
   when (host != null) {
     ["host"] = host
   }

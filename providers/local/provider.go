@@ -27,7 +27,7 @@ func (p *Provider) Configure(ctx context.Context, req *pb.ConfigureRequest) (*pb
 }
 
 // fileInPlace are a file's attributes that are rewritten in place.
-var fileInPlace = map[string]bool{"content": true, "contentBase64": true, "source": true, "mode": true}
+var fileInPlace = map[string]bool{"content": true, "contentBase64": true, "source": true, "mode": true, "directoryMode": true}
 
 // AlwaysPlan makes the engine plan files whose configuration hasn't
 // changed, because a file copied from `source` changes with its source.

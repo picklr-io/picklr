@@ -30,12 +30,18 @@ open class File extends Core.Resource {
   /// Permission bits, e.g. 0o600 for a secret or 0o755 for a script.
   mode: Int(isBetween(0, 0o7777)) = 0o644
 
+  /// Permission bits for the missing directories the file is written in,
+  /// e.g. 0o700 for a directory holding secrets. Existing directories are
+  /// left alone.
+  directoryMode: Int(isBetween(0, 0o7777)) = 0o755
+
   properties = new {
     ["path"] = path
     when (contentBase64 != null) { ["contentBase64"] = contentBase64 }
     when (source != null) { ["source"] = source }
     when (contentBase64 == null && source == null) { ["content"] = content ?? "" }
     ["mode"] = mode
+    when (directoryMode != 0o755) { ["directoryMode"] = directoryMode }
   }
 }
 

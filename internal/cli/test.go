@@ -65,11 +65,21 @@ func runTest(cmd *cobra.Command, args []string) error {
 			continue
 		}
 		configPath := filepath.Join(filepath.Dir(file), filepath.FromSlash(tf.Configuration))
+		// The file's runs share a throwaway state: apply runs add to it,
+		// later runs plan against it.
+		ts := &testState{state: &ir.State{Version: 1, Lineage: state.NewLineage()}}
 		for _, run := range tf.Runs {
-			r := testResult{File: rel, Run: run.Name, Failures: runTestRun(ctx, configPath, run)}
+			r := testResult{File: rel, Run: run.Name, Failures: runTestRun(ctx, configPath, run, ts)}
 			r.Passed = len(r.Failures) == 0
 			results = append(results, r)
 			printTestResult(r)
+		}
+		if len(ts.state.Resources) > 0 {
+			if err := destroyTestState(ctx, ts); err != nil {
+				r := testResult{File: rel, Run: "(destroy)", Failures: []string{err.Error()}}
+				results = append(results, r)
+				printTestResult(r)
+			}
 		}
 	}
 
@@ -123,9 +133,16 @@ func testFiles(wd string, args []string) ([]string, error) {
 	return files, nil
 }
 
-// runTestRun plans the configuration at configPath as run says and
-// returns each expectation that failed.
-func runTestRun(ctx context.Context, configPath string, run *ir.TestRun) []string {
+// testState is the state a test file's runs share, and the configuration
+// that last applied to it, whose provider settings destroy uses.
+type testState struct {
+	state *ir.State
+	cfg   *ir.Config
+}
+
+// runTestRun plans (and for an apply run, applies) the configuration at
+// configPath as run says and returns each expectation that failed.
+func runTestRun(ctx context.Context, configPath string, run *ir.TestRun, ts *testState) []string {
 	props := map[string]string{}
 	for k, v := range externalProps {
 		props[k] = v
@@ -134,7 +151,18 @@ func runTestRun(ctx context.Context, configPath string, run *ir.TestRun) []strin
 		props[k] = v
 	}
 
-	cfg, plan, err := planTestRun(ctx, configPath, props)
+	cfg, plan, eng, err := planTestRun(ctx, configPath, props, ts.state)
+	if err == nil && run.Command == "apply" {
+		ts.cfg = cfg
+		var applied *ir.State
+		applied, err = eng.ApplyPlan(ctx, plan, ts.state)
+		if applied != nil {
+			ts.state = applied
+		}
+		if err != nil {
+			err = fmt.Errorf("apply failed: %w", err)
+		}
+	}
 	if run.ExpectError != nil {
 		switch {
 		case err == nil:
@@ -150,35 +178,72 @@ func runTestRun(ctx context.Context, configPath string, run *ir.TestRun) []strin
 	if run.Expect == nil {
 		return nil
 	}
-	return checkTestExpect(run.Expect, cfg, plan)
+	var applied *ir.State
+	if run.Command == "apply" {
+		applied = ts.state
+	}
+	return checkTestExpect(run.Expect, cfg, plan, applied)
 }
 
-// planTestRun plans the configuration against an empty state.
-func planTestRun(ctx context.Context, configPath string, props map[string]string) (*ir.Config, *ir.Plan, error) {
+// destroyTestState destroys what a test file's apply runs made.
+func destroyTestState(ctx context.Context, ts *testState) error {
+	cfg := &ir.Config{}
+	if ts.cfg != nil {
+		cfg = ts.cfg
+	}
+	registry := provider.NewRegistry()
+	if err := loadStateProviders(registry, ts.state); err != nil {
+		return err
+	}
+	eng := engine.NewEngine(registry)
+	plan, err := eng.CreatePlan(ctx, destroyConfig(cfg), ts.state)
+	if err != nil {
+		return fmt.Errorf("planning the destroy of what the runs applied: %w", err)
+	}
+	if _, err := eng.ApplyPlan(ctx, plan, ts.state); err != nil {
+		return fmt.Errorf("destroying what the runs applied (left behind: %s): %w", strings.Join(stateAddressList(ts.state), ", "), err)
+	}
+	return nil
+}
+
+func stateAddressList(st *ir.State) []string {
+	addrs := make([]string, 0, len(st.Resources))
+	for _, r := range st.Resources {
+		addrs = append(addrs, r.Address())
+	}
+	return addrs
+}
+
+// planTestRun plans the configuration against st.
+func planTestRun(ctx context.Context, configPath string, props map[string]string, st *ir.State) (*ir.Config, *ir.Plan, *engine.Engine, error) {
 	dir := filepath.Dir(configPath)
 	evaluator := eval.NewEvaluator(dir)
 	cfg, err := evaluator.LoadConfig(ctx, filepath.Base(configPath), props)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if err := engine.ValidateConfig(cfg); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	registry := provider.NewRegistry()
 	if err := loadRequiredProviders(registry, cfg); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
+	}
+	if err := loadStateProviders(registry, st); err != nil {
+		return nil, nil, nil, err
 	}
 	eng := engine.NewEngine(registry)
 	eng.RemoteState = remoteStateReader(dir, evaluator)
-	plan, err := eng.CreatePlan(ctx, cfg, &ir.State{Version: 1, Lineage: state.NewLineage()})
+	plan, err := eng.CreatePlan(ctx, cfg, st.Clone())
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return cfg, plan, nil
+	return cfg, plan, eng, nil
 }
 
-// checkTestExpect compares a plan with what a run expects.
-func checkTestExpect(expect *ir.TestExpect, cfg *ir.Config, plan *ir.Plan) []string {
+// checkTestExpect compares a plan with what a run expects. After an apply
+// run, applied is the new state: outputs, checks and attributes come from it.
+func checkTestExpect(expect *ir.TestExpect, cfg *ir.Config, plan *ir.Plan, applied *ir.State) []string {
 	var failures []string
 
 	actions := map[string]string{}
@@ -211,6 +276,9 @@ func checkTestExpect(expect *ir.TestExpect, cfg *ir.Config, plan *ir.Plan) []str
 			outputs[oc.Name] = oc.After
 		}
 	}
+	if applied != nil {
+		outputs = applied.Outputs
+	}
 	for _, name := range sortedKeys(expect.Outputs) {
 		want := expect.Outputs[name]
 		got, ok := outputs[name]
@@ -222,8 +290,12 @@ func checkTestExpect(expect *ir.TestExpect, cfg *ir.Config, plan *ir.Plan) []str
 		}
 	}
 
+	checkResults := plan.CheckResults
+	if applied != nil {
+		checkResults = engine.EvaluateChecks(cfg.Checks, applied, nil)
+	}
 	checks := map[string]string{}
-	for _, r := range plan.CheckResults {
+	for _, r := range checkResults {
 		checks[r.Name] = r.Status
 	}
 	for _, name := range sortedKeys(expect.Checks) {
@@ -234,6 +306,44 @@ func checkTestExpect(expect *ir.TestExpect, cfg *ir.Config, plan *ir.Plan) []str
 			failures = append(failures, fmt.Sprintf("check %s: expected %s, but there is no such check", name, want))
 		case got != want:
 			failures = append(failures, fmt.Sprintf("check %s: expected %s, got %s", name, want, got))
+		}
+	}
+
+	if len(expect.Attributes) > 0 {
+		failures = append(failures, checkTestAttributes(expect.Attributes, applied)...)
+	}
+	return failures
+}
+
+// checkTestAttributes compares resources' attributes after an apply run
+// with what it expects: an output the provider returned, else the input.
+func checkTestAttributes(expected map[string]map[string]any, applied *ir.State) []string {
+	if applied == nil {
+		return []string{"attributes can only be checked by an apply run"}
+	}
+	byAddr := map[string]*ir.ResourceState{}
+	for _, r := range applied.Resources {
+		byAddr[r.Address()] = r
+	}
+	var failures []string
+	for _, addr := range sortedKeys(expected) {
+		rs, ok := byAddr[addr]
+		if !ok {
+			failures = append(failures, fmt.Sprintf("%s: expected attributes, but it isn't in state after apply", addr))
+			continue
+		}
+		for _, attr := range sortedKeys(expected[addr]) {
+			want := expected[addr][attr]
+			got, ok := rs.Outputs[attr]
+			if !ok {
+				got, ok = rs.Inputs[attr]
+			}
+			switch {
+			case !ok:
+				failures = append(failures, fmt.Sprintf("%s.%s: expected %s, but it has no such attribute", addr, attr, testValue(want)))
+			case !sameTestValue(want, got):
+				failures = append(failures, fmt.Sprintf("%s.%s: expected %s, got %s", addr, attr, testValue(want), testValue(got)))
+			}
 		}
 	}
 	return failures

@@ -79,3 +79,37 @@ class RandomPassword extends Chars {
   minSpecial = if (special) 1 else 0
   sensitiveProperties = new Listing { "result" }
 }
+
+/// Random bytes for unique names, e.g. ptr://random_id/<name>/hex.
+///
+/// Attributes, each starting with `prefix`: `hex`, `b64_url` (URL-safe
+/// base64 without padding), `b64_std` (standard base64) and `dec` (the
+/// bytes as an unsigned decimal number).
+class RandomId extends Value {
+  resourceType = "random_id"
+
+  /// How many random bytes to generate.
+  byteLength: Int(isBetween(1, 256)) = 8
+
+  /// Text put in front of each attribute.
+  prefix: String?
+
+  hidden settings = new {
+    ["byteLength"] = byteLength
+    when (prefix != null) { ["prefix"] = prefix }
+  }
+}
+
+/// A random whole number from `min` to `max`, inclusive, e.g. a port or a
+/// spread of start times. Reference it as ptr://random_integer/<name>/result.
+class RandomInteger extends Value {
+  resourceType = "random_integer"
+
+  min: Int
+  max: Int(this >= min)
+
+  hidden settings = new {
+    ["min"] = min
+    ["max"] = max
+  }
+}

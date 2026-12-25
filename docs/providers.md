@@ -1321,6 +1321,29 @@ resources {
 }
 ```
 
+### random_id and random_integer
+
+`RandomId` generates `byteLength` random bytes (default 8) for unique names.
+Its attributes are the bytes as `hex`, `b64_url` (URL-safe base64 without
+padding), `b64_std` (standard base64) and `dec` (an unsigned decimal
+number), each starting with the optional `prefix`. `RandomInteger`
+generates a whole number from `min` to `max`, inclusive, as `result`.
+`examples/random-values` uses both.
+
+```pkl
+resources {
+  new Random.RandomId {
+    name = "bucket"
+    byteLength = 4
+    prefix = "logs-"
+  }
+  new S3.Bucket {
+    name = "logs"
+    bucket = "ptr://random_id/bucket/hex"
+  }
+}
+```
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

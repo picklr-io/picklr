@@ -1,0 +1,43 @@
+// Random values that stay fixed until their triggers change: an ID for a
+// unique name, a port, and a password, written into local files.
+amends "../../pkg/schemas/Config.pkl"
+import "../../pkg/schemas/random/Random.pkl"
+import "../../pkg/schemas/local/File.pkl"
+
+local environment = "dev"
+
+resources {
+  new Random.RandomId {
+    name = "app"
+    byteLength = 4
+    prefix = "app-"
+    // A new environment gets a new ID.
+    triggers { ["environment"] = environment }
+  }
+  new Random.RandomInteger {
+    name = "port"
+    min = 20000
+    max = 29999
+  }
+  new Random.RandomPassword {
+    name = "admin"
+    length = 24
+  }
+  new File.File {
+    name = "app-id"
+    path = "out/app-id"
+    content = "ptr://random_id/app/hex"
+  }
+  new File.File {
+    name = "admin-password"
+    path = "out/admin-password"
+    content = "ptr://random_password/admin/result"
+    mode = 0o600
+    sensitiveProperties { "content" }
+  }
+}
+
+outputs {
+  ["app_id"] = "ptr://random_id/app/hex"
+  ["port"] = "ptr://random_integer/port/result"
+}

@@ -5,7 +5,7 @@ Type-safe Infrastructure as Code built on Apple's [Pkl](https://pkl-lang.org/) c
 - **Type-safe resources.** Every resource is a Pkl class, so typos and wrong types fail at `validate` time, before anything touches your cloud.
 - **Git-native, human-readable state.** State and plans are plain Pkl/JSON files with sorted keys that diff cleanly.
 - **One language end to end.** Config, modules, policies and state all use Pkl.
-- **Providers** for AWS (120+ resource types across EC2, S3, IAM, Lambda, RDS, ECS, EKS and more), Docker, zip archives, HTTP lookups, external programs, cloud-init user data, local files and commands, random values, timestamps, TLS keys and certificates, and a null provider for testing.
+- **Providers** for AWS (120+ resource types across EC2, S3, IAM, Lambda, RDS, ECS, EKS and more), Docker, zip archives, HTTP lookups, external programs, cloud-init user data, DNS lookups, local files and commands, random values, timestamps, TLS keys and certificates, and a null provider for testing.
 
 ## Install
 

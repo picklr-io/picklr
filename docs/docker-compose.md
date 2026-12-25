@@ -4,9 +4,27 @@
 
 ```bash
 cd my-app            # where compose.yaml lives
-picklr migrate-from-compose
+picklr migrate-from-compose --import
 picklr plan
 ```
+
+Write `main.pkl` beside the compose file: relative paths (bind mounts, build contexts, secret files) are kept as they are, so they resolve from the same directory.
+
+## Taking over a running project
+
+If `docker compose up` already created the project, add `--import`. The command asks the Docker daemon (from `DOCKER_HOST` and the other usual variables) which of the containers, networks, volumes and built images exist, and adds an `imports` entry for each one. The first `picklr apply` then adopts them instead of trying to create them again, and changes only what differs from the configuration. A project converted this way normally plans no changes:
+
+```bash
+picklr migrate-from-compose --import
+picklr apply          # imports 5, changes nothing
+docker compose ls     # Compose still lists the project: stop using it for these resources
+```
+
+After that, manage the resources with Picklr only. `docker compose down` would remove them behind Picklr's back, and the next plan would create them again.
+
+## Builds
+
+A service with `build` gets a `docker_image` with the same name Compose gives it (the service's `image`, else `<project>-<service>`), and the container depends on it, so the image is built first. `context`, `dockerfile`, `args`, `labels`, `target`, `tags` and a single entry in `platforms` are converted. Remote contexts (Git URLs) and other build keys, such as `cache_from` or `ssh`, are reported.
 
 ## Names
 
@@ -54,4 +72,4 @@ The project name is `--project-name`, else the file's top-level `name`, else the
 
 Networks convert `driver`, `driver_opts`, `internal`, `attachable`, `enable_ipv6`, `ipam` and `labels`; volumes `driver`, `driver_opts` and `labels`.
 
-Anything else, such as anonymous volumes, `deploy.replicas`, `profiles`, `configs` or `build`, is listed in a comment at the top of the generated file and printed by the command, so you can decide what to do with it.
+Anything else, such as anonymous volumes, `deploy.replicas`, `profiles` or `configs`, is listed in a comment at the top of the generated file and printed by the command, so you can decide what to do with it.

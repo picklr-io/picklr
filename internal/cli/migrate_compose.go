@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/picklr-io/picklr/internal/compose"
 	"github.com/picklr-io/picklr/internal/state"
+	"github.com/picklr-io/picklr/providers/docker"
 	"github.com/spf13/cobra"
 )
 
@@ -24,12 +26,14 @@ the compose file, as Compose does. Names follow Compose's (networks and
 volumes <project>_<name>, containers container_name or
 <project>-<service>-1), so the result can adopt what Compose created.
 Settings that can't be converted are listed as comments at the top of the
-file (and in --json output).
+file (and in --json output). With --import, resources that exist already
+get imports entries, so the first apply adopts them.
 
 Example:
   picklr migrate-from-compose
   picklr migrate-from-compose docker-compose.prod.yml -o prod/main.pkl
-  picklr migrate-from-compose --stdout`,
+  picklr migrate-from-compose --stdout
+  picklr migrate-from-compose --import`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: runMigrateCompose,
 }
@@ -40,6 +44,7 @@ var (
 	composeStdout  bool
 	composeForce   bool
 	composeJSON    bool
+	composeImport  bool
 )
 
 // composeFiles are the names Compose looks for, in its order.
@@ -51,6 +56,7 @@ func init() {
 	migrateComposeCmd.Flags().BoolVar(&composeStdout, "stdout", false, "Print the configuration instead of writing it")
 	migrateComposeCmd.Flags().BoolVar(&composeForce, "force", false, "Overwrite an existing output file")
 	migrateComposeCmd.Flags().BoolVar(&composeJSON, "json", false, "Print the result as JSON")
+	migrateComposeCmd.Flags().BoolVar(&composeImport, "import", false, "Add imports entries for the containers, networks, volumes and images that exist already, so apply adopts them")
 	rootCmd.AddCommand(migrateComposeCmd)
 }
 
@@ -63,6 +69,7 @@ type composeResult struct {
 	Networks   []string `json:"networks"`
 	Volumes    []string `json:"volumes"`
 	Images     []string `json:"images"`
+	Imports    []string `json:"imports"`
 	Warnings   []string `json:"warnings"`
 	Config     string   `json:"config,omitempty"`
 }
@@ -94,6 +101,11 @@ func runMigrateCompose(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	if composeImport {
+		if err := importExisting(cmd.Context(), project); err != nil {
+			return err
+		}
+	}
 	config := compose.Render(project, "picklr:/Config.pkl")
 
 	res := composeResult{
@@ -103,6 +115,7 @@ func runMigrateCompose(cmd *cobra.Command, args []string) error {
 		Networks:   names(project.Networks),
 		Volumes:    names(project.Volumes),
 		Images:     names(project.Images),
+		Imports:    project.ImportAddresses(),
 		Warnings:   project.Warnings,
 	}
 	if res.Warnings == nil {
@@ -141,7 +154,10 @@ func runMigrateCompose(cmd *cobra.Command, args []string) error {
 			fmt.Fprintf(out, "  - %s\n", w)
 		}
 	}
-	fmt.Fprintln(out, "\nRun `picklr plan` to see what it would create.")
+	if len(res.Imports) > 0 {
+		fmt.Fprintf(out, "\n%d existing resources will be imported by the first apply.\n", len(res.Imports))
+	}
+	fmt.Fprintln(out, "\nRun `picklr plan` to see what it would change.")
 	return nil
 }
 
@@ -151,4 +167,26 @@ func names(entries []compose.Named) []string {
 		out = append(out, e.Name)
 	}
 	return out
+}
+
+// importExisting asks the Docker daemon which of the project's resources
+// exist and adds imports entries for them.
+func importExisting(ctx context.Context, project *compose.Project) error {
+	finder, err := docker.NewFinder()
+	if err != nil {
+		return err
+	}
+	defer finder.Close()
+	var lookupErr error
+	project.ImportExisting(func(typ, name string) bool {
+		if lookupErr != nil {
+			return false
+		}
+		ok, err := finder.Exists(ctx, typ, name)
+		if err != nil {
+			lookupErr = fmt.Errorf("checking for %s %s: %w", typ, name, err)
+		}
+		return ok
+	})
+	return lookupErr
 }

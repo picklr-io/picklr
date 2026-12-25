@@ -34,6 +34,9 @@ func (p *Provider) ReadData(ctx context.Context, req *pb.ReadDataRequest) (*pb.R
 		"sha256":         digest(data),
 		"size":           len(data),
 	}
+	for k, v := range contentHashes(data).hashMap() {
+		out[k] = v
+	}
 	if utf8.Valid(data) {
 		out["content"] = string(data)
 	}

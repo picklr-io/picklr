@@ -1215,8 +1215,11 @@ Picklr runs in; missing directories are created), `content` or
 `contentBase64`, and `mode` (default `0o644`). Content and mode change in
 place; a new path replaces the file. Destroy removes it. With `--refresh`, a
 file deleted or edited outside Picklr is written again. State records the
-file's `sha256` and `size`; add `sensitiveProperties { "content" }` to mask
-the content in plans.
+file's `sha256` and `size`, and the content hashes `content_md5`,
+`content_sha1`, `content_sha256`, `content_sha512`, `content_base64sha256`
+and `content_base64sha512` (reference them like any attribute, e.g. as a
+trigger); add `sensitiveProperties { "content" }` to mask the content in
+plans.
 
 ```pkl
 import "picklr:/local/File.pkl"
@@ -1276,8 +1279,8 @@ resources {
 ### Local file data source
 
 `picklr:/local/Data.pkl`'s `File` reads a file while planning: attributes
-`content` (empty unless the file is UTF-8 text), `content_base64`, `sha256`
-and `size`. Unlike Pkl's own `read()`, the value is recorded with the plan
+`content` (empty unless the file is UTF-8 text), `content_base64`, `sha256`,
+`size` and the same content hashes as `local_file`. Unlike Pkl's own `read()`, the value is recorded with the plan
 and in state, and a missing file fails the plan with its path.
 
 ```pkl

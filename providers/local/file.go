@@ -28,6 +28,7 @@ type FileState struct {
 	Path   string `json:"path"`
 	SHA256 string `json:"sha256"`
 	Size   int    `json:"size"`
+	Hashes
 }
 
 func (c FileConfig) data() ([]byte, error) {
@@ -77,8 +78,12 @@ func applyFile(req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
 	if err := writeFile(desired.Path, data, desired.perm()); err != nil {
 		return nil, err
 	}
-	state, _ := json.Marshal(FileState{Path: desired.Path, SHA256: digest(data), Size: len(data)})
+	state, _ := json.Marshal(fileState(desired.Path, data))
 	return &pb.ApplyResponse{NewStateJson: state}, nil
+}
+
+func fileState(path string, data []byte) FileState {
+	return FileState{Path: path, SHA256: digest(data), Size: len(data), Hashes: contentHashes(data)}
 }
 
 // writeFile writes data to path atomically (a temporary file renamed over
@@ -132,6 +137,10 @@ func readFile(req *pb.ReadRequest) (*pb.ReadResponse, error) {
 	var inputs map[string]any
 	if len(req.CurrentInputsJson) == 0 || json.Unmarshal(req.CurrentInputsJson, &inputs) != nil {
 		return unchanged, nil
+	}
+	if digest(data) == st.SHA256 && st.MD5 == "" {
+		// Recorded before the content hashes were: add them.
+		unchanged.NewStateJson, _ = json.Marshal(fileState(st.Path, data))
 	}
 	drifted := false
 	if digest(data) != st.SHA256 {

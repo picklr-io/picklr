@@ -101,3 +101,23 @@ func TestLocalSensitiveFile(t *testing.T) {
 	_, err = os.Stat(path)
 	assert.True(t, os.IsNotExist(err))
 }
+
+func TestLocalFileHashes(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "f")
+	cfg, _ := json.Marshal(map[string]any{"path": path, "content": "hi\n", "mode": 0o644})
+	res, err := New().Apply(ctx, &pb.ApplyRequest{Type: "local_file", DesiredConfigJson: cfg})
+	require.NoError(t, err)
+	var st map[string]any
+	require.NoError(t, json.Unmarshal(res.NewStateJson, &st))
+	assert.Equal(t, "764efa883dda1e11db47671c4a3bbd9e", st["content_md5"])
+	assert.Equal(t, "mOpuTyFvL7S2n/+bOkSELDhobKaF8/VdxIxdP7EQe+Q=", st["content_base64sha256"])
+	assert.Equal(t, st["sha256"], st["content_sha256"])
+
+	// State recorded before the hashes gets them on refresh.
+	old, _ := json.Marshal(map[string]any{"path": path, "sha256": st["sha256"], "size": 3})
+	read, err := New().Read(ctx, &pb.ReadRequest{Type: "local_file", CurrentStateJson: old, CurrentInputsJson: cfg})
+	require.NoError(t, err)
+	assert.JSONEq(t, string(res.NewStateJson), string(read.NewStateJson))
+	assert.Empty(t, read.NewInputsJson)
+}

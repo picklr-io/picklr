@@ -4,7 +4,10 @@ import "../Resource.pkl" as Core
 
 /// A file on the machine Picklr runs on, written from the configuration.
 /// Add it to `resources`. Mark the content sensitive with
-/// `sensitiveProperties { "content" }` to mask it in plans.
+/// `sensitiveProperties { "content" }` to mask it in plans. State records
+/// `sha256`, `size` and the content hashes `content_md5`, `content_sha1`,
+/// `content_sha256`, `content_sha512`, `content_base64sha256` and
+/// `content_base64sha512`.
 open class File extends Core.Resource {
   provider = "local"
   resourceType = "local_file"

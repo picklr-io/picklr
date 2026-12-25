@@ -6,7 +6,9 @@ import "../Resource.pkl" as Core
 /// shows what changes when the file does.
 ///
 /// Attributes: `content` (when the file is UTF-8 text), `content_base64`,
-/// `sha256`, `size`, and with `decode`, `decoded`.
+/// `sha256`, `size`, the content hashes (`content_md5`, `content_sha1`,
+/// `content_sha256`, `content_sha512`, `content_base64sha256`,
+/// `content_base64sha512`), and with `decode`, `decoded`.
 class File extends Core.Data {
   provider = "local"
   resourceType = "local_file_data"

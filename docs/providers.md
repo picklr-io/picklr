@@ -776,6 +776,34 @@ container with `ptr://` so it is created first. `cgroupnsMode` is
 A changed link, cgroup namespace or missing device rule, here or live,
 replaces the container.
 
+### Annotations and lifecycle hooks
+
+`annotations` attaches OCI annotations, which the daemon passes to the
+runtime. `postStart` hooks run in the container with exec, in order, once it
+has started (and passed `wait`/`mustRun`); one that exits non-zero fails the
+apply, with its exit code and last lines of output, and the container is
+removed. `preStop` hooks run before the container is stopped and removed,
+on destroy or replacement; their failures are logged and the container is
+removed anyway. A hook takes `command`, and optionally `user`, `workingDir`,
+`environment` and `privileged`:
+
+```pkl
+["app"] {
+  image = "myapp:1.4"
+  annotations { ["com.example.team"] = "core" }
+  postStart {
+    new { command { "./migrate"; "--wait" }; environment { ["MODE"] = "online" } }
+  }
+  preStop {
+    new { command { "sh"; "-c"; "./drain && sleep 5" } }
+  }
+}
+```
+
+Changing hooks updates the resource in place (postStart runs only when a
+container starts; preStop is kept in state for the delete). A changed
+annotation, here or live, replaces the container.
+
 ### Platform
 
 `platform = "linux/arm64"` (os/arch, optionally with a variant such as

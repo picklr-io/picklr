@@ -468,6 +468,7 @@ The Docker provider manages containers, networks, volumes, and images on a Docke
 | `docker_network` | Docker networks |
 | `docker_volume` | Docker volumes |
 | `docker_image` | Docker images |
+| `docker_tag` | Another name for an existing image (`tags` block) |
 
 ### Example
 
@@ -611,6 +612,27 @@ replacement that pulls it again:
 `~ name = "postgres:17" # contents changed, forces replacement`. If the
 registry can't be reached, the plan logs a warning and treats the image as
 unchanged. Switching `keepUpdated` is an in-place update.
+
+### Image tags
+
+`tags`, keyed by the new name, gives an existing image another name, like
+`docker tag`. `sourceImage` is the image's name or ID. A tag of an image
+declared in the same block's `images` is created after it and set again
+whenever that image is rebuilt or pulled again; a source that now names
+another image for any other reason is tagged again at the next apply, and so
+is a tag removed or moved outside Picklr (with `--refresh`). Destroying a
+tag removes only that name.
+
+```pkl
+docker {
+  images {
+    ["myapp:1.4"] { buildContext = "./app" }
+  }
+  tags {
+    ["myapp:latest"] { sourceImage = "myapp:1.4" }
+  }
+}
+```
 
 ### Run-once containers
 

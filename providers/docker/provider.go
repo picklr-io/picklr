@@ -135,6 +135,9 @@ func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanRespo
 			changed = append(changed, "name")
 		}
 	}
+	if req.Type == "docker_tag" && p.tagSourceMoved(ctx, req.PriorStateJson, req.DesiredConfigJson) && !containsString(changed, "sourceImage") {
+		changed = append(changed, "sourceImage")
+	}
 	if len(changed) == 0 {
 		return &pb.PlanResponse{Action: pb.PlanResponse_NOOP}, nil
 	}
@@ -257,6 +260,23 @@ func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadRespo
 			}
 		}
 	}
+	if req.Type == "docker_tag" && !importing {
+		var st TagState
+		if err := json.Unmarshal(req.CurrentStateJson, &st); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal state: %w", err)
+		}
+		if err := p.ensureClient(); err != nil {
+			return nil, err
+		}
+		exists, err := p.readTag(ctx, st)
+		if err != nil {
+			return nil, err
+		}
+		if !exists {
+			return &pb.ReadResponse{Exists: false}, nil
+		}
+		return unchanged, nil
+	}
 	if inspect == nil {
 		if importing {
 			return nil, fmt.Errorf("%s can't be imported", req.Type)
@@ -302,6 +322,8 @@ func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyRe
 		return p.applyVolume(ctx, req)
 	case "docker_image":
 		return p.applyImage(ctx, req)
+	case "docker_tag":
+		return p.applyTag(ctx, req)
 	}
 
 	return nil, fmt.Errorf("unknown resource type: %s", req.Type)

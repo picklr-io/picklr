@@ -1,0 +1,20 @@
+module picklr.docker.Tag
+
+import "../Resource.pkl" as Core
+
+/// Another name for an existing image, like `docker tag`. Its key in a
+/// `tags` block is the new name.
+class Tag extends Core.Resource {
+  provider = "docker"
+  resourceType = "docker_tag"
+
+  /// The image to name, by name or ID. When it names an image in the same
+  /// block's `images`, the tag is created after it and re-tagged whenever
+  /// it is rebuilt or pulled again.
+  sourceImage: String(!isEmpty)
+
+  properties = new {
+    ["name"] = outer.name
+    ["sourceImage"] = sourceImage
+  }
+}

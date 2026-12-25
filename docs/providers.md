@@ -1699,6 +1699,21 @@ resources {
 }
 ```
 
+`decode = "json"` or `"yaml"` parses the body into the `decoded` attribute,
+so a configuration can reference fields by path; a body that doesn't parse
+fails the plan (without retrying). YAML must be one document with string
+keys.
+
+```pkl
+local release = new Http.Request {
+  name = "release"
+  url = "https://api.github.com/repos/example/app/releases/latest"
+  decode = "json"
+}
+data { release }
+outputs { ["latest_tag"] = release.output("decoded.tag_name") }
+```
+
 ## External Provider
 
 The external provider runs a program while planning to look something up,

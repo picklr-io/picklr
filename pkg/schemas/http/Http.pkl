@@ -8,7 +8,7 @@ import "../Resource.pkl" as Core
 ///
 /// Attributes: `status_code`, `response_body` (when it is UTF-8 text),
 /// `response_body_base64`, `response_headers` (header name to its values
-/// joined with ", ") and `url`.
+/// joined with ", "), `url`, and with `decode`, `decoded`.
 class Request extends Core.Data {
   provider = "http"
   resourceType = "http_data"
@@ -42,6 +42,11 @@ class Request extends Core.Data {
   /// Skip TLS certificate verification. Only for testing.
   insecure: Boolean = false
 
+  /// Parse the body as JSON or YAML into the `decoded` attribute, e.g.
+  /// `release.output("decoded.tag_name")`. A body that doesn't parse fails
+  /// the read.
+  decode: ("json"|"yaml")?
+
   properties = new {
     ["url"] = url
     ["method"] = method
@@ -52,5 +57,6 @@ class Request extends Core.Data {
     ["retries"] = retries
     when (caCertificate != null) { ["caCertificate"] = caCertificate }
     when (insecure) { ["insecure"] = true }
+    when (decode != null) { ["decode"] = decode }
   }
 }

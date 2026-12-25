@@ -503,6 +503,19 @@ docker {
 
 The settings are saved in state, so `destroy` and `refresh` reach the same daemon whatever the environment says.
 
+To manage resources on more than one daemon, add aliases and pick one per resource with `providerAlias`, as with [AWS](#more-than-one-region-or-account); settings an alias leaves unset come from the `docker` block:
+
+```pkl
+docker {
+  providerAliases {
+    ["build"] { host = "tcp://build-host:2376"; certPath = "/etc/picklr/build-tls" }
+  }
+  volumes {
+    ["cache"] { providerAlias = "build" }
+  }
+}
+```
+
 ### Docker data sources
 
 `picklr:/docker/Data.pkl` looks up objects that already exist:

@@ -731,8 +731,8 @@ func validateProviderAliases(all []*ir.Resource, providers map[string]any) error
 		if _, ok := providers[r.Provider]; !ok {
 			base, alias, _ := strings.Cut(r.Provider, ".")
 			hint := fmt.Sprintf("providers { [%q] { ... } }", r.Provider)
-			if base == "aws" {
-				hint = fmt.Sprintf("aws { providerAliases { [%q] { ... } } }", alias)
+			if base == "aws" || base == "docker" {
+				hint = fmt.Sprintf("%s { providerAliases { [%q] { ... } } }", base, alias)
 			}
 			return fmt.Errorf("%s.%s: provider configuration %q has no settings: add %s", r.Type, r.Name, r.Provider, hint)
 		}

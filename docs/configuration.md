@@ -170,7 +170,7 @@ aws {
 }
 ```
 
-Other providers take alias settings under `providers { ["<provider>.<alias>"] { ... } }`. State records which configuration made each resource; moving a resource to another one replaces it. See [AWS configuration](providers.md#more-than-one-region-or-account) and the `examples/aws-multi-region` example. `picklr providers` lists each configuration, e.g. `aws.west (alias of aws)`.
+Docker takes `providerAliases` too; other providers take alias settings under `providers { ["<provider>.<alias>"] { ... } }`. State records which configuration made each resource; moving a resource to another one replaces it. See [AWS configuration](providers.md#more-than-one-region-or-account) and the `examples/aws-multi-region` example. `picklr providers` lists each configuration, e.g. `aws.west (alias of aws)`.
 
 ## Lifecycle Rules
 

@@ -4,18 +4,20 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/moby/moby/client"
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
 )
 
 // ReadData reads a Docker data source: an image, network or volume that
-// already exists.
+// already exists, or an image in its registry.
 func (p *Provider) ReadData(ctx context.Context, req *pb.ReadDataRequest) (*pb.ReadDataResponse, error) {
 	var cfg struct {
 		Image   string `json:"image"`
 		Network string `json:"network"`
 		Volume  string `json:"volume"`
+		Name    string `json:"name"`
 	}
 	if len(req.ConfigJson) > 0 {
 		if err := json.Unmarshal(req.ConfigJson, &cfg); err != nil {
@@ -73,6 +75,11 @@ func (p *Provider) ReadData(ctx context.Context, req *pb.ReadDataRequest) (*pb.R
 			"mountpoint": v.Mountpoint,
 			"labels":     labelsOrEmpty(v.Labels),
 		}
+	case "docker_registry_image_data":
+		var err error
+		if out, err = p.registryImage(ctx, cfg.Name); err != nil {
+			return nil, err
+		}
 	default:
 		return nil, fmt.Errorf("unknown data source type %s", req.Type)
 	}
@@ -95,4 +102,43 @@ func labelsOrEmpty(m map[string]string) map[string]string {
 		return map[string]string{}
 	}
 	return m
+}
+
+// registryImage asks the image's registry (with its registryAuth
+// credentials) for the manifest a tag names, without pulling it.
+func (p *Provider) registryImage(ctx context.Context, name string) (map[string]any, error) {
+	auth, err := p.registryAuth(name)
+	if err != nil {
+		return nil, fmt.Errorf("failed to encode registry credentials: %w", err)
+	}
+	res, err := p.client.DistributionInspect(ctx, name, client.DistributionInspectOptions{EncodedRegistryAuth: auth})
+	if err != nil {
+		return nil, fmt.Errorf("registry image %s: %w", name, err)
+	}
+	digest := res.Descriptor.Digest.String()
+	platforms := []string{}
+	for _, pl := range res.Platforms {
+		s := pl.OS + "/" + pl.Architecture
+		if pl.Variant != "" {
+			s += "/" + pl.Variant
+		}
+		platforms = append(platforms, s)
+	}
+	return map[string]any{
+		"digest":           digest,
+		"name_with_digest": repository(name) + "@" + digest,
+		"platforms":        platforms,
+	}, nil
+}
+
+// repository is an image reference without its tag or digest:
+// "localhost:5000/app:1" is "localhost:5000/app".
+func repository(name string) string {
+	if i := strings.Index(name, "@"); i >= 0 {
+		name = name[:i]
+	}
+	if i := strings.LastIndex(name, ":"); i > strings.LastIndex(name, "/") {
+		name = name[:i]
+	}
+	return name
 }

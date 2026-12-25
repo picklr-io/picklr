@@ -1157,6 +1157,7 @@ capabilities, tmpfs mounts, limits and a health check it waits for.
 | `Image` | `image` (name or ID) | `id`, `repo_tags`, `repo_digests`, `created` |
 | `Network` | `network` (name or ID) | `id`, `driver`, `internal`, `subnets`, `gateways`, `labels` |
 | `Volume` | `volume` | `name`, `driver`, `mountpoint`, `labels` |
+| `RegistryImage` | `image` (name and tag, read from the registry without pulling, with `registryAuth`) | `digest`, `name_with_digest` (`<repository>@<digest>`), `platforms` |
 
 ```pkl
 import "picklr:/docker/Data.pkl"
@@ -1164,6 +1165,19 @@ import "picklr:/docker/Data.pkl"
 local shared = new Data.Network { name = "shared"; network = "platform-net" }
 data { shared }
 // shared.output("subnets[0]"), shared.output("id")
+```
+
+Pin a container to the digest a tag names now, so a later push to the tag
+replaces it at the next apply rather than whenever the image is next pulled:
+
+```pkl
+local nginx = new Data.RegistryImage { name = "nginx"; image = "nginx:1.27" }
+data { nginx }
+docker {
+  containers {
+    ["web"] { image = nginx.output("name_with_digest") }
+  }
+}
 ```
 
 ## Null Provider

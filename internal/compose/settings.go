@@ -74,6 +74,7 @@ func (p *Project) convertSettings(svc string, m map[string]any, use func(...stri
 		{"stop_signal", "stopSignal"}, {"mac_address", "macAddress"}, {"cpuset", "cpusetCpus"},
 		{"pid", "pidMode"}, {"ipc", "ipcMode"}, {"userns_mode", "usernsMode"},
 		{"cgroup_parent", "cgroupParent"}, {"runtime", "runtime"}, {"uts", "utsMode"},
+		{"cgroup", "cgroupnsMode"},
 		{"platform", "platform"}, {"domainname", "domainname"},
 	} {
 		use(kv[0])
@@ -102,7 +103,7 @@ func (p *Project) convertSettings(svc string, m map[string]any, use func(...stri
 		}
 	}
 	for _, kv := range [][2]string{
-		{"dns", "dns"}, {"dns_search", "dnsSearch"}, {"dns_opt", "dnsOptions"}, {"cap_add", "capAdd"},
+		{"dns", "dns"}, {"dns_search", "dnsSearch"}, {"dns_opt", "dnsOptions"}, {"device_cgroup_rules", "deviceCgroupRules"}, {"cap_add", "capAdd"},
 		{"cap_drop", "capDrop"}, {"security_opt", "securityOpt"}, {"group_add", "groupAdd"},
 	} {
 		use(kv[0])
@@ -519,4 +520,33 @@ func tmpfs(v any) Mapping {
 		out[path] = opts
 	}
 	return out
+}
+
+// links converts links ("service" or "service:alias") to alias to the
+// service's (first) container, which the container then depends on, and
+// external_links ("container" or "container:alias") to alias to that
+// container.
+func (p *Project) links(svc string, links, external any) (out Mapping, deps []string) {
+	out = Mapping{}
+	for _, e := range asStrings(links) {
+		src, alias, ok := strings.Cut(e, ":")
+		if !ok {
+			alias = src
+		}
+		c := p.containers[src]
+		if c == "" {
+			p.warn("services.%s.links %s is not a service in the project", svc, src)
+			continue
+		}
+		out[alias] = c
+		deps = append(deps, c)
+	}
+	for _, e := range asStrings(external) {
+		name, alias, ok := strings.Cut(e, ":")
+		if !ok {
+			alias = name
+		}
+		out[alias] = name
+	}
+	return out, deps
 }

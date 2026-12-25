@@ -212,6 +212,19 @@ class Container extends Core.Resource {
   /// ("" for none), e.g. ["/run"] = "size=64m,mode=1777".
   hidden tmpfs: Mapping<String(startsWith("/")), String>?
 
+  /// Legacy links: alias to container name, e.g.
+  /// ["database"] = "ptr://docker_container/db/name". The linked container's
+  /// address is added to /etc/hosts under the alias (on the default bridge
+  /// network; on other networks the alias works like a network alias).
+  hidden links: Mapping<String(!isEmpty), String(!isEmpty)>?
+
+  /// The cgroup namespace: "private" or the host's ("host"). The daemon's
+  /// default (private with cgroup v2, host with v1) otherwise.
+  hidden cgroupnsMode: String(this == "host" || this == "private")?
+
+  /// Device cgroup rules, e.g. "c 1:3 mr" ("<type> <major>:<minor> <access>").
+  hidden deviceCgroupRules: Listing<String(matches(Regex(#"[abc] (\d+|\*):(\d+|\*) [rwm]+"#)))>(isDistinct)?
+
   /// The cgroup the container's cgroup is created under.
   hidden cgroupParent: String(!isEmpty)?
 
@@ -341,6 +354,9 @@ class Container extends Core.Resource {
     when (ipcMode != null) { ["ipcMode"] = ipcMode }
     when (usernsMode != null) { ["usernsMode"] = usernsMode }
     when (utsMode != null) { ["utsMode"] = utsMode }
+    when (links != null) { ["links"] = links }
+    when (cgroupnsMode != null) { ["cgroupnsMode"] = cgroupnsMode }
+    when (deviceCgroupRules != null) { ["deviceCgroupRules"] = deviceCgroupRules }
     when (tmpfs != null) { ["tmpfs"] = tmpfs }
     when (cgroupParent != null) { ["cgroupParent"] = cgroupParent }
     when (runtime != null) { ["runtime"] = runtime }

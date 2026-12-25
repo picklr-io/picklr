@@ -757,6 +757,25 @@ and domain name (so `hostname` can't be set with it):
 
 A changed `tmpfs` or `utsMode`, here or live, replaces the container.
 
+`links` adds legacy links, alias to container name: on the default bridge
+network the linked container's address goes in `/etc/hosts` under the alias
+(on other networks the alias works like a network alias). Reference the
+container with `ptr://` so it is created first. `cgroupnsMode` is
+`"private"` or `"host"` (the daemon's default otherwise), and
+`deviceCgroupRules` allows device access, e.g. `"c 1:3 mr"`:
+
+```pkl
+["app"] {
+  image = "alpine:3.20"
+  links { ["database"] = "ptr://docker_container/db/name" }
+  cgroupnsMode = "private"
+  deviceCgroupRules { "c 1:3 mr" }
+}
+```
+
+A changed link, cgroup namespace or missing device rule, here or live,
+replaces the container.
+
 ### Platform
 
 `platform = "linux/arm64"` (os/arch, optionally with a variant such as

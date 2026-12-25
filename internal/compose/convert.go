@@ -389,6 +389,13 @@ func (p *Project) convertService(svc string, m map[string]any) {
 		set("volumesFrom", from)
 	}
 
+	use("links", "external_links")
+	links, linkDeps := p.links(svc, m["links"], m["external_links"])
+	if len(links) > 0 {
+		set("links", links)
+	}
+	fromDeps = append(fromDeps, linkDeps...)
+
 	use("networks", "network_mode")
 	if mode := str(m["network_mode"]); mode != "" {
 		if strings.HasPrefix(mode, "service:") {

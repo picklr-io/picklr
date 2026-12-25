@@ -36,7 +36,8 @@ Example:
   picklr migrate-from-compose
   picklr migrate-from-compose compose.yaml compose.prod.yaml -o prod/main.pkl
   picklr migrate-from-compose --stdout
-  picklr migrate-from-compose --import`,
+  picklr migrate-from-compose --import
+  picklr migrate-from-compose --profile debug`,
 	Args: cobra.ArbitraryArgs,
 	RunE: runMigrateCompose,
 }
@@ -48,6 +49,7 @@ var (
 	composeForce   bool
 	composeJSON    bool
 	composeImport  bool
+	composeProfile []string
 )
 
 // composeFiles are the names Compose looks for, in its order.
@@ -59,6 +61,7 @@ func init() {
 	migrateComposeCmd.Flags().BoolVar(&composeStdout, "stdout", false, "Print the configuration instead of writing it")
 	migrateComposeCmd.Flags().BoolVar(&composeForce, "force", false, "Overwrite an existing output file")
 	migrateComposeCmd.Flags().BoolVar(&composeJSON, "json", false, "Print the result as JSON")
+	migrateComposeCmd.Flags().StringArrayVar(&composeProfile, "profile", nil, "Profile to enable (repeatable; default COMPOSE_PROFILES)")
 	migrateComposeCmd.Flags().BoolVar(&composeImport, "import", false, "Add imports entries for the containers, networks, volumes and images that exist already, so apply adopts them")
 	rootCmd.AddCommand(migrateComposeCmd)
 }
@@ -73,6 +76,7 @@ type composeResult struct {
 	Networks   []string `json:"networks"`
 	Volumes    []string `json:"volumes"`
 	Images     []string `json:"images"`
+	Skipped    []string `json:"skipped"`
 	Imports    []string `json:"imports"`
 	Warnings   []string `json:"warnings"`
 	Config     string   `json:"config,omitempty"`
@@ -115,7 +119,11 @@ func runMigrateCompose(cmd *cobra.Command, args []string) error {
 			env[k] = v
 		}
 	}
-	project, err := compose.LoadFiles(files, compose.Options{Project: composeProject, Env: env})
+	profiles := composeProfile
+	if len(profiles) == 0 && env["COMPOSE_PROFILES"] != "" {
+		profiles = strings.Split(env["COMPOSE_PROFILES"], ",")
+	}
+	project, err := compose.LoadFiles(files, compose.Options{Project: composeProject, Env: env, Profiles: profiles})
 	if err != nil {
 		return err
 	}
@@ -134,6 +142,7 @@ func runMigrateCompose(cmd *cobra.Command, args []string) error {
 		Networks:   names(project.Networks),
 		Volumes:    names(project.Volumes),
 		Images:     names(project.Images),
+		Skipped:    append([]string{}, project.Skipped...),
 		Imports:    project.ImportAddresses(),
 		Warnings:   project.Warnings,
 	}
@@ -172,6 +181,9 @@ func runMigrateCompose(cmd *cobra.Command, args []string) error {
 		for _, w := range res.Warnings {
 			fmt.Fprintf(out, "  - %s\n", w)
 		}
+	}
+	if len(res.Skipped) > 0 {
+		fmt.Fprintf(out, "\nLeft out (no active profile; use --profile): %s\n", strings.Join(res.Skipped, ", "))
 	}
 	if len(res.Imports) > 0 {
 		fmt.Fprintf(out, "\n%d existing resources will be imported by the first apply.\n", len(res.Imports))

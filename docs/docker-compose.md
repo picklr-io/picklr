@@ -24,7 +24,7 @@ After that, manage the resources with Picklr only. `docker compose down` would r
 
 ## Builds
 
-A service with `build` gets a `docker_image` with the same name Compose gives it (the service's `image`, else `<project>-<service>`), and the container depends on it, so the image is built first. `context`, `dockerfile`, `args`, `labels`, `target`, `tags` and a single entry in `platforms` are converted. Remote contexts (Git URLs) and other build keys, such as `cache_from` or `ssh`, are reported.
+A service with `build` gets a `docker_image` with the same name Compose gives it (the service's `image`, else `<project>-<service>`), and the container depends on it, so the image is built first. `context`, `dockerfile`, `args`, `labels`, `target`, `tags`, `no_cache`, `pull`, `cache_from`, `network`, `extra_hosts`, `shm_size` and a single entry in `platforms` are converted. Remote contexts (Git URLs) and other build keys, such as `ssh` or `secrets`, are reported.
 
 ## Files
 

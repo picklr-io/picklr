@@ -43,9 +43,32 @@ func (p *Project) convertBuild(svc, image string, build any) (string, bool) {
 	if tags := asStrings(m["tags"]); len(tags) > 0 {
 		body = append(body, Field{"tags", toListing(tags)})
 	}
+	if isTrue(m["no_cache"]) {
+		body = append(body, Field{"noCache", true})
+	}
+	if isTrue(m["pull"]) {
+		body = append(body, Field{"pull", true})
+	}
+	if c := asStrings(m["cache_from"]); len(c) > 0 {
+		body = append(body, Field{"cacheFrom", toListing(c)})
+	}
+	if n := str(m["network"]); n != "" {
+		body = append(body, Field{"network", n})
+	}
+	if hosts := extraHosts(m["extra_hosts"]); len(hosts) > 0 {
+		body = append(body, Field{"extraHosts", hosts})
+	}
+	if v := m["shm_size"]; v != nil {
+		if size, ok := dataSize(v); ok {
+			body = append(body, Field{"shmSize", size})
+		} else {
+			p.warn("services.%s.build.shm_size %q", svc, str(v))
+		}
+	}
 	for _, k := range sortedKeys(m) {
 		switch k {
-		case "context", "dockerfile", "args", "labels", "target", "platforms", "tags":
+		case "context", "dockerfile", "args", "labels", "target", "platforms", "tags",
+			"no_cache", "pull", "cache_from", "network", "extra_hosts", "shm_size":
 		default:
 			p.warn("services.%s.build.%s", svc, k)
 		}

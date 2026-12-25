@@ -153,3 +153,17 @@ func containsString(list []string, s string) bool {
 func (p *Provider) AlwaysPlan(resourceType string) bool {
 	return resourceType == "docker_image"
 }
+
+// buildHosts turns extra build hosts (hostname to address) into Docker's
+// sorted "host:address" entries.
+func buildHosts(hosts map[string]string) []string {
+	out := make([]string, 0, len(hosts))
+	for h, addr := range hosts {
+		out = append(out, h+":"+addr)
+	}
+	sort.Strings(out)
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}

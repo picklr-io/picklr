@@ -386,12 +386,18 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		}
 
 		opts := client.ImageBuildOptions{
-			Tags:       []string{desired.Name},
-			Dockerfile: desired.Dockerfile,
-			Remove:     true,
-			Labels:     desired.Labels,
-			Target:     desired.Target,
-			Platforms:  platforms,
+			Tags:        []string{desired.Name},
+			Dockerfile:  desired.Dockerfile,
+			Remove:      true,
+			Labels:      desired.Labels,
+			Target:      desired.Target,
+			Platforms:   platforms,
+			NoCache:     desired.NoCache || desired.Force,
+			PullParent:  desired.Pull || desired.Force,
+			CacheFrom:   desired.CacheFrom,
+			NetworkMode: desired.Network,
+			ExtraHosts:  buildHosts(desired.ExtraHosts),
+			ShmSize:     desired.ShmSize,
 		}
 		if len(desired.BuildArgs) > 0 {
 			opts.BuildArgs = make(map[string]*string, len(desired.BuildArgs))
@@ -1012,6 +1018,12 @@ type ImageConfig struct {
 	KeepLocally  bool              `json:"keepLocally"`
 	Tags         []string          `json:"tags"`
 	Push         bool              `json:"push"`
+	NoCache      bool              `json:"noCache"`
+	Pull         bool              `json:"pull"`
+	CacheFrom    []string          `json:"cacheFrom"`
+	Network      string            `json:"network"`
+	ExtraHosts   map[string]string `json:"extraHosts"`
+	ShmSize      int64             `json:"shmSize"`
 }
 
 type ImageState struct {
@@ -1035,8 +1047,9 @@ type ImageState struct {
 var containerInPlace = map[string]bool{"restart": true, "memory": true, "cpus": true, "memoryReservation": true, "memorySwap": true, "pidsLimit": true, "cpuShares": true, "cpusetCpus": true, "cpuPeriod": true, "cpuQuota": true, "blkioWeight": true, "wait": true, "waitTimeout": true, "mustRun": true, "postStart": true, "preStop": true, "pullPolicy": true}
 
 // imageInPlace lists the image attributes that change without rebuilding or
-// pulling the image: only what destroy does with it.
-var imageInPlace = map[string]bool{"keepLocally": true, "tags": true, "push": true}
+// pulling the image: what destroy does with it, its tags and pushes, and
+// how the next build runs.
+var imageInPlace = map[string]bool{"keepLocally": true, "tags": true, "push": true, "noCache": true, "pull": true, "cacheFrom": true, "network": true, "extraHosts": true, "shmSize": true}
 
 // containerResources is the memory and CPU limits for a container. Swap is
 // twice the memory, as with docker run --memory, and is set on every update so

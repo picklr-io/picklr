@@ -30,6 +30,21 @@ class Container extends Core.Resource {
   /// Extra DNS names for the container on each of its networks.
   hidden networkAliases: Listing<String>?
 
+  /// Replaces the image's entrypoint.
+  hidden entrypoint: Listing<String>?
+
+  /// The container's hostname.
+  hidden hostname: String?
+
+  /// DNS servers, e.g. "1.1.1.1".
+  hidden dns: Listing<String>?
+
+  /// DNS search domains.
+  hidden dnsSearch: Listing<String>?
+
+  /// Extra /etc/hosts entries: hostname to address.
+  hidden extraHosts: Mapping<String, String>?
+
   /// Mounts: host paths (bind), named volumes (volume) or in-memory
   /// filesystems (tmpfs), optionally read-only.
   hidden mounts: Listing<Mount>?
@@ -111,6 +126,11 @@ class Container extends Core.Resource {
     ["env"] = env
     ["networks"] = networks
     when (networkAliases != null) { ["networkAliases"] = networkAliases }
+    when (entrypoint != null) { ["entrypoint"] = entrypoint }
+    when (hostname != null) { ["hostname"] = hostname }
+    when (dns != null) { ["dns"] = dns }
+    when (dnsSearch != null) { ["dnsSearch"] = dnsSearch }
+    when (extraHosts != null) { ["extraHosts"] = extraHosts }
     when (mounts != null) {
       ["mounts"] = new Listing {
         for (m in mounts) {

@@ -644,6 +644,32 @@ or a changed volume option or label as drift. Attributes that hold a
 `ptr://` reference aren't compared, since state records the reference rather
 than the value it resolved to.
 
+### Entrypoint, hostname and DNS
+
+`entrypoint` replaces the image's entrypoint (`command` then becomes its
+arguments). `hostname` sets the container's hostname, `dns` and `dnsSearch`
+its resolvers and search domains, and `extraHosts` adds `/etc/hosts` entries
+(an address, or `"host-gateway"` for the host):
+
+```pkl
+docker {
+  containers {
+    ["worker"] {
+      image = "alpine:3.20"
+      entrypoint { "/bin/sh"; "-c" }
+      command { "exec ./worker" }
+      hostname = "worker-1"
+      dns { "1.1.1.1" }
+      dnsSearch { "corp.internal" }
+      extraHosts { ["db.internal"] = "10.20.30.40" }
+    }
+  }
+}
+```
+
+Refresh treats a different entrypoint, hostname or DNS server, a missing
+search domain, or a changed extra host as drift.
+
 ### Container mounts
 
 `mounts` is the checked alternative to `volumes` strings: each entry has a

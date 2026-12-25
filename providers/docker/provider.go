@@ -519,6 +519,9 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		return nil, err
 	}
 	hostConfig.Mounts = mounts
+	if err := applyDNS(hostConfig, desired); err != nil {
+		return nil, err
+	}
 	hostConfig.CapAdd = desired.CapAdd
 	hostConfig.CapDrop = desired.CapDrop
 	hostConfig.Privileged = desired.Privileged
@@ -549,6 +552,8 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		Labels:       desired.Labels,
 		WorkingDir:   desired.WorkingDir,
 		User:         desired.User,
+		Entrypoint:   desired.Entrypoint,
+		Hostname:     desired.Hostname,
 	}
 
 	if desired.Healthcheck != nil {
@@ -745,6 +750,11 @@ type ContainerConfig struct {
 	WaitTimeout string             `json:"waitTimeout"`
 	MustRun     *bool              `json:"mustRun"`
 	Mounts      []MountConfig      `json:"mounts"`
+	Entrypoint  []string           `json:"entrypoint"`
+	Hostname    string             `json:"hostname"`
+	DNS         []string           `json:"dns"`
+	DNSSearch   []string           `json:"dnsSearch"`
+	ExtraHosts  map[string]string  `json:"extraHosts"`
 	CapAdd      []string           `json:"capAdd"`
 	CapDrop     []string           `json:"capDrop"`
 	Privileged  bool               `json:"privileged"`

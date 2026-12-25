@@ -72,6 +72,7 @@ func maskedPlan(plan *ir.Plan) *ir.Plan {
 	c := *plan
 	c.Outputs = maskValues(plan.Outputs, plan.SensitiveOutputs)
 	c.RefreshedState = maskedState(plan.RefreshedState)
+	c.Providers = maskedProviderSettings(plan.Providers)
 	c.OutputChanges = make([]*ir.OutputChange, len(plan.OutputChanges))
 	for i, oc := range plan.OutputChanges {
 		m := *oc
@@ -156,6 +157,7 @@ func maskedState(s *ir.State) *ir.State {
 	}
 	c := *s
 	c.Outputs = maskValues(s.Outputs, s.SensitiveOutputs)
+	c.Providers = maskedProviderSettings(s.Providers)
 	c.Resources = make([]*ir.ResourceState, len(s.Resources))
 	for i, r := range s.Resources {
 		c.Resources[i] = maskedResourceState(r)
@@ -207,4 +209,35 @@ func splitPath(path string) (top, rest string, ok bool) {
 		}
 	}
 	return "", "", false
+}
+
+// secretProviderSetting reports whether a provider setting holds a secret:
+// an AWS secret key or a Docker registry password.
+func secretProviderSetting(key string) bool {
+	return key == "secretKey" || strings.HasPrefix(key, "registryPassword:")
+}
+
+// maskedProviderSettings returns a copy of provider settings (by provider
+// configuration) with secret settings masked.
+func maskedProviderSettings(providers map[string]any) map[string]any {
+	if providers == nil {
+		return nil
+	}
+	c := make(map[string]any, len(providers))
+	for name, settings := range providers {
+		m, ok := jsonFriendly(settings).(map[string]any)
+		if !ok {
+			c[name] = settings
+			continue
+		}
+		masked := make(map[string]any, len(m))
+		for k, v := range m {
+			if secretProviderSetting(k) && v != nil {
+				v = sensitiveValue
+			}
+			masked[k] = v
+		}
+		c[name] = masked
+	}
+	return c
 }

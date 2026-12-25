@@ -503,6 +503,18 @@ docker {
 
 The settings are saved in state, so `destroy` and `refresh` reach the same daemon whatever the environment says.
 
+Images and containers pull from private registries with `registryAuth`, keyed by registry host (`docker.io` for images without one):
+
+```pkl
+docker {
+  registryAuth {
+    ["ghcr.io"] { username = "me"; password = read("env:GHCR_TOKEN") }
+  }
+}
+```
+
+Like the other settings, the credentials are saved in state, so encrypt state (see [State encryption](state-management.md#state-encryption)) when it holds a password; `plan`, `show` and `state` output mask it.
+
 To manage resources on more than one daemon, add aliases and pick one per resource with `providerAlias`, as with [AWS](#more-than-one-region-or-account); settings an alias leaves unset come from the `docker` block:
 
 ```pkl

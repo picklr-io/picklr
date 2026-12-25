@@ -13,6 +13,7 @@ import (
 	"github.com/picklr-io/picklr/internal/ir"
 	"github.com/picklr-io/picklr/pkg/plugin"
 	"github.com/picklr-io/picklr/pkg/proto/provider"
+	"github.com/picklr-io/picklr/providers/archive"
 	"github.com/picklr-io/picklr/providers/aws"
 	"github.com/picklr-io/picklr/providers/docker"
 	"github.com/picklr-io/picklr/providers/local"
@@ -41,7 +42,7 @@ func NewRegistry() *Registry {
 
 // Builtin lists the providers compiled into Picklr, which LoadProvider can load.
 func Builtin() []string {
-	return []string{"aws", "docker", "local", "null", "picklr", "random", "time", "tls"}
+	return []string{"archive", "aws", "docker", "local", "null", "picklr", "random", "time", "tls"}
 }
 
 // LoadProvider initializes and registers a provider: a compiled-in one, or
@@ -64,6 +65,8 @@ func (r *Registry) LoadProvider(name string) error {
 		p = docker.New()
 	case "aws":
 		p = aws.New()
+	case "archive":
+		p = archive.New()
 	case "local":
 		p = local.New()
 	case "random":

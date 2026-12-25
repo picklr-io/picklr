@@ -67,7 +67,9 @@ aws {
 			assert.NotContains(t, out, "ERROR")
 			for _, addr := range addrs {
 				m := awsAddress.FindStringSubmatch(addr)
-				require.NotNil(t, m, "address %s", addr)
+				if m == nil {
+					continue // another provider's resource, e.g. an archive_file
+				}
 				if awsprovider.HasExistenceCheck(m[1]) {
 					assert.Contains(t, out, addr+": DELETED", "refresh notices %s is gone", addr)
 				} else {

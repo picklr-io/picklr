@@ -1448,6 +1448,35 @@ resources {
 }
 ```
 
+### tls_self_signed_cert
+
+`SelfSignedCert` signs a certificate with `privateKeyPem` (usually a
+reference to a `PrivateKey`'s `private_key_pem`; masked in plans) for a
+`subject` (`commonName`, `organization`, `organizationalUnit`, `country`,
+`province`, `locality`, `streetAddress`, `postalCode`, `serialNumber`),
+`dnsNames`, `ipAddresses` and `uris`. It is valid for `validityPeriodHours`
+from when it is created, for the `allowedUses` (key usages such as
+`digital_signature`, `key_encipherment` and `cert_signing`, and extended key
+usages such as `server_auth` and `client_auth`; the default suits a TLS
+server); `isCaCertificate` makes it a certificate authority. Attributes:
+`cert_pem`, `validity_start_time` and `validity_end_time`. With
+`earlyRenewalHours`, the first plan within that many hours of expiry (or
+after it) replaces it.
+
+```pkl
+resources {
+  new Tls.PrivateKey { name = "dev"; algorithm = "ECDSA" }
+  new Tls.SelfSignedCert {
+    name = "dev"
+    privateKeyPem = "ptr://tls_private_key/dev/private_key_pem"
+    subject { commonName = "localhost" }
+    dnsNames { "localhost" }
+    validityPeriodHours = 720
+    earlyRenewalHours = 168
+  }
+}
+```
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

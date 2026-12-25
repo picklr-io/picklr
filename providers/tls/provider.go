@@ -43,6 +43,10 @@ func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanRespo
 	if err != nil || len(req.PriorInputsJson) == 0 {
 		return &pb.PlanResponse{Action: pb.PlanResponse_REPLACE}, nil
 	}
+	if certTypes[req.Type] && p.renewalDue(req.PriorStateJson) {
+		changed = append(changed, "renewal")
+		return &pb.PlanResponse{Action: pb.PlanResponse_REPLACE, ChangedAttributes: changed, RequiresReplace: changed}, nil
+	}
 	if len(changed) == 0 {
 		return &pb.PlanResponse{Action: pb.PlanResponse_NOOP}, nil
 	}
@@ -58,6 +62,8 @@ func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyRe
 	switch req.Type {
 	case "tls_private_key":
 		state, err = applyPrivateKey(req.DesiredConfigJson)
+	case "tls_self_signed_cert":
+		state, err = p.applySelfSigned(req.DesiredConfigJson)
 	default:
 		return nil, fmt.Errorf("unknown resource type: %s", req.Type)
 	}

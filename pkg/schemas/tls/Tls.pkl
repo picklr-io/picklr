@@ -46,3 +46,81 @@ class PrivateKey extends Value {
     when (algorithm == "ECDSA") { ["ecdsaCurve"] = ecdsaCurve }
   }
 }
+
+/// A certificate subject.
+class Subject {
+  commonName: String?
+  organization: String?
+  organizationalUnit: String?
+  country: String?
+  province: String?
+  locality: String?
+  streetAddress: Listing<String>?
+  postalCode: String?
+  serialNumber: String?
+}
+
+typealias KeyUsage =
+  "digital_signature" | "content_commitment" | "key_encipherment" | "data_encipherment"
+  | "key_agreement" | "cert_signing" | "crl_signing" | "encipher_only" | "decipher_only"
+  | "any_extended" | "server_auth" | "client_auth" | "code_signing" | "email_protection"
+  | "timestamping" | "ocsp_signing"
+
+/// What signing certificates share.
+abstract class Certificate extends Value {
+  /// How long the certificate is valid for.
+  validityPeriodHours: UInt(this > 0)
+
+  /// Replace the certificate once it is this close to expiring (checked
+  /// when Picklr plans).
+  earlyRenewalHours: UInt = 0
+
+  /// What the certificate may be used for: key usages and extended key
+  /// usages.
+  allowedUses: Listing<KeyUsage>(isDistinct) = new { "digital_signature"; "key_encipherment"; "server_auth" }
+
+  /// Make it a certificate authority, able to sign other certificates.
+  isCaCertificate: Boolean = false
+
+  hidden certSettings: Mapping<String, Any> = new {
+    ["validityPeriodHours"] = validityPeriodHours
+    when (earlyRenewalHours > 0) { ["earlyRenewalHours"] = earlyRenewalHours }
+    ["allowedUses"] = allowedUses
+    when (isCaCertificate) { ["isCaCertificate"] = true }
+  }
+}
+
+/// A certificate signed by its own key, e.g. for a test server or as a
+/// local certificate authority (with `isCaCertificate`).
+///
+/// Attributes: `cert_pem`, `validity_start_time`, `validity_end_time` (RFC
+/// 3339).
+class SelfSignedCert extends Certificate {
+  resourceType = "tls_self_signed_cert"
+
+  /// The key that signs it, e.g.
+  /// "ptr://tls_private_key/<name>/private_key_pem".
+  privateKeyPem: String(!isEmpty)
+
+  sensitiveProperties = new Listing { "privateKeyPem" }
+
+  subject: Subject?
+
+  /// DNS names the certificate is valid for.
+  dnsNames: Listing<String>?
+
+  /// IP addresses the certificate is valid for.
+  ipAddresses: Listing<String>?
+
+  /// URIs the certificate is valid for.
+  uris: Listing<String>?
+
+  hidden settings = new {
+    ...certSettings
+    ["privateKeyPem"] = privateKeyPem
+    when (subject != null) { ["subject"] = subject.toMap() }
+    when (dnsNames != null) { ["dnsNames"] = dnsNames }
+    when (ipAddresses != null) { ["ipAddresses"] = ipAddresses }
+    when (uris != null) { ["uris"] = uris }
+  }
+}

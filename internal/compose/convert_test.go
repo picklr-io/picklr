@@ -47,7 +47,7 @@ volumes:
 
 	assert.Equal(t, "myapp", p.Name, "the default project name is normalized")
 	assert.Equal(t, []string{"custom-back", "myapp_default", "myapp_front"}, names(p.Networks))
-	assert.Equal(t, []string{"myapp_data"}, names(p.Volumes))
+	assert.Equal(t, []string{"myapp_data", "myapp_web_anon"}, names(p.Volumes))
 	assert.Equal(t, []string{"myapp-db-1", "myapp-sidecar-1", "web"}, names(p.Containers))
 
 	for _, want := range []string{

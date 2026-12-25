@@ -72,7 +72,7 @@ The project name is `--project-name`, else the file's top-level `name`, else the
 | `command`, `entrypoint` | `command`, `entrypoint` (a string is split like a shell would) |
 | `environment`, `env_file` | `env`. `env_file` paths are relative to the project directory, and `required: false` entries may be missing. An entry without a value (`- TOKEN`) takes the variable from the environment or `.env`, as Compose does, and is left out with a warning when it isn't set |
 | `ports` (short and long syntax, ranges) | `publish` entries |
-| `volumes` (bind, named volume, tmpfs; short and long syntax) | `mounts`, with named volumes referenced by `ptr://` |
+| `volumes` (bind, named volume, tmpfs; short and long syntax) | `mounts`, with named volumes referenced by `ptr://`. An anonymous volume (`- /data`) becomes a volume Picklr creates, named `<project>_<service>_<path>` (shared by a service's replicas); with `--import`, the data in Compose's anonymous volume isn't carried over |
 | `networks` (list or map with `aliases`, `ipv4_address`) | `networks`, `networkAliases`, `ipv4Address` |
 | `network_mode` | `networkMode` (`service:web` becomes `container:<web's name>`) |
 | `restart` | `restart` (Docker's retry count in `on-failure:N` is dropped, with a warning) |
@@ -94,4 +94,4 @@ The project name is `--project-name`, else the file's top-level `name`, else the
 
 Networks convert `driver`, `driver_opts`, `internal`, `attachable`, `enable_ipv6`, `ipam` and `labels`; volumes `driver`, `driver_opts` and `labels`.
 
-Anything else, such as anonymous volumes or `deploy.placement`, is listed in a comment at the top of the generated file and printed by the command, so you can decide what to do with it.
+Extension fields (`x-` keys, used with YAML anchors) are ignored, as Compose ignores them. Anything else, such as `deploy.placement`, is listed in a comment at the top of the generated file and printed by the command, so you can decide what to do with it.

@@ -2,7 +2,10 @@ package compose
 
 import (
 	"fmt"
+	"regexp"
+	"sort"
 	"strconv"
+	"strings"
 )
 
 // replicaNames returns the names of a service's containers: container_name,
@@ -50,4 +53,24 @@ func hostPorts(body Object) bool {
 		}
 	}
 	return false
+}
+
+var volumeNameRe = regexp.MustCompile(`[^a-zA-Z0-9_.-]+`)
+
+// anonymousVolume creates a Picklr-managed volume for an anonymous volume
+// (Compose makes one with a random name), named after the project, service
+// and path, and returns the key convertMounts looks up.
+func (p *Project) anonymousVolume(svc, target string) string {
+	name := fmt.Sprintf("%s_%s_%s", p.Name, svc, strings.Trim(volumeNameRe.ReplaceAllString(target, "-"), "-"))
+	if _, ok := p.volumeNames[name]; !ok {
+		p.volumeNames[name] = name
+		p.Volumes = append(p.Volumes, Named{name, Object{}})
+		sort.Slice(p.Volumes, func(i, j int) bool { return p.Volumes[i].Name < p.Volumes[j].Name })
+		note := ""
+		if n := len(p.replicas[svc]); n > 1 {
+			note = fmt.Sprintf(", shared by its %d replicas", n)
+		}
+		p.warn("services.%s.volumes anonymous volume at %s became the volume %s%s (with --import, data in Compose's anonymous volume isn't carried over)", svc, target, name, note)
+	}
+	return name
 }

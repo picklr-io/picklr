@@ -30,3 +30,28 @@ services:
 	assert.NotContains(t, warnings, "scale")
 	assert.NotContains(t, warnings, "replicas \"")
 }
+
+func TestAnonymousVolumesAndExtensions(t *testing.T) {
+	p, out := convert(t, `
+x-common: &common
+  image: postgres:16
+  restart: always
+  x-note: shared settings
+services:
+  db:
+    <<: *common
+    volumes: ["/var/lib/postgresql/data", {type: volume, target: /backups}]
+    x-owner: data-team
+  replica:
+    <<: *common
+    scale: 2
+    volumes: ["/cache"]
+`, nil)
+	assert.Equal(t, []string{"myapp_db_backups", "myapp_db_var-lib-postgresql-data", "myapp_replica_cache"}, names(p.Volumes))
+	assert.Contains(t, out, `source = "ptr://docker_volume/myapp_db_var-lib-postgresql-data/name"`)
+	assert.Contains(t, out, `image = "postgres:16"`)
+	assert.Contains(t, out, `restart = "always"`)
+	warnings := strings.Join(p.Warnings, "\n")
+	assert.NotContains(t, warnings, "x-")
+	assert.Contains(t, warnings, "anonymous volume at /cache became the volume myapp_replica_cache, shared by its 2 replicas")
+}

@@ -153,6 +153,27 @@ class Container extends Core.Resource {
   /// Extra groups (names or IDs) for the container's user.
   hidden groupAdd: Listing<String>(isDistinct)?
 
+  /// Share the host's PID namespace ("host") or another container's
+  /// ("container:<name>").
+  hidden pidMode: String(this == "host" || startsWith("container:"))?
+
+  /// The IPC namespace: "private", "shareable", "none", the host's ("host")
+  /// or another (shareable) container's ("container:<name>").
+  hidden ipcMode: String(
+    this == "private" || this == "shareable" || this == "none" || this == "host" || startsWith("container:")
+  )?
+
+  /// "host" turns off user namespace remapping for this container when the
+  /// daemon has it on.
+  hidden usernsMode: String(this == "host")?
+
+  /// The cgroup the container's cgroup is created under.
+  hidden cgroupParent: String(!isEmpty)?
+
+  /// The OCI runtime, e.g. "runsc" (the daemon's default, usually "runc",
+  /// otherwise).
+  hidden runtime: String(!isEmpty)?
+
   /// Allocate a pseudo-terminal, for processes that need one.
   hidden tty: Boolean = false
 
@@ -258,6 +279,11 @@ class Container extends Core.Resource {
     when (pidsLimit != null) { ["pidsLimit"] = pidsLimit }
     when (cpuShares != null) { ["cpuShares"] = cpuShares }
     when (cpusetCpus != null) { ["cpusetCpus"] = cpusetCpus }
+    when (pidMode != null) { ["pidMode"] = pidMode }
+    when (ipcMode != null) { ["ipcMode"] = ipcMode }
+    when (usernsMode != null) { ["usernsMode"] = usernsMode }
+    when (cgroupParent != null) { ["cgroupParent"] = cgroupParent }
+    when (runtime != null) { ["runtime"] = runtime }
     when (groupAdd != null) { ["groupAdd"] = groupAdd }
     when (tty) { ["tty"] = true }
     when (stdinOpen) { ["stdinOpen"] = true }

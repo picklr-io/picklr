@@ -72,12 +72,21 @@ func (p *Project) convertSettings(svc string, m map[string]any, use func(...stri
 	for _, kv := range [][2]string{
 		{"hostname", "hostname"}, {"working_dir", "workingDir"}, {"user", "user"},
 		{"stop_signal", "stopSignal"}, {"mac_address", "macAddress"}, {"cpuset", "cpusetCpus"},
+		{"pid", "pidMode"}, {"ipc", "ipcMode"}, {"userns_mode", "usernsMode"},
+		{"cgroup_parent", "cgroupParent"}, {"runtime", "runtime"},
 	} {
 		use(kv[0])
 		if v := str(m[kv[0]]); v != "" {
 			if kv[0] == "mac_address" && str(m["network_mode"]) != "" {
 				warn("mac_address with network_mode")
 				continue
+			}
+			if kv[0] == "pid" || kv[0] == "ipc" {
+				// Like network_mode, "service:<name>" shares that
+				// service's (first) container's namespace.
+				if dep, ok := strings.CutPrefix(v, "service:"); ok {
+					v = "container:" + p.containers[dep]
+				}
 			}
 			set(kv[1], v)
 		}

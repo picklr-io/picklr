@@ -92,3 +92,27 @@ services:
 	assert.Contains(t, warnings, "services.b.healthcheck test NONE")
 	assert.Contains(t, warnings, `services.c.healthcheck.interval "soon"`)
 }
+
+func TestConvert_Namespaces(t *testing.T) {
+	p, out := convert(t, `
+services:
+  db: {image: postgres, ipc: shareable}
+  tool:
+    image: alpine
+    pid: "service:db"
+    ipc: "service:db"
+    userns_mode: host
+    cgroup_parent: picklr.slice
+    runtime: runc
+  debug: {image: alpine, pid: host, ipc: "container:other"}
+`, nil)
+	for _, want := range []string{
+		`ipcMode = "shareable"`, `pidMode = "container:myapp-db-1"`, `ipcMode = "container:myapp-db-1"`,
+		`usernsMode = "host"`, `cgroupParent = "picklr.slice"`, `runtime = "runc"`,
+		`pidMode = "host"`, `ipcMode = "container:other"`,
+		"dependsOn {\n        \"docker_container.myapp-db-1\"\n      }",
+	} {
+		assert.Contains(t, out, want)
+	}
+	assert.Empty(t, p.Warnings)
+}

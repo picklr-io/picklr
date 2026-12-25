@@ -69,6 +69,7 @@ volumes:
 		`restart = "on-failure"`,
 		`"docker_container.myapp-db-1"`,
 		`networkMode = "container:web"`,
+		"dependsOn {\n        \"docker_container.web\"",
 		"internal = true",
 	} {
 		assert.Contains(t, out, want)

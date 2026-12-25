@@ -169,19 +169,21 @@ func containsAll(recorded, live any) any {
 	return recorded
 }
 
-// resolveNetworkContainer replaces the container ID Docker records for a
-// "container:<name>" network mode with that container's name. A container
-// that no longer exists keeps its ID, which differs from the configured name
-// and shows as drift: the network stack it shared is gone.
-func (p *Provider) resolveNetworkContainer(ctx context.Context, live map[string]any) {
-	mode, _ := live["networkMode"].(string)
-	id, ok := strings.CutPrefix(mode, "container:")
-	if !ok || id == "" {
-		return
+// resolveContainerModes replaces a container ID that Docker records for a
+// "container:<name>" network, PID or IPC mode with that container's name. A
+// container that no longer exists keeps its ID, which differs from the
+// configured name and shows as drift: the namespace it shared is gone.
+func (p *Provider) resolveContainerModes(ctx context.Context, live map[string]any) {
+	for _, key := range []string{"networkMode", "pidMode", "ipcMode"} {
+		mode, _ := live[key].(string)
+		id, ok := strings.CutPrefix(mode, "container:")
+		if !ok || id == "" {
+			continue
+		}
+		res, err := p.client.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
+		if err != nil || res.Container.Name == "" {
+			continue
+		}
+		live[key] = "container:" + strings.TrimPrefix(res.Container.Name, "/")
 	}
-	res, err := p.client.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
-	if err != nil || res.Container.Name == "" {
-		return
-	}
-	live["networkMode"] = "container:" + strings.TrimPrefix(res.Container.Name, "/")
 }

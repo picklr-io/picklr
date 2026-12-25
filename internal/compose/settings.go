@@ -93,7 +93,7 @@ func (p *Project) convertSettings(svc string, m map[string]any, use func(...stri
 	}
 	for _, kv := range [][2]string{
 		{"init", "init"}, {"privileged", "privileged"}, {"read_only", "readOnly"},
-		{"tty", "tty"}, {"stdin_open", "stdinOpen"},
+		{"tty", "tty"}, {"stdin_open", "stdinOpen"}, {"oom_kill_disable", "oomKillDisable"},
 	} {
 		use(kv[0])
 		if isTrue(m[kv[0]]) {
@@ -242,6 +242,17 @@ func (p *Project) convertSettings(svc string, m map[string]any, use func(...stri
 			set("cpuShares", n)
 		} else {
 			warn("cpu_shares %q", str(v))
+		}
+	}
+	use("oom_score_adj", "mem_swappiness")
+	for _, kv := range [][4]any{{"oom_score_adj", "oomScoreAdj", -1000, 1000}, {"mem_swappiness", "memorySwappiness", 0, 100}} {
+		key := kv[0].(string)
+		if v := m[key]; v != nil {
+			if n, err := strconv.Atoi(str(v)); err == nil && n >= kv[2].(int) && n <= kv[3].(int) {
+				set(kv[1].(string), n)
+			} else {
+				warn("%s %q", key, str(v))
+			}
 		}
 	}
 	for _, kv := range [][2]string{{"cpu_period", "cpuPeriod"}, {"cpu_quota", "cpuQuota"}} {

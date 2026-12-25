@@ -578,6 +578,14 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	hostConfig.CgroupParent = desired.CgroupParent
 	hostConfig.Runtime = desired.Runtime
 	hostConfig.VolumesFrom = desired.VolumesFrom
+	if desired.OomScoreAdj != nil {
+		hostConfig.OomScoreAdj = *desired.OomScoreAdj
+	}
+	if desired.OomKillOff {
+		off := true
+		hostConfig.OomKillDisable = &off
+	}
+	hostConfig.MemorySwappiness = desired.Swappiness
 	if desired.Init {
 		init := true
 		hostConfig.Init = &init
@@ -812,6 +820,9 @@ type ContainerConfig struct {
 	CPUPeriod    *int64                  `json:"cpuPeriod"`
 	CPUQuota     *int64                  `json:"cpuQuota"`
 	BlkioWeight  *uint16                 `json:"blkioWeight"`
+	OomScoreAdj  *int                    `json:"oomScoreAdj"`
+	OomKillOff   bool                    `json:"oomKillDisable"`
+	Swappiness   *int64                  `json:"memorySwappiness"`
 	CpusetCpus   string                  `json:"cpusetCpus"`
 	GroupAdd     []string                `json:"groupAdd"`
 	PidMode      string                  `json:"pidMode"`

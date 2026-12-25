@@ -84,6 +84,16 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["cpuPeriod"] = hc.CPUPeriod
 		live["cpuQuota"] = hc.CPUQuota
 		live["blkioWeight"] = hc.BlkioWeight
+		live["oomScoreAdj"] = hc.OomScoreAdj
+		// Docker discards the OOM-killer opt-out and swappiness (leaving
+		// them unset) where cgroup v2 can't apply them, so they are
+		// compared only when recorded.
+		if hc.OomKillDisable != nil {
+			live["oomKillDisable"] = *hc.OomKillDisable
+		}
+		if hc.MemorySwappiness != nil {
+			live["memorySwappiness"] = *hc.MemorySwappiness
+		}
 		live["volumes"] = []string(hc.Binds)
 		live["secrets"] = []string(hc.Binds)
 		live["logging"] = map[string]any{"driver": hc.LogConfig.Type, "options": hc.LogConfig.Config}

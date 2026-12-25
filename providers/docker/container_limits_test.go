@@ -94,3 +94,22 @@ func TestMergeLive_BlkioWeight(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"blkioWeight":500}`, string(out))
 }
+
+func TestLiveContainer_OOM(t *testing.T) {
+	off, swap := true, int64(10)
+	live := liveContainer(container.InspectResponse{Config: &container.Config{}, HostConfig: &container.HostConfig{
+		OomScoreAdj: -500, Resources: container.Resources{OomKillDisable: &off, MemorySwappiness: &swap},
+	}})
+	assert.Equal(t, -500, live["oomScoreAdj"])
+	assert.Equal(t, true, live["oomKillDisable"])
+	assert.Equal(t, int64(10), live["memorySwappiness"])
+
+	out, err := mergeLive([]byte(`{"oomScoreAdj":-500,"oomKillDisable":true,"memorySwappiness":10}`), live)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"oomScoreAdj":-500,"oomKillDisable":true,"memorySwappiness":10}`, string(out))
+
+	discarded := liveContainer(container.InspectResponse{Config: &container.Config{}, HostConfig: &container.HostConfig{OomScoreAdj: -500}})
+	out, err = mergeLive([]byte(`{"oomScoreAdj":-500,"oomKillDisable":true,"memorySwappiness":10}`), discarded)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"oomScoreAdj":-500,"oomKillDisable":true,"memorySwappiness":10}`, string(out), "settings Docker discarded (cgroup v2) aren't drift")
+}

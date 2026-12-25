@@ -1,0 +1,34 @@
+module picklr.time.Time
+
+import "../Resource.pkl" as Core
+
+/// Settings every time resource shares.
+abstract class Value extends Core.Resource {
+  provider = "time"
+
+  /// Arbitrary values whose change replaces the resource.
+  triggers: Mapping<String, String>?
+
+  hidden settings: Mapping<String, Any> = new {}
+
+  properties = new {
+    ...settings
+    when (triggers != null) { ["triggers"] = triggers }
+  }
+}
+
+/// The time the resource was created, kept in state until `triggers`
+/// change, e.g. for a "created" tag that doesn't change on every plan.
+///
+/// Attributes: `rfc3339` (UTC), `unix`, `year`, `month`, `day`, `hour`,
+/// `minute`, `second`, e.g. ptr://time_static/<name>/rfc3339.
+class Static extends Value {
+  resourceType = "time_static"
+
+  /// A fixed time to record instead of the time of creation, as RFC 3339.
+  rfc3339: String?
+
+  hidden settings = new {
+    when (rfc3339 != null) { ["rfc3339"] = rfc3339 }
+  }
+}

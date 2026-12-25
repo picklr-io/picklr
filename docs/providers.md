@@ -785,6 +785,11 @@ Changing any of them replaces the container. Refresh treats a different
 capability set, privileged or read-only flag, or a missing security option
 as drift.
 
+[`examples/docker-hardened`](../examples/docker-hardened) puts these settings
+together: a web server and a cache on networks with fixed subnets, the web
+server published on 127.0.0.1 only with a read-only root filesystem, dropped
+capabilities, tmpfs mounts, limits and a health check it waits for.
+
 ### Docker data sources
 
 `picklr:/docker/Data.pkl` looks up objects that already exist:

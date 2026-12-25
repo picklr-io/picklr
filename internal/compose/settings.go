@@ -73,7 +73,7 @@ func (p *Project) convertSettings(svc string, m map[string]any, use func(...stri
 		{"hostname", "hostname"}, {"working_dir", "workingDir"}, {"user", "user"},
 		{"stop_signal", "stopSignal"}, {"mac_address", "macAddress"}, {"cpuset", "cpusetCpus"},
 		{"pid", "pidMode"}, {"ipc", "ipcMode"}, {"userns_mode", "usernsMode"},
-		{"cgroup_parent", "cgroupParent"}, {"runtime", "runtime"},
+		{"cgroup_parent", "cgroupParent"}, {"runtime", "runtime"}, {"uts", "utsMode"},
 		{"platform", "platform"}, {"domainname", "domainname"},
 	} {
 		use(kv[0])
@@ -102,7 +102,7 @@ func (p *Project) convertSettings(svc string, m map[string]any, use func(...stri
 		}
 	}
 	for _, kv := range [][2]string{
-		{"dns", "dns"}, {"dns_search", "dnsSearch"}, {"cap_add", "capAdd"},
+		{"dns", "dns"}, {"dns_search", "dnsSearch"}, {"dns_opt", "dnsOptions"}, {"cap_add", "capAdd"},
 		{"cap_drop", "capDrop"}, {"security_opt", "securityOpt"}, {"group_add", "groupAdd"},
 	} {
 		use(kv[0])
@@ -123,6 +123,11 @@ func (p *Project) convertSettings(svc string, m map[string]any, use func(...stri
 	use("extra_hosts")
 	if hosts := extraHosts(m["extra_hosts"]); len(hosts) > 0 {
 		set("extraHosts", hosts)
+	}
+
+	use("tmpfs")
+	if t := tmpfs(m["tmpfs"]); len(t) > 0 {
+		set("tmpfs", t)
 	}
 
 	use("sysctls")
@@ -503,4 +508,15 @@ func (p *Project) volumesFrom(svc string, v any) (from Listing, deps []string) {
 		deps = append(deps, c)
 	}
 	return from, deps
+}
+
+// tmpfs reads Compose tmpfs entries ("path" or "path:options", a string or
+// a list) as path to options.
+func tmpfs(v any) Mapping {
+	out := Mapping{}
+	for _, e := range asStrings(v) {
+		path, opts, _ := strings.Cut(e, ":")
+		out[path] = opts
+	}
+	return out
 }

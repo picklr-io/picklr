@@ -210,3 +210,18 @@ services:
 	assert.NotContains(t, section("d", ""), "restart =")
 	assert.Equal(t, []string{"services.a.deploy.restart_policy.max_attempts"}, p.Warnings)
 }
+
+func TestConvert_TmpfsDNSOptionsUTS(t *testing.T) {
+	p, out := convert(t, `
+services:
+  a: {image: alpine, tmpfs: ["/run:size=64m,mode=1777", /tmp], dns_opt: [ndots:2, use-vc], uts: host}
+  b: {image: alpine, tmpfs: /cache}
+`, nil)
+	for _, want := range []string{
+		`["/run"] = "size=64m,mode=1777"`, `["/tmp"] = ""`, `["/cache"] = ""`,
+		`dnsOptions {`, `"ndots:2"`, `"use-vc"`, `utsMode = "host"`,
+	} {
+		assert.Contains(t, out, want)
+	}
+	assert.Empty(t, p.Warnings)
+}

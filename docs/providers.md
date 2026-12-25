@@ -720,8 +720,9 @@ container sharing the stack of one that has since been replaced is drift too.
 
 `entrypoint` replaces the image's entrypoint (`command` then becomes its
 arguments). `hostname` sets the container's hostname and `domainname` its
-domain name, `dns` and `dnsSearch`
-its resolvers and search domains, and `extraHosts` adds `/etc/hosts` entries
+domain name, `dns`, `dnsSearch` and `dnsOptions`
+its resolvers, search domains and `resolv.conf` options (e.g. `"ndots:2"`),
+and `extraHosts` adds `/etc/hosts` entries
 (an address, or `"host-gateway"` for the host):
 
 ```pkl
@@ -741,7 +742,20 @@ docker {
 ```
 
 Refresh treats a different entrypoint, hostname, domain name or DNS server, a
-missing search domain, or a changed extra host as drift.
+missing search domain or DNS option, or a changed extra host as drift.
+
+`tmpfs` mounts in-memory filesystems by container path, each with its mount
+options (`""` for none), and `utsMode = "host"` shares the host's hostname
+and domain name (so `hostname` can't be set with it):
+
+```pkl
+["cache"] {
+  image = "alpine:3.20"
+  tmpfs { ["/run"] = "size=64m,mode=1777"; ["/tmp"] = "" }
+}
+```
+
+A changed `tmpfs` or `utsMode`, here or live, replaces the container.
 
 ### Platform
 

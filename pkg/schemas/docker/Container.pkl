@@ -78,6 +78,9 @@ class Container extends Core.Resource {
   /// DNS search domains.
   hidden dnsSearch: Listing<String>?
 
+  /// resolv.conf options, e.g. "ndots:2" or "use-vc".
+  hidden dnsOptions: Listing<String(!isEmpty)>(isDistinct)?
+
   /// Extra /etc/hosts entries: hostname to address.
   hidden extraHosts: Mapping<String, String>?
 
@@ -201,6 +204,14 @@ class Container extends Core.Resource {
   /// daemon has it on.
   hidden usernsMode: String(this == "host")?
 
+  /// "host" shares the host's UTS namespace (its hostname and domain name);
+  /// hostname can't be set with it.
+  hidden utsMode: String(this == "host", hostname == null)?
+
+  /// In-memory filesystems by container path, each with its mount options
+  /// ("" for none), e.g. ["/run"] = "size=64m,mode=1777".
+  hidden tmpfs: Mapping<String(startsWith("/")), String>?
+
   /// The cgroup the container's cgroup is created under.
   hidden cgroupParent: String(!isEmpty)?
 
@@ -265,6 +276,7 @@ class Container extends Core.Resource {
     when (init) { ["init"] = true }
     when (dns != null) { ["dns"] = dns }
     when (dnsSearch != null) { ["dnsSearch"] = dnsSearch }
+    when (dnsOptions != null) { ["dnsOptions"] = dnsOptions }
     when (extraHosts != null) { ["extraHosts"] = extraHosts }
     when (mounts != null) {
       ["mounts"] = new Listing {
@@ -328,6 +340,8 @@ class Container extends Core.Resource {
     when (pidMode != null) { ["pidMode"] = pidMode }
     when (ipcMode != null) { ["ipcMode"] = ipcMode }
     when (usernsMode != null) { ["usernsMode"] = usernsMode }
+    when (utsMode != null) { ["utsMode"] = utsMode }
+    when (tmpfs != null) { ["tmpfs"] = tmpfs }
     when (cgroupParent != null) { ["cgroupParent"] = cgroupParent }
     when (runtime != null) { ["runtime"] = runtime }
     when (volumesFrom != null) { ["volumesFrom"] = volumesFrom }

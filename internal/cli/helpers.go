@@ -217,9 +217,12 @@ func propertyDiffLines(change *ir.ResourceChange) []diffLine {
 			lines = append(lines, diffLine{"~", key, line})
 		case "noop":
 			// The value is unchanged but the provider found that what it
-			// names changed (a docker_image's build context files).
+			// names changed (a docker_image's build context files, a
+			// local_file's source).
 			if diff.ForcesReplacement {
 				lines = append(lines, diffLine{"~", key, val(diff.After) + " # contents changed, forces replacement"})
+			} else {
+				lines = append(lines, diffLine{"~", key, val(diff.After) + " # contents changed"})
 			}
 		}
 	}

@@ -16,18 +16,25 @@ open class File extends Core.Resource {
   /// directories are created. A new path replaces the file.
   path: String(!isEmpty)
 
-  /// The file's text. Give this or `contentBase64`.
+  /// The file's text. Give this, `contentBase64` or `source`.
   content: String?
 
   /// The file's bytes, base64-encoded, for binary files.
   contentBase64: String(content == null)?
+
+  /// A file to copy, relative to the directory Picklr runs in. Every plan
+  /// compares it with what was written, so an edited source updates the
+  /// copy.
+  source: String(content == null && contentBase64 == null)?
 
   /// Permission bits, e.g. 0o600 for a secret or 0o755 for a script.
   mode: Int(isBetween(0, 0o7777)) = 0o644
 
   properties = new {
     ["path"] = path
-    when (contentBase64 != null) { ["contentBase64"] = contentBase64 } else { ["content"] = content ?? "" }
+    when (contentBase64 != null) { ["contentBase64"] = contentBase64 }
+    when (source != null) { ["source"] = source }
+    when (contentBase64 == null && source == null) { ["content"] = content ?? "" }
     ["mode"] = mode
   }
 }

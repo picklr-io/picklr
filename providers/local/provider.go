@@ -27,7 +27,13 @@ func (p *Provider) Configure(ctx context.Context, req *pb.ConfigureRequest) (*pb
 }
 
 // fileInPlace are a file's attributes that are rewritten in place.
-var fileInPlace = map[string]bool{"content": true, "contentBase64": true, "mode": true}
+var fileInPlace = map[string]bool{"content": true, "contentBase64": true, "source": true, "mode": true}
+
+// AlwaysPlan makes the engine plan files whose configuration hasn't
+// changed, because a file copied from `source` changes with its source.
+func (p *Provider) AlwaysPlan(resourceType string) bool {
+	return resourceType == "local_file" || resourceType == "local_sensitive_file"
+}
 
 // inPlace lists, by type, the attributes that change without replacing the
 // resource.
@@ -49,6 +55,15 @@ func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanRespo
 		return &pb.PlanResponse{Action: pb.PlanResponse_REPLACE}, nil
 	}
 	if len(changed) == 0 {
+		if req.Type == "local_file" || req.Type == "local_sensitive_file" {
+			edited, err := sourceChanged(req.DesiredConfigJson, req.PriorStateJson)
+			if err != nil {
+				return nil, err
+			}
+			if edited {
+				return &pb.PlanResponse{Action: pb.PlanResponse_UPDATE, ChangedAttributes: []string{"source"}}, nil
+			}
+		}
 		return &pb.PlanResponse{Action: pb.PlanResponse_NOOP}, nil
 	}
 	if forced := changes.Outside(changed, inPlace[req.Type]); len(forced) > 0 {

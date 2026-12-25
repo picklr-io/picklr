@@ -20,6 +20,7 @@ type FileConfig struct {
 	Path          string `json:"path"`
 	Content       string `json:"content"`
 	ContentBase64 string `json:"contentBase64"`
+	Source        string `json:"source"`
 	Mode          int64  `json:"mode"`
 }
 
@@ -39,6 +40,13 @@ func (c FileConfig) data() ([]byte, error) {
 		}
 		return b, nil
 	}
+	if c.Source != "" {
+		b, err := os.ReadFile(c.Source)
+		if err != nil {
+			return nil, fmt.Errorf("source: %w", err)
+		}
+		return b, nil
+	}
 	return []byte(c.Content), nil
 }
 
@@ -47,6 +55,28 @@ func (c FileConfig) perm() fs.FileMode {
 		return 0o644
 	}
 	return fs.FileMode(c.Mode) & fs.ModePerm
+}
+
+// sourceChanged reports whether a file copied from `source` would be
+// written with other content than state records: the source was edited
+// since the last apply.
+func sourceChanged(desiredJSON, priorStateJSON []byte) (bool, error) {
+	var desired FileConfig
+	if err := json.Unmarshal(desiredJSON, &desired); err != nil {
+		return false, fmt.Errorf("failed to parse config: %w", err)
+	}
+	if desired.Source == "" {
+		return false, nil
+	}
+	var prior FileState
+	if err := json.Unmarshal(priorStateJSON, &prior); err != nil {
+		return false, fmt.Errorf("failed to parse state: %w", err)
+	}
+	data, err := desired.data()
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", desired.Path, err)
+	}
+	return digest(data) != prior.SHA256, nil
 }
 
 func digest(b []byte) string {

@@ -74,6 +74,7 @@ func (p *Project) convertSettings(svc string, m map[string]any, use func(...stri
 		{"stop_signal", "stopSignal"}, {"mac_address", "macAddress"}, {"cpuset", "cpusetCpus"},
 		{"pid", "pidMode"}, {"ipc", "ipcMode"}, {"userns_mode", "usernsMode"},
 		{"cgroup_parent", "cgroupParent"}, {"runtime", "runtime"},
+		{"platform", "platform"}, {"domainname", "domainname"},
 	} {
 		use(kv[0])
 		if v := str(m[kv[0]]); v != "" {
@@ -179,7 +180,7 @@ func (p *Project) convertSettings(svc string, m map[string]any, use func(...stri
 		res := asMap(deploy["resources"])
 		limits, reservations = asMapOr(res["limits"]), asMapOr(res["reservations"])
 		for _, k := range sortedKeys(deploy) {
-			if k != "resources" && k != "replicas" {
+			if k != "resources" && k != "replicas" && k != "restart_policy" {
 				warn("deploy.%s", k)
 			}
 		}

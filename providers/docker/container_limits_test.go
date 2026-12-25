@@ -108,3 +108,12 @@ func TestLiveContainer_OOM(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"oomScoreAdj":-500,"oomKillDisable":true,"memorySwappiness":10}`, string(out))
 }
+
+func TestMatchPlatform(t *testing.T) {
+	assert.Equal(t, "linux/arm64", matchPlatform("linux/arm64", "linux/arm64/v8"), "no variant matches any")
+	assert.Equal(t, "linux/arm/v7", matchPlatform("linux/arm/v7", "linux/arm/v7"))
+	assert.Equal(t, "linux/amd64", matchPlatform("linux/arm64", "linux/amd64"))
+	assert.Equal(t, "linux/arm/v6", matchPlatform("linux/arm/v7", "linux/arm/v6"))
+	assert.True(t, recordsPlatform([]byte(`{"platform":"linux/amd64"}`)))
+	assert.False(t, recordsPlatform([]byte(`{"image":"alpine"}`)))
+}

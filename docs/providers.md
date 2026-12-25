@@ -1604,8 +1604,8 @@ validity, uses and early renewal settings of a self-signed certificate.
 
 ## Archive Provider
 
-The archive provider builds zip files on the machine Picklr runs on, most
-often a Lambda function's code. It needs no settings.
+The archive provider builds zip and `.tar.gz` files on the machine Picklr
+runs on, most often a Lambda function's code. It needs no settings.
 
 ### archive_file
 
@@ -1618,6 +1618,11 @@ such as `node_modules`). Entries are written in name order with a fixed
 timestamp, so the same files always give the same bytes. Attributes:
 `output_path`, `output_sha256`, `output_base64sha256`, `output_md5`,
 `output_size`, `sources_hash` and `entries`.
+
+`type = "tar.gz"` writes a gzipped tar instead of a zip, just as
+deterministically: entries in name order with fixed timestamps, no owner
+names or IDs, and no gzip file name or time. Changing `type` replaces the
+archive.
 
 Every plan reads the sources again: when they hash differently from what
 state records, the archive is replaced, and the plan marks the source

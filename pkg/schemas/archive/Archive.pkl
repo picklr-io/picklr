@@ -2,9 +2,9 @@ module picklr.archive.Archive
 
 import "../Resource.pkl" as Core
 
-/// A zip file built on the machine Picklr runs on, e.g. a Lambda function's
-/// code. Entries are written in name order with a fixed timestamp, so the
-/// same files always give the same bytes.
+/// A zip (or `.tar.gz`) file built on the machine Picklr runs on, e.g. a
+/// Lambda function's code. Entries are written in name order with a fixed
+/// timestamp, so the same files always give the same bytes.
 ///
 /// Every plan reads the files again: when they hash differently from what
 /// state records, the archive is replaced. A changed setting replaces it
@@ -18,7 +18,11 @@ class File extends Core.Resource {
   provider = "archive"
   resourceType = "archive_file"
 
-  /// Where to write the zip, relative to the directory Picklr runs in.
+  /// `zip`, or `tar.gz` for a gzipped tar (fixed timestamps, no owners,
+  /// no gzip name or time). Changing it replaces the archive.
+  type: "zip"|"tar.gz" = "zip"
+
+  /// Where to write the archive, relative to the directory Picklr runs in.
   /// Missing directories are created.
   outputPath: String(!isEmpty)
 
@@ -42,6 +46,7 @@ class File extends Core.Resource {
 
   properties = new {
     ["outputPath"] = outputPath
+    when (type != "zip") { ["type"] = type }
     when (sources != null) { ["sources"] = sources }
     when (files != null) { ["files"] = files }
     when (sourceDir != null) { ["sourceDir"] = sourceDir }

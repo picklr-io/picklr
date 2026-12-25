@@ -88,9 +88,9 @@ func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyRe
 	if err != nil {
 		return nil, fmt.Errorf("archive_file: %w", err)
 	}
-	data, err := build(entries)
+	data, err := build(cfg.Type, entries)
 	if err != nil {
-		return nil, fmt.Errorf("archive_file: building the zip: %w", err)
+		return nil, fmt.Errorf("archive_file: building the archive: %w", err)
 	}
 	if err := writeAtomic(cfg.OutputPath, data); err != nil {
 		return nil, fmt.Errorf("archive_file: writing %s: %w", cfg.OutputPath, err)

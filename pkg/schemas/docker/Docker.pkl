@@ -7,6 +7,18 @@ import "Network.pkl" as NetworkModule
 import "Volume.pkl" as VolumeModule
 
 class Config {
+  /// The Docker daemon to manage, e.g. "unix:///var/run/docker.sock" or
+  /// "tcp://build-host:2376". Unset uses DOCKER_HOST, else the local daemon.
+  host: String?
+
+  /// A directory holding ca.pem, cert.pem and key.pem for a daemon that
+  /// requires TLS. Unset uses DOCKER_CERT_PATH (with DOCKER_TLS_VERIFY).
+  certPath: String?
+
+  /// The Docker API version to use, e.g. "1.45". Unset uses DOCKER_API_VERSION,
+  /// else the version the daemon offers.
+  apiVersion: String?
+
   containers: Mapping<String, ContainerModule.Container> = new {}
   networks: Mapping<String, NetworkModule.Network> = new {}
   volumes: Mapping<String, VolumeModule.Volume> = new {}

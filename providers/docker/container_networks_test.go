@@ -1,6 +1,8 @@
 package docker
 
 import (
+	"net"
+	"net/netip"
 	"testing"
 
 	"github.com/moby/moby/api/types/network"
@@ -35,10 +37,44 @@ func TestMergeLive_Networks(t *testing.T) {
 }
 
 func TestFirstNetwork(t *testing.T) {
-	assert.Nil(t, firstNetwork(nil, []string{"api"}))
-	assert.Nil(t, firstNetwork([]string{"n"}, nil))
-	cfg := firstNetwork([]string{"n", "m"}, []string{"api"})
+	first := func(c ContainerConfig) *network.NetworkingConfig {
+		cfg, err := firstNetwork(c)
+		require.NoError(t, err)
+		return cfg
+	}
+	assert.Nil(t, first(ContainerConfig{Aliases: []string{"api"}}))
+	assert.Nil(t, first(ContainerConfig{Networks: []string{"n"}}))
+	cfg := first(ContainerConfig{Networks: []string{"n", "m"}, Aliases: []string{"api"}})
 	require.NotNil(t, cfg)
 	assert.Equal(t, []string{"api"}, cfg.EndpointsConfig["n"].Aliases)
 	assert.Len(t, cfg.EndpointsConfig, 1)
+
+	cfg = first(ContainerConfig{Networks: []string{"n"}, IPv4Address: "10.5.0.10", MacAddress: "02:42:AC:11:00:02"})
+	require.NotNil(t, cfg)
+	assert.Equal(t, "10.5.0.10", cfg.EndpointsConfig["n"].IPAMConfig.IPv4Address.String())
+	assert.Equal(t, "02:42:ac:11:00:02", net.HardwareAddr(cfg.EndpointsConfig["n"].MacAddress).String())
+
+	_, err := firstNetwork(ContainerConfig{Networks: []string{"n"}, IPv4Address: "fd00::1"})
+	assert.ErrorContains(t, err, "invalid ipv4Address")
+	_, err = firstNetwork(ContainerConfig{Networks: []string{"n"}, MacAddress: "nope"})
+	assert.ErrorContains(t, err, "invalid macAddress")
+}
+
+func TestMergeLive_Addresses(t *testing.T) {
+	eps := map[string]*network.EndpointSettings{
+		"a": {IPAddress: netip.MustParseAddr("10.5.0.10"), MacAddress: network.HardwareAddr{2, 0x42, 0xac, 0x11, 0, 2}},
+		"b": {IPAddress: netip.MustParseAddr("172.18.0.3")},
+	}
+	ipv4, macs := liveAddresses(eps)
+	assert.Equal(t, []string{"10.5.0.10", "172.18.0.3"}, ipv4)
+	assert.Equal(t, []string{"02:42:ac:11:00:02"}, macs)
+	live := map[string]any{"ipv4Address": ipv4, "macAddress": macs, "networkMode": "host"}
+
+	out, err := mergeLive([]byte(`{"ipv4Address":"10.5.0.10","macAddress":"02:42:ac:11:00:02","networkMode":"host"}`), live)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"ipv4Address":"10.5.0.10","macAddress":"02:42:ac:11:00:02","networkMode":"host"}`, string(out))
+
+	out, err = mergeLive([]byte(`{"ipv4Address":"10.5.0.99","networkMode":"none"}`), live)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"ipv4Address":"10.5.0.10","networkMode":"host"}`, string(out))
 }

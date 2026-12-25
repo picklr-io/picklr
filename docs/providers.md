@@ -1203,6 +1203,34 @@ docker {
 }
 ```
 
+## Local Provider
+
+The local provider manages files on, and runs commands on, the machine
+Picklr runs on. Its resources go in `resources`; it needs no settings.
+
+### local_file
+
+`picklr:/local/File.pkl` writes a file: `path` (relative to the directory
+Picklr runs in; missing directories are created), `content` or
+`contentBase64`, and `mode` (default `0o644`). Content and mode change in
+place; a new path replaces the file. Destroy removes it. With `--refresh`, a
+file deleted or edited outside Picklr is written again. State records the
+file's `sha256` and `size`; add `sensitiveProperties { "content" }` to mask
+the content in plans.
+
+```pkl
+import "picklr:/local/File.pkl"
+
+resources {
+  new File.File {
+    name = "kubeconfig"
+    path = "out/kubeconfig"
+    content = "..."
+    mode = 0o600
+  }
+}
+```
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

@@ -49,6 +49,9 @@ type typeCounts struct {
 
 type providerUse struct {
 	Name string `json:"name"`
+	// Alias is the alias part of another configuration of a provider
+	// ("west" for "aws.west").
+	Alias string `json:"alias,omitempty"`
 	// Builtin is false for a provider this Picklr doesn't have compiled in.
 	Builtin bool `json:"builtin"`
 	// Source is "builtin", "plugin" or "missing" (neither).
@@ -120,7 +123,8 @@ func runProviders(cmd *cobra.Command, args []string) error {
 func locatePlugins(uses []*providerUse, wd string) {
 	reattach, _ := plugin.ReattachConfigs()
 	for _, u := range uses {
-		r, attached := reattach[u.Name]
+		base := ir.BaseProvider(u.Name)
+		r, attached := reattach[base]
 		switch {
 		case u.Builtin:
 			u.Source = "builtin"
@@ -128,7 +132,7 @@ func locatePlugins(uses []*providerUse, wd string) {
 			u.Source = "plugin"
 			u.Plugin = fmt.Sprintf("pid %d (%s)", r.Pid, plugin.ReattachEnv)
 		default:
-			u.Plugin = plugin.Discover(u.Name, provider.PluginDirs(wd))
+			u.Plugin = plugin.Discover(base, provider.PluginDirs(wd))
 			u.Source = "plugin"
 			if u.Plugin == "" {
 				u.Source = "missing"
@@ -151,9 +155,11 @@ func providerUses(cfg *ir.Config, st *ir.State) []*providerUse {
 		}
 		u, ok := byName[name]
 		if !ok {
+			_, alias, _ := strings.Cut(name, ".")
 			u = &providerUse{
 				Name:     name,
-				Builtin:  slices.Contains(provider.Builtin(), name),
+				Alias:    alias,
+				Builtin:  slices.Contains(provider.Builtin(), ir.BaseProvider(name)),
 				Settings: []string{},
 				Config:   typeCounts{Resources: map[string]int{}, Data: map[string]int{}},
 				State:    typeCounts{Resources: map[string]int{}, Data: map[string]int{}},
@@ -204,6 +210,10 @@ func providerUses(cfg *ir.Config, st *ir.State) []*providerUse {
 	}
 	uses := make([]*providerUse, 0, len(byName))
 	for _, u := range byName {
+		// An alias of a plugin is installed with the plugin.
+		if u.Alias != "" && u.Required == nil && cfg != nil {
+			u.Required = cfg.RequiredProviders[ir.BaseProvider(u.Name)]
+		}
 		uses = append(uses, u)
 	}
 	sort.Slice(uses, func(i, j int) bool { return uses[i].Name < uses[j].Name })
@@ -220,6 +230,9 @@ func renderProviders(w io.Writer, uses []*providerUse) {
 			fmt.Fprintln(w)
 		}
 		name := u.Name
+		if u.Alias != "" {
+			name += " (alias of " + ir.BaseProvider(u.Name) + ")"
+		}
 		switch u.Source {
 		case "plugin":
 			name += " (plugin: " + u.Plugin + ")"
@@ -227,7 +240,7 @@ func renderProviders(w io.Writer, uses []*providerUse) {
 			if u.Required != nil {
 				name += " (not installed: run 'picklr providers install')"
 			} else {
-				name += fmt.Sprintf(" (not available: not compiled in, and no %s plugin found)", plugin.ExecutableName(u.Name))
+				name += fmt.Sprintf(" (not available: not compiled in, and no %s plugin found)", plugin.ExecutableName(ir.BaseProvider(u.Name)))
 			}
 		}
 		fmt.Fprintln(w, name)

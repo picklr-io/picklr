@@ -1,0 +1,44 @@
+// Resources in two regions from one configuration: the `aws` block's own
+// region (us-east-1) and the "west" alias (us-west-2), which inherits every
+// other setting. A resource picks the alias with `providerAlias`.
+amends "../../pkg/schemas/Config.pkl"
+import "../../pkg/schemas/aws/S3.pkl"
+import "../../pkg/schemas/aws/SQS.pkl"
+
+aws {
+  region = "us-east-1"
+
+  providerAliases {
+    ["west"] { region = "us-west-2" }
+  }
+
+  buckets {
+    new S3.Bucket {
+      name = "primary"
+      bucket = "picklr-example-primary"
+    }
+    new S3.Bucket {
+      name = "replica"
+      bucket = "picklr-example-replica"
+      providerAlias = "west"
+      tags { ["source"] = "ptr://aws:S3.Bucket/primary/bucket" }
+    }
+  }
+
+  queues {
+    new SQS.Queue {
+      name = "east-jobs"
+      queueName = "picklr-example-jobs"
+    }
+    // Same queue name, other region: a different queue.
+    new SQS.Queue {
+      name = "west-jobs"
+      queueName = "picklr-example-jobs"
+      providerAlias = "west"
+    }
+  }
+}
+
+outputs {
+  ["replica_bucket"] = "ptr://aws:S3.Bucket/replica/bucket"
+}

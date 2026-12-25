@@ -3,6 +3,7 @@ package docker
 import (
 	"testing"
 
+	"github.com/moby/moby/api/types/container"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -49,4 +50,26 @@ func TestMergeLive_DevicesSysctls(t *testing.T) {
 	out, err = mergeLive([]byte(`{"devices":[{"hostPath":"/dev/fuse","containerPath":"/dev/fuse","permissions":"r"}]}`), live)
 	require.NoError(t, err)
 	assert.Contains(t, string(out), `"permissions":"rwm"`)
+}
+
+func TestContainerResources_CPU(t *testing.T) {
+	shares := int64(512)
+	r := containerResources(ContainerConfig{CPUShares: &shares, CpusetCpus: "0"})
+	assert.Equal(t, shares, r.CPUShares)
+	assert.Equal(t, "0", r.CpusetCpus)
+	assert.Equal(t, []string{"cpuShares", "cpusetCpus"},
+		removedLimits([]byte(`{"cpuShares":512,"cpusetCpus":"0"}`), []byte(`{}`)))
+	assert.True(t, containerInPlace["cpuShares"] && containerInPlace["cpusetCpus"])
+
+	live := liveContainer(container.InspectResponse{
+		Config:     &container.Config{Tty: true, OpenStdin: true},
+		HostConfig: &container.HostConfig{Resources: container.Resources{CPUShares: 512, CpusetCpus: "0"}, GroupAdd: []string{"audio", "1234"}},
+	})
+	in := `{"cpuShares":512,"cpusetCpus":"0","groupAdd":["1234"],"tty":true,"stdinOpen":true}`
+	out, err := mergeLive([]byte(in), live)
+	require.NoError(t, err)
+	assert.JSONEq(t, in, string(out))
+	out, err = mergeLive([]byte(`{"groupAdd":["video"],"tty":false}`), live)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"groupAdd":["audio","1234"],"tty":true}`, string(out))
 }

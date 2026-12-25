@@ -142,6 +142,23 @@ class Container extends Core.Resource {
   /// The most processes the container may run. Changes in place.
   hidden pidsLimit: Int(this > 0)?
 
+  /// The container's CPU weight relative to other containers (Docker's
+  /// default is 1024), used only when CPUs are contended. Changes in place.
+  hidden cpuShares: Int(this >= 2)?
+
+  /// The CPUs the container may run on, e.g. "0-2" or "0,3". Changes in
+  /// place.
+  hidden cpusetCpus: String(matches(Regex("[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*")))?
+
+  /// Extra groups (names or IDs) for the container's user.
+  hidden groupAdd: Listing<String>(isDistinct)?
+
+  /// Allocate a pseudo-terminal, for processes that need one.
+  hidden tty: Boolean = false
+
+  /// Keep stdin open, for processes that read from it.
+  hidden stdinOpen: Boolean = false
+
   /// Wait during apply until the healthcheck reports healthy (or, without a
   /// healthcheck, until the container runs); the apply fails, and the
   /// container is removed, if it turns unhealthy, exits or takes longer than
@@ -239,6 +256,11 @@ class Container extends Core.Resource {
       ["memorySwap"] = if (memorySwap is DataSize) memorySwap.toUnit("b").value.toInt() else -1
     }
     when (pidsLimit != null) { ["pidsLimit"] = pidsLimit }
+    when (cpuShares != null) { ["cpuShares"] = cpuShares }
+    when (cpusetCpus != null) { ["cpusetCpus"] = cpusetCpus }
+    when (groupAdd != null) { ["groupAdd"] = groupAdd }
+    when (tty) { ["tty"] = true }
+    when (stdinOpen) { ["stdinOpen"] = true }
     ["healthcheck"] = healthcheck?.toMap()
     ["logging"] = logging?.toMap()
     ["secrets"] = if (secrets != null) new Listing { for (s in secrets) { s.toMap() } } else null

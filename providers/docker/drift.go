@@ -21,6 +21,8 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["user"] = cfg.User
 		live["entrypoint"] = []string(cfg.Entrypoint)
 		live["hostname"] = cfg.Hostname
+		live["tty"] = cfg.Tty
+		live["stdinOpen"] = cfg.OpenStdin
 		live["stopSignal"] = cfg.StopSignal
 		if cfg.StopTimeout != nil {
 			live["stopTimeout"] = *cfg.StopTimeout
@@ -77,6 +79,9 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["securityOpt"] = hc.SecurityOpt
 		live["init"] = hc.Init != nil && *hc.Init
 		live["networkMode"] = string(hc.NetworkMode)
+		live["cpuShares"] = hc.CPUShares
+		live["cpusetCpus"] = hc.CpusetCpus
+		live["groupAdd"] = []string(hc.GroupAdd)
 	}
 	if ns := c.NetworkSettings; ns != nil {
 		names, aliases := liveNetworks(ns.Networks)
@@ -124,7 +129,7 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 			inputs[k] = subset(recorded, v)
 		case "publish":
 			inputs[k] = matchPublish(recorded, v)
-		case "networks", "networkAliases", "securityOpt", "dnsSearch":
+		case "networks", "networkAliases", "securityOpt", "dnsSearch", "groupAdd":
 			inputs[k] = containsAll(recorded, v)
 		case "dns":
 			inputs[k] = matchAddresses(recorded, v)

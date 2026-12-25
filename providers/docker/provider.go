@@ -573,6 +573,7 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	hostConfig.Privileged = desired.Privileged
 	hostConfig.ReadonlyRootfs = desired.ReadOnly
 	hostConfig.SecurityOpt = desired.SecurityOpt
+	hostConfig.GroupAdd = desired.GroupAdd
 	if desired.Init {
 		init := true
 		hostConfig.Init = &init
@@ -606,6 +607,8 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		Hostname:     desired.Hostname,
 		StopSignal:   desired.StopSignal,
 		StopTimeout:  desired.StopTimeout,
+		Tty:          desired.Tty,
+		OpenStdin:    desired.StdinOpen,
 	}
 
 	if desired.Healthcheck != nil {
@@ -801,6 +804,11 @@ type ContainerConfig struct {
 	MemoryRes   *int64                  `json:"memoryReservation"`
 	MemorySwap  *int64                  `json:"memorySwap"`
 	PidsLimit   *int64                  `json:"pidsLimit"`
+	CPUShares   *int64                  `json:"cpuShares"`
+	CpusetCpus  string                  `json:"cpusetCpus"`
+	GroupAdd    []string                `json:"groupAdd"`
+	Tty         bool                    `json:"tty"`
+	StdinOpen   bool                    `json:"stdinOpen"`
 	Healthcheck *HealthcheckConfig      `json:"healthcheck"`
 	Logging     *LoggingConfig          `json:"logging"`
 	Secrets     []SecretConfig          `json:"secrets"`
@@ -923,7 +931,7 @@ type ImageState struct {
 
 // containerInPlace lists the container attributes that change without
 // recreating the container.
-var containerInPlace = map[string]bool{"restart": true, "memory": true, "cpus": true, "memoryReservation": true, "memorySwap": true, "pidsLimit": true, "wait": true, "waitTimeout": true, "mustRun": true}
+var containerInPlace = map[string]bool{"restart": true, "memory": true, "cpus": true, "memoryReservation": true, "memorySwap": true, "pidsLimit": true, "cpuShares": true, "cpusetCpus": true, "wait": true, "waitTimeout": true, "mustRun": true}
 
 // imageInPlace lists the image attributes that change without rebuilding or
 // pulling the image: only what destroy does with it.
@@ -948,6 +956,10 @@ func containerResources(c ContainerConfig) container.Resources {
 		r.MemoryReservation = *c.MemoryRes
 	}
 	r.PidsLimit = c.PidsLimit
+	if c.CPUShares != nil {
+		r.CPUShares = *c.CPUShares
+	}
+	r.CpusetCpus = c.CpusetCpus
 	return r
 }
 
@@ -973,6 +985,12 @@ func removedLimits(priorJSON, desiredJSON []byte) []string {
 	}
 	if prior.PidsLimit != nil && desired.PidsLimit == nil {
 		out = append(out, "pidsLimit")
+	}
+	if prior.CPUShares != nil && desired.CPUShares == nil {
+		out = append(out, "cpuShares")
+	}
+	if prior.CpusetCpus != "" && desired.CpusetCpus == "" {
+		out = append(out, "cpusetCpus")
 	}
 	return out
 }

@@ -644,6 +644,32 @@ or a changed volume option or label as drift. Attributes that hold a
 `ptr://` reference aren't compared, since state records the reference rather
 than the value it resolved to.
 
+### Container mounts
+
+`mounts` is the checked alternative to `volumes` strings: each entry has a
+`type` (`bind`, `volume` or `tmpfs`), a `target` inside the container, a
+`source` (a host path, with `./` and `../` resolved against the
+configuration's directory, or a volume name; none for tmpfs), `readOnly`, and
+for tmpfs a `tmpfsSize`:
+
+```pkl
+docker {
+  containers {
+    ["app"] {
+      image = "my-app:1"
+      mounts {
+        new { type = "bind"; source = "./config"; target = "/etc/app"; readOnly = true }
+        new { type = "volume"; source = "app-data"; target = "/var/lib/app" }
+        new { type = "tmpfs"; target = "/tmp"; tmpfsSize = 64.mib }
+      }
+    }
+  }
+}
+```
+
+Refresh treats a missing mount, or one with another source, read-only flag
+or size, as drift.
+
 ### Container security
 
 `capDrop` and `capAdd` take Linux capability names (with or without the

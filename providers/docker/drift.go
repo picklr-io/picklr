@@ -45,6 +45,7 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		}
 		live["ports"] = ports
 		live["publish"] = livePublish(hc.PortBindings)
+		live["mounts"] = liveMounts(hc.Mounts)
 		live["capAdd"] = []string(hc.CapAdd)
 		live["capDrop"] = []string(hc.CapDrop)
 		live["privileged"] = hc.Privileged
@@ -98,6 +99,8 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 			inputs[k] = matchPublish(recorded, v)
 		case "networks", "networkAliases", "securityOpt":
 			inputs[k] = containsAll(recorded, v)
+		case "mounts":
+			inputs[k] = matchMounts(recorded, v)
 		case "capAdd", "capDrop":
 			inputs[k] = matchCapabilities(recorded, v)
 		case "ipam":

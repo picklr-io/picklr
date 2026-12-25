@@ -274,8 +274,9 @@ func (p *Project) convertService(svc string, m map[string]any) {
 
 	use("image", "build")
 	image := str(m["image"])
+	built := false
 	if m["build"] != nil {
-		image = p.convertBuild(svc, image, m["build"])
+		image, built = p.convertBuild(svc, image, m["build"])
 	}
 	if image == "" {
 		p.warn("services.%s has neither image nor build; it was skipped", svc)
@@ -352,6 +353,9 @@ func (p *Project) convertService(svc string, m map[string]any) {
 
 	use("depends_on")
 	var deps Listing
+	if built {
+		deps = append(deps, "docker_image."+image)
+	}
 	for _, d := range dependsOn(m["depends_on"]) {
 		if c, ok := p.containers[d]; ok {
 			deps = append(deps, "docker_container."+c)
@@ -369,13 +373,6 @@ func (p *Project) convertService(svc string, m map[string]any) {
 		}
 	}
 	p.Containers = append(p.Containers, Named{cname, body})
-}
-
-// convertBuild handles a service's build section, returning the image the
-// container runs.
-func (p *Project) convertBuild(svc, image string, build any) string {
-	p.warn("services.%s.build", svc)
-	return image
 }
 
 func (p *Project) serviceNetworks(svc string, v any) (nets Listing, aliases Listing, ipv4 string) {

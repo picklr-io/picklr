@@ -514,6 +514,11 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		hostConfig.RestartPolicy = container.RestartPolicy{Name: restartMode(desired.Restart)}
 	}
 	hostConfig.Resources = containerResources(desired)
+	hostConfig.CapAdd = desired.CapAdd
+	hostConfig.CapDrop = desired.CapDrop
+	hostConfig.Privileged = desired.Privileged
+	hostConfig.ReadonlyRootfs = desired.ReadOnly
+	hostConfig.SecurityOpt = desired.SecurityOpt
 
 	if desired.Logging != nil {
 		hostConfig.LogConfig = container.LogConfig{
@@ -734,6 +739,11 @@ type ContainerConfig struct {
 	Wait        bool               `json:"wait"`
 	WaitTimeout string             `json:"waitTimeout"`
 	MustRun     *bool              `json:"mustRun"`
+	CapAdd      []string           `json:"capAdd"`
+	CapDrop     []string           `json:"capDrop"`
+	Privileged  bool               `json:"privileged"`
+	ReadOnly    bool               `json:"readOnly"`
+	SecurityOpt []string           `json:"securityOpt"`
 }
 
 type HealthcheckConfig struct {

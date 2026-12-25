@@ -30,6 +30,21 @@ class Container extends Core.Resource {
   /// Extra DNS names for the container on each of its networks.
   hidden networkAliases: Listing<String>?
 
+  /// Linux capabilities to add, e.g. "NET_ADMIN" (or "ALL").
+  hidden capAdd: Listing<String>?
+
+  /// Linux capabilities to drop, e.g. "ALL" to start from none.
+  hidden capDrop: Listing<String>?
+
+  /// Give the container every capability and access to host devices.
+  hidden privileged: Boolean = false
+
+  /// Mount the container's root filesystem read-only.
+  hidden readOnly: Boolean = false
+
+  /// Security options, e.g. "no-new-privileges" or "seccomp=unconfined".
+  hidden securityOpt: Listing<String>?
+
   /// Labels to add to the container.
   hidden labels: Mapping<String, String>?
 
@@ -92,6 +107,11 @@ class Container extends Core.Resource {
     ["env"] = env
     ["networks"] = networks
     when (networkAliases != null) { ["networkAliases"] = networkAliases }
+    when (capAdd != null) { ["capAdd"] = capAdd }
+    when (capDrop != null) { ["capDrop"] = capDrop }
+    when (privileged) { ["privileged"] = true }
+    when (readOnly) { ["readOnly"] = true }
+    when (securityOpt != null) { ["securityOpt"] = securityOpt }
     ["volumes"] = volumes
 
     ["labels"] = labels

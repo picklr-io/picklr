@@ -1,0 +1,26 @@
+// Tests for this example: run `picklr test` in examples/null-provider.
+amends "../../../pkg/schemas/Test.pkl"
+
+runs {
+  new {
+    name = "plans the resource"
+    expect {
+      actions { ["null_resource.my-test-resource"] = "CREATE" }
+    }
+  }
+  new {
+    name = "applies it"
+    command = "apply"
+    expect {
+      attributes {
+        ["null_resource.my-test-resource"] { ["id"] = "null-my-test-resource" }
+      }
+    }
+  }
+  new {
+    name = "then has nothing left to do"
+    expect {
+      actions { ["null_resource.my-test-resource"] = "NOOP" }
+    }
+  }
+}

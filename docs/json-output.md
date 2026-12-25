@@ -39,6 +39,7 @@ Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved
 | `providers --json` | `providers` (each `name`, `alias` for another configuration of a provider, `builtin`, `source`, `plugin`, `required`, `settings`, `config`, `state`) |
 | `providers install --json` | `providers` (one install result each) |
 | `workspace list --json`, `workspace show --json` | `workspaces`, `current`, `selected_by` / `name`, `selected_by` |
+| `test --json` | `passed`, `failed`, `runs` (each `file`, `run`, `command`, `passed`, `failures`) |
 | `policy-check --json` | `violations`, `errors`, `warnings`, `passed` |
 | `import --dry-run --json`, `migrate-from-terraform --json`, `state replace-provider --json` | Described with each command in the [CLI reference](cli-reference.md) |
 | `version --json` | `version`, `commit`, `modified`, `go_version`, `platform`, `providers` |

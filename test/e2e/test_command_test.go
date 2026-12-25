@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -247,4 +248,48 @@ runs {
 	queues, err := sqs.NewFromConfig(cfg).ListQueues(context.Background(), &sqs.ListQueuesInput{QueueNamePrefix: aws.String("picklr-test-")})
 	require.NoError(t, err)
 	assert.Empty(t, queues.QueueUrls, "the test's queue is destroyed")
+}
+
+// TestTestCommand_JSONFilter checks --json and --filter.
+func TestTestCommand_JSONFilter(t *testing.T) {
+	dir := t.TempDir()
+	writeConfig(t, dir, testedConfig)
+	writeTestFile(t, dir, "plan.pkl", `amends "picklr:/Test.pkl"
+
+runs {
+  new { name = "dev creates"; expect { actions { ["null_resource.db"] = "CREATE" } } }
+  new { name = "prod fails the check"; props { ["env"] = "prod" }; expect { checks { ["not-prod"] = "pass" } } }
+}
+`)
+	out, _, err := runStdout(t, dir, "test", "--json")
+	require.Error(t, err)
+	var report struct {
+		FormatVersion string `json:"format_version"`
+		Passed        int    `json:"passed"`
+		Failed        int    `json:"failed"`
+		Runs          []struct {
+			File     string   `json:"file"`
+			Run      string   `json:"run"`
+			Command  string   `json:"command"`
+			Passed   bool     `json:"passed"`
+			Failures []string `json:"failures"`
+		} `json:"runs"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &report), out)
+	assert.NotEmpty(t, report.FormatVersion)
+	assert.Equal(t, 1, report.Passed)
+	assert.Equal(t, 1, report.Failed)
+	require.Len(t, report.Runs, 2)
+	assert.Equal(t, "tests/plan.pkl", report.Runs[0].File)
+	assert.Equal(t, "plan", report.Runs[0].Command)
+	assert.Equal(t, []string{"check not-prod: expected pass, got fail"}, report.Runs[1].Failures)
+
+	out = mustRun(t, dir, "test", "--filter", "dev")
+	assert.Contains(t, out, "PASS tests/plan.pkl: dev creates")
+	assert.NotContains(t, out, "prod fails")
+	assert.Contains(t, out, "1 passed, 0 failed")
+
+	out, err = run(t, dir, "test", "--filter", "nothing")
+	require.Error(t, err)
+	assert.Contains(t, out, `no runs match --filter "nothing"`)
 }

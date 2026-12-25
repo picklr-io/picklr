@@ -51,7 +51,7 @@ Schemas are bundled in the binary and imported through the `picklr:` scheme, for
 
 ## Commands
 
-`init`, `validate`, `plan` (`--out`, `--json`, `--refresh`, `--target`), `apply`, `destroy`, `refresh`, `show`, `output`, `graph`, `import`, `state` (`list`, `show`, `mv`, `rm`), `taint`/`untaint`, `workspace`, `fmt`, `console`, `policy`, `migrate` (from Terraform state) and `version`. See the [CLI reference](docs/cli-reference.md).
+`init`, `validate`, `plan` (`--out`, `--json`, `--refresh`, `--target`), `apply`, `destroy`, `refresh`, `show`, `output`, `graph`, `import`, `state` (`list`, `show`, `mv`, `rm`), `taint`/`untaint`, `workspace`, `fmt`, `console`, `test`, `policy`, `migrate` (from Terraform state) and `version`. See the [CLI reference](docs/cli-reference.md).
 
 ## Documentation
 
@@ -60,6 +60,7 @@ Schemas are bundled in the binary and imported through the `picklr:` scheme, for
 - [Providers](docs/providers.md)
 - [State management](docs/state-management.md) (local, S3 backend, locking, encryption)
 - [Splitting infrastructure across configurations](docs/remote-state.md)
+- [Testing configurations](docs/testing.md)
 - [CI/CD and the GitHub Action](docs/ci-cd.md)
 - [JSON output](docs/json-output.md)
 - [Architecture](docs/architecture.md)

@@ -32,10 +32,28 @@ The command exits 1 when any expectation fails.`,
 	RunE: runTest,
 }
 
+var (
+	testJSON   bool
+	testFilter string
+)
+
+func init() {
+	testCmd.Flags().BoolVar(&testJSON, "json", false, "Print the results as JSON")
+	testCmd.Flags().StringVar(&testFilter, "filter", "", "Only run the runs whose name contains this text")
+}
+
+// testReport is what `picklr test --json` prints.
+type testReport struct {
+	Passed int          `json:"passed"`
+	Failed int          `json:"failed"`
+	Runs   []testResult `json:"runs"`
+}
+
 // testResult is the outcome of one run.
 type testResult struct {
 	File     string   `json:"file"`
 	Run      string   `json:"run"`
+	Command  string   `json:"command,omitempty"`
 	Passed   bool     `json:"passed"`
 	Failures []string `json:"failures,omitempty"`
 }
@@ -69,7 +87,10 @@ func runTest(cmd *cobra.Command, args []string) error {
 		// later runs plan against it.
 		ts := &testState{state: &ir.State{Version: 1, Lineage: state.NewLineage()}}
 		for _, run := range tf.Runs {
-			r := testResult{File: rel, Run: run.Name, Failures: runTestRun(ctx, configPath, run, ts)}
+			if testFilter != "" && !strings.Contains(run.Name, testFilter) {
+				continue
+			}
+			r := testResult{File: rel, Run: run.Name, Command: run.Command, Failures: runTestRun(ctx, configPath, run, ts)}
 			r.Passed = len(r.Failures) == 0
 			results = append(results, r)
 			printTestResult(r)
@@ -89,7 +110,19 @@ func runTest(cmd *cobra.Command, args []string) error {
 			passed++
 		}
 	}
-	fmt.Printf("\n%d passed, %d failed\n", passed, len(results)-passed)
+	if testFilter != "" && len(results) == 0 {
+		return fmt.Errorf("no runs match --filter %q", testFilter)
+	}
+	if testJSON {
+		if results == nil {
+			results = []testResult{}
+		}
+		if err := printJSON(testReport{Passed: passed, Failed: len(results) - passed, Runs: results}); err != nil {
+			return err
+		}
+	} else {
+		fmt.Printf("\n%d passed, %d failed\n", passed, len(results)-passed)
+	}
 	if passed < len(results) {
 		return fmt.Errorf("%d of %d test run(s) failed", len(results)-passed, len(results))
 	}
@@ -375,6 +408,9 @@ func testValue(v any) string {
 }
 
 func printTestResult(r testResult) {
+	if testJSON {
+		return
+	}
 	if r.Passed {
 		fmt.Printf("%sPASS%s %s: %s\n", colorize("\033[32m"), colorize("\033[0m"), r.File, r.Run)
 		return

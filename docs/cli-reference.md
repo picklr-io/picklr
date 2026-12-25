@@ -200,9 +200,11 @@ runs {
 ```bash
 picklr test                  # Every file in tests/
 picklr test tests/plan.pkl   # One file
+picklr test --filter staging # Only runs whose name contains "staging"
+picklr test --json           # passed, failed and runs (file, run, command, passed, failures)
 ```
 
-`actions` takes `CREATE`, `UPDATE`, `REPLACE`, `DELETE`, `READ` or `NOOP`; an output not known until apply is `"(known after apply)"`. Properties given with `-D` apply to every run, under each run's own `props`. It exits 1 when any expectation fails, listing each one.
+`actions` takes `CREATE`, `UPDATE`, `REPLACE`, `DELETE`, `READ` or `NOOP`; an output not known until apply is `"(known after apply)"`. Properties given with `-D` apply to every run, under each run's own `props`. It exits 1 when any expectation fails, listing each one. See [Testing configurations](testing.md).
 
 ### `picklr fmt [path]`
 

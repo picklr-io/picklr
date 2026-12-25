@@ -1417,6 +1417,37 @@ resources {
 }
 ```
 
+## TLS Provider
+
+The tls provider generates private keys and certificates with Go's crypto
+packages and keeps them in state, so encrypt state (or keep it in a private
+backend) when you use it. Its resources go in `resources`; it needs no
+settings. Any change to a resource's settings, or to its `triggers`,
+replaces it.
+
+### tls_private_key
+
+`picklr:/tls/Tls.pkl`'s `PrivateKey` generates an `algorithm` `"RSA"`
+(`rsaBits`, default 2048), `"ECDSA"` (`ecdsaCurve` `"P224"`, `"P256"`,
+`"P384"` or `"P521"`) or `"ED25519"` key. Attributes: `private_key_pem`
+(PKCS#1 for RSA, SEC 1 for ECDSA, PKCS#8 for ED25519) and
+`private_key_pem_pkcs8`, both sensitive; `public_key_pem`;
+`public_key_openssh` with `public_key_fingerprint_md5` and
+`public_key_fingerprint_sha256` as `ssh-keygen -l` prints them (empty for
+P-224, which SSH doesn't support).
+
+```pkl
+import "picklr:/tls/Tls.pkl"
+
+resources {
+  new Tls.PrivateKey { name = "deploy"; algorithm = "ED25519" }
+  new EC2.KeyPair {
+    name = "deploy"
+    publicKey = "ptr://tls_private_key/deploy/public_key_openssh"
+  }
+}
+```
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

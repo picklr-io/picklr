@@ -1,0 +1,48 @@
+module picklr.tls.Tls
+
+import "../Resource.pkl" as Core
+
+/// Settings every tls resource shares. Keys and certificates are generated
+/// when the resource is created and kept in state: keep state encrypted or
+/// in a private backend.
+abstract class Value extends Core.Resource {
+  provider = "tls"
+
+  /// Arbitrary values whose change replaces the resource.
+  triggers: Mapping<String, String>?
+
+  hidden settings: Mapping<String, Any> = new {}
+
+  properties = new {
+    ...settings
+    when (triggers != null) { ["triggers"] = triggers }
+  }
+}
+
+/// A private key. Its `private_key_pem` and `private_key_pem_pkcs8` are
+/// sensitive.
+///
+/// Attributes: `private_key_pem` (PKCS#1 for RSA, SEC 1 for ECDSA, PKCS#8
+/// for ED25519), `private_key_pem_pkcs8`, `public_key_pem`,
+/// `public_key_openssh`, `public_key_fingerprint_md5` and
+/// `public_key_fingerprint_sha256` (OpenSSH style), e.g.
+/// ptr://tls_private_key/<name>/public_key_openssh.
+class PrivateKey extends Value {
+  resourceType = "tls_private_key"
+
+  algorithm: "RSA" | "ECDSA" | "ED25519" = "RSA"
+
+  /// The RSA key size.
+  rsaBits: Int(isBetween(2048, 8192)) = 2048
+
+  /// The ECDSA curve.
+  ecdsaCurve: "P224" | "P256" | "P384" | "P521" = "P256"
+
+  sensitiveProperties = new Listing { "private_key_pem"; "private_key_pem_pkcs8" }
+
+  hidden settings = new {
+    ["algorithm"] = algorithm
+    when (algorithm == "RSA") { ["rsaBits"] = rsaBits }
+    when (algorithm == "ECDSA") { ["ecdsaCurve"] = ecdsaCurve }
+  }
+}

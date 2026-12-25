@@ -1545,6 +1545,23 @@ data { deployKey }
 outputs { ["deploy_ssh"] = deployKey.output("public_key_openssh") }
 ```
 
+### tls_certificate_data
+
+`Tls.CertificateInfo` is a data source for the PEM certificates in
+`content` (a chain or CA bundle; other PEM blocks are skipped). Its
+`certificates` attribute lists each one in order with `subject`, `issuer`,
+`serial_number`, `not_before` and `not_after` (RFC 3339, UTC), `is_ca`,
+`dns_names`, `ip_addresses`, `signature_algorithm`,
+`public_key_algorithm`, `sha1_fingerprint`, `sha256_fingerprint`
+(lowercase hex of the DER) and `cert_pem`. Nothing is fetched over the
+network.
+
+```pkl
+local chain = new Tls.CertificateInfo { name = "chain"; content = read("certs/chain.pem").text }
+data { chain }
+outputs { ["leaf_expires"] = chain.output("certificates[0].not_after") }
+```
+
 ### tls_self_signed_cert
 
 `SelfSignedCert` signs a certificate with `privateKeyPem` (usually a

@@ -196,3 +196,25 @@ class PublicKey extends Core.Data {
     ["privateKeyPem"] = privateKeyPem
   }
 }
+
+/// Details of the PEM certificates in `content`, e.g. a CA bundle or a
+/// chain read with `read("certs/chain.pem").text`, to check expiry or pin
+/// fingerprints. Add it to `data`.
+///
+/// Attribute `certificates`, in the order they appear, each with
+/// `subject`, `issuer`, `serial_number`, `not_before` and `not_after`
+/// (RFC 3339, UTC), `is_ca`, `dns_names`, `ip_addresses`,
+/// `signature_algorithm`, `public_key_algorithm`, `sha1_fingerprint` and
+/// `sha256_fingerprint` (lowercase hex of the DER) and `cert_pem`, e.g.
+/// `cert.output("certificates[0].not_after")`.
+class CertificateInfo extends Core.Data {
+  provider = "tls"
+  resourceType = "tls_certificate_data"
+
+  /// One or more PEM certificates; other PEM blocks are skipped.
+  content: String
+
+  properties = new {
+    ["content"] = content
+  }
+}

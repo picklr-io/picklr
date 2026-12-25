@@ -564,6 +564,10 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	hostConfig.Privileged = desired.Privileged
 	hostConfig.ReadonlyRootfs = desired.ReadOnly
 	hostConfig.SecurityOpt = desired.SecurityOpt
+	if desired.Init {
+		init := true
+		hostConfig.Init = &init
+	}
 
 	if desired.Logging != nil {
 		hostConfig.LogConfig = container.LogConfig{
@@ -591,6 +595,8 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		User:         desired.User,
 		Entrypoint:   desired.Entrypoint,
 		Hostname:     desired.Hostname,
+		StopSignal:   desired.StopSignal,
+		StopTimeout:  desired.StopTimeout,
 	}
 
 	if desired.Healthcheck != nil {
@@ -796,6 +802,9 @@ type ContainerConfig struct {
 	ShmSize     int64                   `json:"shmSize"`
 	Entrypoint  []string                `json:"entrypoint"`
 	Hostname    string                  `json:"hostname"`
+	StopSignal  string                  `json:"stopSignal"`
+	StopTimeout *int                    `json:"stopTimeout"`
+	Init        bool                    `json:"init"`
 	DNS         []string                `json:"dns"`
 	DNSSearch   []string                `json:"dnsSearch"`
 	ExtraHosts  map[string]string       `json:"extraHosts"`

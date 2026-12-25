@@ -36,6 +36,18 @@ class Container extends Core.Resource {
   /// The container's hostname.
   hidden hostname: String?
 
+  /// The signal sent to stop the container, e.g. "SIGQUIT" (the image's
+  /// STOPSIGNAL, else SIGTERM, by default).
+  hidden stopSignal: String(matches(Regex("SIG[A-Z0-9+-]+|[0-9]+")))?
+
+  /// How long Docker waits after the stop signal before killing the
+  /// container (10 seconds by default). Whole seconds.
+  hidden stopTimeout: Duration(isPositive || value == 0)?
+
+  /// Run an init process (tini) as PID 1, which forwards signals and reaps
+  /// zombie processes.
+  hidden init: Boolean = false
+
   /// DNS servers, e.g. "1.1.1.1".
   hidden dns: Listing<String>?
 
@@ -151,6 +163,9 @@ class Container extends Core.Resource {
     when (networkAliases != null) { ["networkAliases"] = networkAliases }
     when (entrypoint != null) { ["entrypoint"] = entrypoint }
     when (hostname != null) { ["hostname"] = hostname }
+    when (stopSignal != null) { ["stopSignal"] = stopSignal }
+    when (stopTimeout != null) { ["stopTimeout"] = stopTimeout.toUnit("s").value.toInt() }
+    when (init) { ["init"] = true }
     when (dns != null) { ["dns"] = dns }
     when (dnsSearch != null) { ["dnsSearch"] = dnsSearch }
     when (extraHosts != null) { ["extraHosts"] = extraHosts }

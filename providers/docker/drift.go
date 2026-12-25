@@ -21,6 +21,12 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["user"] = cfg.User
 		live["entrypoint"] = []string(cfg.Entrypoint)
 		live["hostname"] = cfg.Hostname
+		live["stopSignal"] = cfg.StopSignal
+		if cfg.StopTimeout != nil {
+			live["stopTimeout"] = *cfg.StopTimeout
+		} else {
+			live["stopTimeout"] = 10 // Docker's default
+		}
 		env := map[string]string{}
 		for _, kv := range cfg.Env {
 			if k, v, ok := strings.Cut(kv, "="); ok {
@@ -69,6 +75,7 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["privileged"] = hc.Privileged
 		live["readOnly"] = hc.ReadonlyRootfs
 		live["securityOpt"] = hc.SecurityOpt
+		live["init"] = hc.Init != nil && *hc.Init
 	}
 	if ns := c.NetworkSettings; ns != nil {
 		names, aliases := liveNetworks(ns.Networks)
@@ -123,6 +130,13 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 			inputs[k] = matchDevices(recorded, v)
 		case "mounts":
 			inputs[k] = matchMounts(recorded, v)
+		case "stopSignal":
+			// Docker keeps the signal as given; "SIGTERM" and "TERM" are
+			// the same.
+			if r, ok := recorded.(string); ok && sameSignal(r, fmt.Sprint(v)) {
+				continue
+			}
+			inputs[k] = v
 		case "capAdd", "capDrop":
 			inputs[k] = matchCapabilities(recorded, v)
 		case "ipam":
@@ -201,4 +215,11 @@ func matchCapabilities(recorded, live any) any {
 		return recorded
 	}
 	return normalized
+}
+
+// sameSignal reports whether two signal names are the same signal, ignoring
+// case and the SIG prefix.
+func sameSignal(a, b string) bool {
+	norm := func(s string) string { return strings.TrimPrefix(strings.ToUpper(s), "SIG") }
+	return norm(a) == norm(b)
 }

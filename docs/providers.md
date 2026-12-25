@@ -759,6 +759,30 @@ docker {
 
 Refresh treats a missing device or a changed sysctl as drift.
 
+### Stopping and init
+
+`stopSignal` sets the signal Docker sends on stop (for example `"SIGQUIT"` for
+a graceful nginx shutdown), `stopTimeout` how long it waits for the container
+to exit before killing it (whole seconds), and `init = true` runs an init
+process (tini) as PID 1, which forwards signals and reaps zombie processes:
+
+```pkl
+docker {
+  containers {
+    ["worker"] {
+      image = "myorg/worker:1"
+      stopSignal = "SIGINT"
+      stopTimeout = 30.s
+      init = true
+    }
+  }
+}
+```
+
+Changing any of them replaces the container. Refresh compares them with the
+live container (`"SIGINT"` and `"INT"` are the same signal; an unset timeout
+is Docker's 10 seconds).
+
 ### Container security
 
 `capDrop` and `capAdd` take Linux capability names (with or without the

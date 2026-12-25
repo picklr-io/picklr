@@ -1516,6 +1516,20 @@ resources {
 }
 ```
 
+### tls_public_key_data
+
+`Tls.PublicKey` is a data source for the public half of a private key made
+outside Picklr: give it `privateKeyPem` (PKCS#1, SEC 1 or PKCS#8) and read
+`algorithm`, `public_key_pem`, `public_key_openssh`,
+`public_key_fingerprint_md5` and `public_key_fingerprint_sha256`, the same
+encodings `tls_private_key` records. The private key is never recorded.
+
+```pkl
+local deployKey = new Tls.PublicKey { name = "deploy"; privateKeyPem = read("keys/deploy.pem").text }
+data { deployKey }
+outputs { ["deploy_ssh"] = deployKey.output("public_key_openssh") }
+```
+
 ### tls_self_signed_cert
 
 `SelfSignedCert` signs a certificate with `privateKeyPem` (usually a

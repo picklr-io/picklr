@@ -177,3 +177,22 @@ class LocallySignedCert extends Certificate {
     ["caCertPem"] = caCertPem
   }
 }
+
+/// The public half of a private key made outside Picklr (e.g.
+/// `read("keys/deploy.pem").text`), in the encodings `PrivateKey` records.
+/// Add it to `data`.
+///
+/// Attributes: `algorithm` (`RSA`, `ECDSA` or `ED25519`), `public_key_pem`,
+/// `public_key_openssh`, `public_key_fingerprint_md5` and
+/// `public_key_fingerprint_sha256`.
+class PublicKey extends Core.Data {
+  provider = "tls"
+  resourceType = "tls_public_key_data"
+
+  /// A PKCS#1, SEC 1 or PKCS#8 PEM private key.
+  privateKeyPem: String
+
+  properties = new {
+    ["privateKeyPem"] = privateKeyPem
+  }
+}

@@ -42,8 +42,10 @@ type Project struct {
 	externalVols map[string]bool
 	containers   map[string]string   // service -> (first) container name
 	replicas     map[string][]string // service -> every container name
-	secrets      map[string]string   // top-level secret -> file
-	configs      map[string]string   // top-level config -> file
+	lookup       func(string) (string, bool)
+	dir          string
+	secrets      map[string]string // top-level secret -> file
+	configs      map[string]string // top-level config -> file
 	defaultNet   bool
 }
 
@@ -105,7 +107,7 @@ func LoadFiles(paths []string, opts Options) (*Project, error) {
 		}
 		docs = append(docs, doc)
 	}
-	return convertDoc(mergeDocs(docs), opts.Project, opts.Profiles, missing)
+	return convertDoc(mergeDocs(docs), docSource{project: opts.Project, profiles: opts.Profiles, missing: missing, lookup: lookup, dir: filepath.Dir(paths[0])})
 }
 
 func parseDoc(data []byte, lookup func(string) (string, bool), missing map[string]bool) (map[string]any, error) {
@@ -129,10 +131,20 @@ func Convert(data []byte, defaultProject string, lookup func(string) (string, bo
 	if err := loader.resolveExtends(doc, "."); err != nil {
 		return nil, err
 	}
-	return convertDoc(doc, defaultProject, nil, missing)
+	return convertDoc(doc, docSource{project: defaultProject, missing: missing, lookup: lookup, dir: "."})
 }
 
-func convertDoc(doc map[string]any, defaultProject string, profiles []string, missing map[string]bool) (*Project, error) {
+// docSource describes where a merged document came from.
+type docSource struct {
+	project  string // default project name
+	profiles []string
+	missing  map[string]bool // variables interpolation didn't find
+	lookup   func(string) (string, bool)
+	dir      string // the project directory: env_file paths are relative to it
+}
+
+func convertDoc(doc map[string]any, src docSource) (*Project, error) {
+	defaultProject, profiles, missing := src.project, src.profiles, src.missing
 	name := str(doc["name"])
 	if name == "" {
 		name = defaultProject
@@ -145,6 +157,8 @@ func convertDoc(doc map[string]any, defaultProject string, profiles []string, mi
 		volumeNames:  map[string]string{},
 		externalVols: map[string]bool{},
 		containers:   map[string]string{},
+		lookup:       src.lookup,
+		dir:          src.dir,
 		replicas:     map[string][]string{},
 		secrets:      map[string]string{},
 		configs:      map[string]string{},
@@ -344,19 +358,7 @@ func (p *Project) convertService(svc string, m map[string]any) {
 	}
 
 	use("environment", "env_file")
-	env := Mapping{}
-	for _, f := range asStrings(m["env_file"]) {
-		vars, err := LoadDotEnv(f)
-		if err != nil || len(vars) == 0 {
-			p.warn("services.%s.env_file %s could not be read", svc, f)
-		}
-		for k, v := range vars {
-			env[k] = v
-		}
-	}
-	for k, v := range stringMap(m["environment"]) {
-		env[k] = v
-	}
+	env := p.serviceEnv(svc, m)
 	if len(env) > 0 {
 		set("env", env)
 	}

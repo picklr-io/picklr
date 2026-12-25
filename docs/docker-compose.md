@@ -70,7 +70,7 @@ The project name is `--project-name`, else the file's top-level `name`, else the
 |-------------|---------|
 | `image` | `image` |
 | `command`, `entrypoint` | `command`, `entrypoint` (a string is split like a shell would) |
-| `environment`, `env_file` | `env` |
+| `environment`, `env_file` | `env`. `env_file` paths are relative to the project directory, and `required: false` entries may be missing. An entry without a value (`- TOKEN`) takes the variable from the environment or `.env`, as Compose does, and is left out with a warning when it isn't set |
 | `ports` (short and long syntax, ranges) | `publish` entries |
 | `volumes` (bind, named volume, tmpfs; short and long syntax) | `mounts`, with named volumes referenced by `ptr://` |
 | `networks` (list or map with `aliases`, `ipv4_address`) | `networks`, `networkAliases`, `ipv4Address` |

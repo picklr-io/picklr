@@ -749,10 +749,20 @@ or size, as drift.
 
 Besides `memory` and `cpus`, `memoryReservation` (a soft limit the kernel
 reclaims down to under memory pressure), `memorySwap` (memory plus swap, or
-`"unlimited"`; twice `memory` by default) and `pidsLimit` change in place,
+`"unlimited"`; twice `memory` by default), `pidsLimit`, `cpuShares` (CPU
+weight when CPUs are contended; Docker's default is 1024) and `cpusetCpus`
+(the CPUs it may run on, e.g. `"0-2"`) change in place,
 without recreating the container. Removing one replaces the container, since
 Docker can't lift a limit from a running one. Refresh treats a limit changed
 outside Picklr as drift, and apply restores it in place.
+
+### Terminal, stdin and groups
+
+`tty = true` allocates a pseudo-terminal and `stdinOpen = true` keeps stdin
+open, for processes that need them (an interactive shell kept running, a
+REPL). `groupAdd` adds groups, by name or ID, to the container's user, e.g.
+for access to a device or a shared volume owned by a group. Changing any of
+them replaces the container; refresh compares them with the live container.
 
 ### Ulimits and shared memory
 

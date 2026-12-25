@@ -1231,6 +1231,23 @@ resources {
 }
 ```
 
+### local_sensitive_file
+
+`File.pkl`'s `SensitiveFile` is a `local_file` for secrets: `content` and
+`contentBase64` are masked in plans, state output and drift, and `mode`
+defaults to `0o600`. It writes, detects drift and deletes like `File`.
+
+```pkl
+resources {
+  new Tls.PrivateKey { name = "deploy"; algorithm = "ED25519" }
+  new File.SensitiveFile {
+    name = "deploy-key"
+    path = "keys/deploy.pem"
+    content = "ptr://tls_private_key/deploy/private_key_pem"
+  }
+}
+```
+
 ### local_command
 
 `picklr:/local/Command.pkl` runs `command` (a program and its arguments; no

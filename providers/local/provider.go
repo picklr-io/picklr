@@ -26,11 +26,15 @@ func (p *Provider) Configure(ctx context.Context, req *pb.ConfigureRequest) (*pb
 	return &pb.ConfigureResponse{}, nil
 }
 
+// fileInPlace are a file's attributes that are rewritten in place.
+var fileInPlace = map[string]bool{"content": true, "contentBase64": true, "mode": true}
+
 // inPlace lists, by type, the attributes that change without replacing the
 // resource.
 var inPlace = map[string]map[string]bool{
-	"local_file":    {"content": true, "contentBase64": true, "mode": true},
-	"local_command": {"destroyCommand": true},
+	"local_file":           fileInPlace,
+	"local_sensitive_file": fileInPlace,
+	"local_command":        {"destroyCommand": true},
 }
 
 func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanResponse, error) {
@@ -55,7 +59,7 @@ func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanRespo
 
 func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {
 	switch req.Type {
-	case "local_file":
+	case "local_file", "local_sensitive_file":
 		return applyFile(req)
 	case "local_command":
 		return applyCommand(ctx, req)
@@ -73,7 +77,7 @@ func (p *Provider) Delete(ctx context.Context, req *pb.DeleteRequest) (*pb.Delet
 
 func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadResponse, error) {
 	switch req.Type {
-	case "local_file":
+	case "local_file", "local_sensitive_file":
 		return readFile(req)
 	}
 	return &pb.ReadResponse{Exists: true, NewStateJson: req.CurrentStateJson}, nil

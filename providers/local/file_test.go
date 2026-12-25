@@ -78,3 +78,26 @@ func TestLocalFileBinary(t *testing.T) {
 	b, _ := os.ReadFile(path)
 	assert.Equal(t, []byte{0, 1, 2}, b)
 }
+
+// TestLocalSensitiveFile is handled like local_file.
+func TestLocalSensitiveFile(t *testing.T) {
+	ctx := context.Background()
+	p := New()
+	path := filepath.Join(t.TempDir(), "key.pem")
+	cfg, _ := json.Marshal(map[string]any{"path": path, "content": "secret", "mode": 0o600})
+	res, err := p.Apply(ctx, &pb.ApplyRequest{Type: "local_sensitive_file", DesiredConfigJson: cfg})
+	require.NoError(t, err)
+	b, _ := os.ReadFile(path)
+	assert.Equal(t, "secret", string(b))
+	require.NoError(t, os.WriteFile(path, []byte("changed"), 0o600))
+	read, err := p.Read(ctx, &pb.ReadRequest{Type: "local_sensitive_file", CurrentStateJson: res.NewStateJson, CurrentInputsJson: cfg})
+	require.NoError(t, err)
+	assert.Contains(t, string(read.NewInputsJson), "changed", "drift")
+	plan, err := p.Plan(ctx, &pb.PlanRequest{Type: "local_sensitive_file", DesiredConfigJson: cfg, PriorInputsJson: read.NewInputsJson, PriorStateJson: res.NewStateJson})
+	require.NoError(t, err)
+	assert.Equal(t, pb.PlanResponse_UPDATE, plan.Action)
+	_, err = p.Delete(ctx, &pb.DeleteRequest{Type: "local_sensitive_file", CurrentStateJson: res.NewStateJson})
+	require.NoError(t, err)
+	_, err = os.Stat(path)
+	assert.True(t, os.IsNotExist(err))
+}

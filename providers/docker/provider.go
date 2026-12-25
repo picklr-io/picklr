@@ -313,14 +313,18 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
 	}
 
-	// An update only changes keepLocally (imageInPlace); every other change
-	// is a replacement, which the engine applies as a create.
+	// An update only changes keepLocally and tags (imageInPlace); every
+	// other change is a replacement, which the engine applies as a create.
 	if len(req.PriorStateJson) > 0 {
 		var prior ImageState
 		if err := json.Unmarshal(req.PriorStateJson, &prior); err != nil {
 			return nil, fmt.Errorf("failed to unmarshal prior state: %w", err)
 		}
+		if err := p.retag(ctx, desired.Name, prior.Tags, desired.Tags); err != nil {
+			return nil, err
+		}
 		prior.KeepLocally = desired.KeepLocally
+		prior.Tags = desired.Tags
 		stateJSON, _ := json.Marshal(prior)
 		return &pb.ApplyResponse{NewStateJson: stateJSON}, nil
 	}
@@ -390,6 +394,10 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		}
 	}
 
+	if err := p.retag(ctx, desired.Name, nil, desired.Tags); err != nil {
+		return nil, err
+	}
+
 	// Inspect to get ID
 	inspect, err := p.client.ImageInspect(ctx, desired.Name)
 	if err != nil {
@@ -401,6 +409,7 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		Name:        desired.Name,
 		ContextHash: hash,
 		KeepLocally: desired.KeepLocally,
+		Tags:        desired.Tags,
 	}
 	stateJSON, _ := json.Marshal(newState)
 
@@ -847,6 +856,7 @@ type ImageConfig struct {
 	Target       string            `json:"target"`
 	Platform     string            `json:"platform"`
 	KeepLocally  bool              `json:"keepLocally"`
+	Tags         []string          `json:"tags"`
 }
 
 type ImageState struct {
@@ -858,6 +868,8 @@ type ImageState struct {
 	// KeepLocally leaves the image on the daemon when the resource is
 	// destroyed or replaced.
 	KeepLocally bool `json:"keep_locally,omitempty"`
+	// Tags are the extra tags applied to the image.
+	Tags []string `json:"tags,omitempty"`
 }
 
 // containerInPlace lists the container attributes that change without
@@ -866,7 +878,7 @@ var containerInPlace = map[string]bool{"restart": true, "memory": true, "cpus": 
 
 // imageInPlace lists the image attributes that change without rebuilding or
 // pulling the image: only what destroy does with it.
-var imageInPlace = map[string]bool{"keepLocally": true}
+var imageInPlace = map[string]bool{"keepLocally": true, "tags": true}
 
 // containerResources is the memory and CPU limits for a container. Swap is
 // twice the memory, as with docker run --memory, and is set on every update so

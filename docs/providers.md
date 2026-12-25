@@ -489,6 +489,20 @@ docker {
 
 A container's `restart` policy and its `memory` and `cpus` limits change in place on the running container; removing a limit, or changing anything else, replaces the container.
 
+### Configuration
+
+By default the provider talks to the daemon the `DOCKER_HOST`, `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY` and `DOCKER_API_VERSION` environment variables name, else the local one. Settings in the `docker` block take precedence:
+
+```pkl
+docker {
+  host = "tcp://build-host:2376"   // or "unix:///var/run/docker.sock"
+  certPath = "/etc/picklr/docker-tls"  // ca.pem, cert.pem and key.pem for a TLS daemon
+  apiVersion = "1.45"              // otherwise negotiated with the daemon
+}
+```
+
+The settings are saved in state, so `destroy` and `refresh` reach the same daemon whatever the environment says.
+
 ### Docker data sources
 
 `picklr:/docker/Data.pkl` looks up objects that already exist:

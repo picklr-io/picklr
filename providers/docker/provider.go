@@ -40,7 +40,55 @@ func (p *Provider) ensureClient() error {
 	return nil
 }
 
+// settings are the provider's settings from the configuration's docker
+// block. Unset ones fall back to the DOCKER_* environment variables.
+type settings struct {
+	Host       string `json:"host"`
+	CertPath   string `json:"certPath"`
+	APIVersion string `json:"apiVersion"`
+}
+
+// clientOptions returns the Docker client options for s: the environment
+// first, then whatever s sets.
+func clientOptions(s settings) []client.Opt {
+	opts := []client.Opt{client.FromEnv}
+	if s.Host != "" {
+		opts = append(opts, client.WithHost(s.Host))
+	}
+	if s.CertPath != "" {
+		opts = append(opts, client.WithTLSClientConfig(
+			filepath.Join(s.CertPath, "ca.pem"),
+			filepath.Join(s.CertPath, "cert.pem"),
+			filepath.Join(s.CertPath, "key.pem"),
+		))
+	}
+	if s.APIVersion != "" {
+		opts = append(opts, client.WithAPIVersion(s.APIVersion))
+	}
+	return opts
+}
+
 func (p *Provider) Configure(ctx context.Context, req *pb.ConfigureRequest) (*pb.ConfigureResponse, error) {
+	if len(req.ConfigJson) > 0 {
+		var s settings
+		if err := json.Unmarshal(req.ConfigJson, &s); err != nil {
+			return &pb.ConfigureResponse{Diagnostics: []*pb.Diagnostic{{
+				Severity: pb.Diagnostic_ERROR,
+				Summary:  "Invalid Docker provider configuration",
+				Detail:   err.Error(),
+			}}}, nil
+		}
+		cli, err := client.New(clientOptions(s)...)
+		if err != nil {
+			return &pb.ConfigureResponse{Diagnostics: []*pb.Diagnostic{{
+				Severity: pb.Diagnostic_ERROR,
+				Summary:  "Failed to create Docker client",
+				Detail:   err.Error(),
+			}}}, nil
+		}
+		p.client = cli
+		return &pb.ConfigureResponse{}, nil
+	}
 	if err := p.ensureClient(); err != nil {
 		return &pb.ConfigureResponse{
 			Diagnostics: []*pb.Diagnostic{

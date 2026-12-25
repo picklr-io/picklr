@@ -34,6 +34,9 @@ data: Listing<Resource.Data> = new {}
 /// configurations are keyed "<provider>.<alias>" (e.g. "aws.west"); add
 /// settings for any provider's alias here, e.g. `providers { ["docker.remote"] { ... } }`.
 providers: Mapping<String, Mapping<String, Any>> = new {
+  when (docker != null && (docker.host != null || docker.certPath != null || docker.apiVersion != null)) {
+    ["docker"] = dockerSettings(docker.host, docker.certPath, docker.apiVersion)
+  }
   when (aws != null) {
     ["aws"] = awsSettings(aws.region, aws.profile, aws.endpoint, aws.accessKey, aws.secretKey, aws.sharedCredentialsFile)
     when (aws.providerAliases != null) {
@@ -48,6 +51,18 @@ providers: Mapping<String, Mapping<String, Any>> = new {
         )
       }
     }
+  }
+}
+
+local function dockerSettings(host: String?, certPath: String?, apiVersion: String?): Mapping<String, Any> = new {
+  when (host != null) {
+    ["host"] = host
+  }
+  when (certPath != null) {
+    ["certPath"] = certPath
+  }
+  when (apiVersion != null) {
+    ["apiVersion"] = apiVersion
   }
 }
 

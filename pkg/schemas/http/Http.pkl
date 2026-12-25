@@ -1,0 +1,56 @@
+module picklr.http.Http
+
+import "../Resource.pkl" as Core
+
+/// An HTTP request made while planning, e.g. to look up a version, an IP
+/// range list or a configuration document. Add it to `data`; reference its
+/// attributes as `ptr://http_data/<name>/<attribute>`.
+///
+/// Attributes: `status_code`, `response_body` (when it is UTF-8 text),
+/// `response_body_base64`, `response_headers` (header name to its values
+/// joined with ", ") and `url`.
+class Request extends Core.Data {
+  provider = "http"
+  resourceType = "http_data"
+
+  /// An http:// or https:// URL.
+  url: String(startsWith("http://") || startsWith("https://"))
+
+  /// The request method.
+  method: "GET"|"HEAD"|"POST"|"PUT"|"PATCH"|"DELETE"|"OPTIONS" = "GET"
+
+  /// Request headers. Plans and state show them, so read a token from the
+  /// environment (`read("env:TOKEN")`) and keep state private.
+  requestHeaders: Mapping<String, String>?
+
+  /// The request body.
+  requestBody: String?
+
+  /// How long to wait for the whole request.
+  requestTimeoutSeconds: Int(isPositive) = 30
+
+  /// Status codes that count as success; any other fails the plan.
+  expectedStatusCodes: Listing<Int(isBetween(100, 599))> = new { 200 }
+
+  /// How many times to retry a request that couldn't connect or got a 5xx
+  /// response that isn't expected.
+  retries: Int(isBetween(0, 10)) = 2
+
+  /// A PEM certificate authority to trust, in addition to the system's.
+  caCertificate: String?
+
+  /// Skip TLS certificate verification. Only for testing.
+  insecure: Boolean = false
+
+  properties = new {
+    ["url"] = url
+    ["method"] = method
+    when (requestHeaders != null) { ["requestHeaders"] = requestHeaders }
+    when (requestBody != null) { ["requestBody"] = requestBody }
+    ["requestTimeoutSeconds"] = requestTimeoutSeconds
+    ["expectedStatusCodes"] = expectedStatusCodes
+    ["retries"] = retries
+    when (caCertificate != null) { ["caCertificate"] = caCertificate }
+    when (insecure) { ["insecure"] = true }
+  }
+}

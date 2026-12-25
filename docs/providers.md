@@ -1542,6 +1542,44 @@ aws {
 }
 ```
 
+## HTTP Provider
+
+The http provider makes HTTP requests while planning, through its
+`http_data` data source (`picklr:/http/Http.pkl`'s `Request`, added to
+`data`). It needs no settings. Every plan requests the URL again, so a
+changed response shows up as changes to whatever references it.
+
+`url` is requested with `method` (default `GET`), `requestHeaders` and
+`requestBody`, within `requestTimeoutSeconds` (default 30). A status outside
+`expectedStatusCodes` (default `200`) fails the plan with the status and the
+start of the response body; connection failures and unexpected 5xx responses
+are retried `retries` times (default 2) first. `caCertificate` adds a PEM
+certificate authority to trust, and `insecure` skips verification.
+Attributes: `status_code`, `response_body` (empty when the body isn't UTF-8
+text), `response_body_base64`, `response_headers` (names to values joined
+with `, `) and `url`. Headers and responses are recorded in plans and state,
+so read tokens from the environment and keep state private.
+
+```pkl
+import "picklr:/http/Http.pkl"
+
+local latest = new Http.Request {
+  name = "latest"
+  url = "https://releases.example.com/app/latest"
+  requestHeaders { ["Accept"] = "text/plain" }
+}
+data { latest }
+
+resources {
+  // A reference must be the whole value, not part of a string.
+  new File.File {
+    name = "version"
+    path = "out/app-version"
+    content = latest.output("response_body")
+  }
+}
+```
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

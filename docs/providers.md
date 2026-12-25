@@ -564,6 +564,12 @@ State records a hash of the build context's files (those `.dockerignore` keeps, 
 
 Destroying (or replacing) an image removes it from the daemon. Set `keepLocally = true` to leave it there, for containers or tools outside Picklr; switching the setting is an in-place update. The key of an `images` entry is the image's name and tag. [`examples/docker-image`](../examples/docker-image) builds one.
 
+
+`tags` adds more tags to the image after it is built or pulled, e.g.
+`tags { "my-app:latest" }`. Changing the list updates the image in place:
+new tags are added and dropped ones untagged. Destroy removes them with the
+image unless `keepLocally` is set.
+
 ### Networks
 
 `ipam` sets a network's address ranges, so it doesn't clash with a VPN or

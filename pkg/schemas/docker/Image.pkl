@@ -34,6 +34,9 @@ class Image extends Core.Resource {
   /// The platform to build or pull, e.g. "linux/amd64" or "linux/arm64/v8".
   hidden platform: String(matches(Regex(#"[^/]+/[^/]+(/[^/]+)?"#)))?
 
+  /// More tags for the image, e.g. "my-app:latest". Changes in place.
+  hidden tags: Listing<String>(isDistinct)?
+
   properties = new {
     ["name"] = outer.name
     ["buildContext"] = buildContext
@@ -44,5 +47,6 @@ class Image extends Core.Resource {
     when (labels != null) { ["labels"] = labels }
     when (target != null) { ["target"] = target }
     when (platform != null) { ["platform"] = platform }
+    when (tags != null) { ["tags"] = tags }
   }
 }

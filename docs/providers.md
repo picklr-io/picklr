@@ -502,6 +502,13 @@ After starting a container, apply checks that its process is still running and f
 
 `refresh` (and `plan --refresh`) report a container that was stopped or crashed outside Picklr, unless it has `mustRun = false`: state records `running = false`, so the next apply replaces the container and it runs again.
 
+A healthcheck's `startInterval` (Docker 25 or later) checks more often during
+`startPeriod`, so `wait` finishes sooner without checking a running service
+every second: `healthcheck { test { ... }; interval = "1m"; startPeriod =
+"30s"; startInterval = "1s" }`. Refresh compares the healthcheck with the
+live container (durations as durations, so `"1m"` is Docker's `"1m0s"`); a
+different check, for example on an imported container, replaces it.
+
 ### Configuration
 
 By default the provider talks to the daemon the `DOCKER_HOST`, `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY` and `DOCKER_API_VERSION` environment variables name, else the local one. Settings in the `docker` block take precedence:

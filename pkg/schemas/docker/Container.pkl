@@ -261,7 +261,7 @@ class Container extends Core.Resource {
     when (groupAdd != null) { ["groupAdd"] = groupAdd }
     when (tty) { ["tty"] = true }
     when (stdinOpen) { ["stdinOpen"] = true }
-    ["healthcheck"] = healthcheck?.toMap()
+    ["healthcheck"] = healthcheck?.toProperties()
     ["logging"] = logging?.toMap()
     ["secrets"] = if (secrets != null) new Listing { for (s in secrets) { s.toMap() } } else null
     // Only when not the default, so existing containers plan no change.
@@ -289,6 +289,19 @@ class Healthcheck {
 
   /// Number of retries.
   retries: Int = 3
+
+  /// Interval between checks during the start period (e.g., "2s"; Docker
+  /// 25 or later). Unset uses `interval`.
+  startInterval: String?
+
+  function toProperties(): Mapping<String, Any> = new {
+    ["test"] = test
+    ["interval"] = interval
+    ["timeout"] = timeout
+    ["startPeriod"] = startPeriod
+    ["retries"] = retries
+    when (startInterval != null) { ["startInterval"] = startInterval }
+  }
 }
 
 class Logging {

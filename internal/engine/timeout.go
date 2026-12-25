@@ -4,6 +4,7 @@ import (
 	"github.com/picklr-io/picklr/internal/logging"
 
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"math/rand"
@@ -84,9 +85,16 @@ func calculateBackoff(attempt int, base, max time.Duration) time.Duration {
 }
 
 // IsTransientError checks if an error is likely transient and retryable.
-// This checks for common cloud API throttling and network errors.
+// This checks for common cloud API throttling and network errors. An error
+// that says it is permanent (a Permanent() bool method returning true, such
+// as a failed local command whose output mentions a timeout) never is:
+// retrying it would run the command again.
 func IsTransientError(err error) bool {
 	if err == nil {
+		return false
+	}
+	var permanent interface{ Permanent() bool }
+	if errors.As(err, &permanent) && permanent.Permanent() {
 		return false
 	}
 	msg := err.Error()

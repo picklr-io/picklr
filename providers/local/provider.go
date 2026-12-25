@@ -29,7 +29,8 @@ func (p *Provider) Configure(ctx context.Context, req *pb.ConfigureRequest) (*pb
 // inPlace lists, by type, the attributes that change without replacing the
 // resource.
 var inPlace = map[string]map[string]bool{
-	"local_file": {"content": true, "contentBase64": true, "mode": true},
+	"local_file":    {"content": true, "contentBase64": true, "mode": true},
+	"local_command": {"destroyCommand": true},
 }
 
 func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanResponse, error) {
@@ -56,6 +57,8 @@ func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyRe
 	switch req.Type {
 	case "local_file":
 		return applyFile(req)
+	case "local_command":
+		return applyCommand(ctx, req)
 	}
 	return nil, fmt.Errorf("unknown resource type: %s", req.Type)
 }

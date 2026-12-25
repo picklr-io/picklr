@@ -865,6 +865,22 @@ without recreating the container. Removing one replaces the container, since
 Docker can't lift a limit from a running one. Refresh treats a limit changed
 outside Picklr as drift, and apply restores it in place.
 
+Per-device block IO settings take a device path of the Docker host:
+`blkioWeightDevice` (weights from 10 to 1000), `blkioDeviceReadBps` and
+`blkioDeviceWriteBps` (data sizes per second) and `blkioDeviceReadIops` and
+`blkioDeviceWriteIops` (operations per second). Docker sets them only when
+it creates a container, so changing one replaces it. Like the OOM settings,
+Docker drops limits the kernel can't apply, and refresh then doesn't report
+them:
+
+```pkl
+["batch"] {
+  image = "alpine:3.20"
+  blkioDeviceReadBps { ["/dev/sda"] = 20.mib }
+  blkioDeviceWriteIops { ["/dev/sda"] = 500 }
+}
+```
+
 ### Terminal, stdin and groups
 
 `tty = true` allocates a pseudo-terminal and `stdinOpen = true` keeps stdin

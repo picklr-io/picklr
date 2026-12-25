@@ -285,7 +285,18 @@ func (p *Project) convertSettings(svc string, m map[string]any, use func(...stri
 		}
 	}
 	if blkio := asMap(m["blkio_config"]); blkio != nil {
+		devices := map[string]string{
+			"weight_device": "blkioWeightDevice", "device_read_bps": "blkioDeviceReadBps",
+			"device_write_bps": "blkioDeviceWriteBps", "device_read_iops": "blkioDeviceReadIops",
+			"device_write_iops": "blkioDeviceWriteIops",
+		}
 		for _, k := range sortedKeys(blkio) {
+			if field, ok := devices[k]; ok {
+				if limits := blkioDeviceLimits(k, blkio[k], warn); len(limits) > 0 {
+					set(field, limits)
+				}
+				continue
+			}
 			if k != "weight" {
 				warn("blkio_config.%s", k)
 				continue
@@ -622,4 +633,38 @@ func (p *Project) serviceLabels(svc string, m map[string]any) Mapping {
 		labels[k] = v
 	}
 	return labels
+}
+
+// blkioDeviceLimits converts a blkio_config device list ({path, rate} or
+// {path, weight} entries) to device path to limit: a data size for byte
+// rates, a number otherwise.
+func blkioDeviceLimits(key string, v any, warn func(string, ...any)) Mapping {
+	out := Mapping{}
+	list, _ := v.([]any)
+	for _, e := range list {
+		m := asMap(e)
+		path := str(m["path"])
+		value := m["rate"]
+		if key == "weight_device" {
+			value = m["weight"]
+		}
+		switch {
+		case path == "":
+			warn("blkio_config.%s entry without a path", key)
+		case strings.HasSuffix(key, "_bps"):
+			if size, ok := dataSize(value); ok {
+				out[path] = size
+			} else {
+				warn("blkio_config.%s %s rate %q", key, path, str(value))
+			}
+		default:
+			n, err := strconv.Atoi(str(value))
+			if err != nil || n <= 0 || (key == "weight_device" && (n < 10 || n > 1000)) {
+				warn("blkio_config.%s %s %q", key, path, str(value))
+				continue
+			}
+			out[path] = n
+		}
+	}
+	return out
 }

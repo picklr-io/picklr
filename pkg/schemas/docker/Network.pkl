@@ -19,11 +19,43 @@ class Network extends Core.Resource {
   /// Labels to add to the network.
   hidden labels: Mapping<String, String>?
 
+  /// Address ranges for the network (IP address management). Without it the
+  /// daemon picks a free range from its default pools.
+  hidden ipam: Listing<Ipam>?
+
+  /// Enable IPv6 on the network. Give an IPv6 subnet in `ipam` unless the
+  /// daemon has default IPv6 pools.
+  hidden enableIpv6: Boolean = false
+
   properties = new {
     ["name"] = outer.name
     ["driver"] = driver
     ["checkDuplicate"] = checkDuplicate
     ["internal"] = internal
     ["labels"] = labels
+    when (ipam != null) {
+      ["ipam"] = new Listing {
+        for (r in ipam) {
+          new Mapping {
+            ["subnet"] = r.subnet
+            when (r.gateway != null) { ["gateway"] = r.gateway }
+            when (r.ipRange != null) { ["ipRange"] = r.ipRange }
+          }
+        }
+      }
+    }
+    when (enableIpv6) { ["enableIpv6"] = true }
   }
+}
+
+/// One address range of a network.
+class Ipam {
+  /// The subnet in CIDR notation, e.g. "172.28.0.0/16" or "fd00:dead::/64".
+  subnet: String(contains("/"))
+
+  /// The gateway address; the daemon picks the first address when unset.
+  gateway: String?
+
+  /// The range containers are given addresses from, inside the subnet.
+  ipRange: String(contains("/"))?
 }

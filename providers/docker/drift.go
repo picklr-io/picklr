@@ -76,6 +76,8 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 		switch k {
 		case "env", "labels":
 			inputs[k] = subset(recorded, v)
+		case "ipam":
+			inputs[k] = matchIPAM(recorded, v)
 		default:
 			// Round-trip through JSON so values compare like the recorded ones.
 			b, _ := json.Marshal(v)

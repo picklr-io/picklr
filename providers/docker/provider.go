@@ -213,9 +213,11 @@ func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadRespo
 					return nil, err
 				}
 				return map[string]any{
-					"driver":   res.Network.Driver,
-					"internal": res.Network.Internal,
-					"labels":   res.Network.Labels,
+					"driver":     res.Network.Driver,
+					"internal":   res.Network.Internal,
+					"labels":     res.Network.Labels,
+					"ipam":       liveIPAM(res.Network.IPAM.Config),
+					"enableIpv6": res.Network.EnableIPv6,
 				}, nil
 			}
 		}
@@ -615,11 +617,22 @@ func (p *Provider) applyNetwork(ctx context.Context, req *pb.ApplyRequest) (*pb.
 		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
 	}
 
-	resp, err := p.client.NetworkCreate(ctx, desired.Name, client.NetworkCreateOptions{
+	opts := client.NetworkCreateOptions{
 		Driver:   desired.Driver,
 		Internal: desired.Internal,
 		Labels:   desired.Labels,
-	})
+	}
+	if desired.EnableIPv6 {
+		opts.EnableIPv6 = &desired.EnableIPv6
+	}
+	if len(desired.IPAM) > 0 {
+		ipam, err := networkIPAM(desired.IPAM)
+		if err != nil {
+			return nil, err
+		}
+		opts.IPAM = ipam
+	}
+	resp, err := p.client.NetworkCreate(ctx, desired.Name, opts)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create network: %w", err)
 	}
@@ -733,6 +746,15 @@ type NetworkConfig struct {
 	CheckDuplicate bool              `json:"checkDuplicate"`
 	Internal       bool              `json:"internal"`
 	Labels         map[string]string `json:"labels"`
+	IPAM           []IPAMRange       `json:"ipam"`
+	EnableIPv6     bool              `json:"enableIpv6"`
+}
+
+// IPAMRange is one address range of a network (Network.pkl Ipam).
+type IPAMRange struct {
+	Subnet  string `json:"subnet"`
+	Gateway string `json:"gateway,omitempty"`
+	IPRange string `json:"ipRange,omitempty"`
 }
 
 type NetworkState struct {

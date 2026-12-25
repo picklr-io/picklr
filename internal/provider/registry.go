@@ -18,6 +18,7 @@ import (
 	"github.com/picklr-io/picklr/providers/local"
 	"github.com/picklr-io/picklr/providers/null"
 	"github.com/picklr-io/picklr/providers/random"
+	timeprovider "github.com/picklr-io/picklr/providers/time"
 )
 
 // Registry manages the lifecycle of providers.
@@ -39,7 +40,7 @@ func NewRegistry() *Registry {
 
 // Builtin lists the providers compiled into Picklr, which LoadProvider can load.
 func Builtin() []string {
-	return []string{"aws", "docker", "local", "null", "picklr", "random"}
+	return []string{"aws", "docker", "local", "null", "picklr", "random", "time"}
 }
 
 // LoadProvider initializes and registers a provider: a compiled-in one, or
@@ -66,6 +67,8 @@ func (r *Registry) LoadProvider(name string) error {
 		p = local.New()
 	case "random":
 		p = random.New()
+	case "time":
+		p = timeprovider.New()
 	case "picklr":
 		p = picklrProvider{}
 	default:

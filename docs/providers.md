@@ -1344,6 +1344,31 @@ resources {
 }
 ```
 
+## Time Provider
+
+The time provider records timestamps in state. Its resources go in
+`resources`; it needs no settings. Any change to a resource's settings, or
+to its `triggers`, replaces it.
+
+### time_static
+
+`picklr:/time/Time.pkl`'s `Static` records the time it was created, or a
+fixed `rfc3339` time, and keeps it until it is replaced. Attributes:
+`rfc3339` (UTC), `unix`, `year`, `month`, `day`, `hour`, `minute` and
+`second`.
+
+```pkl
+import "picklr:/time/Time.pkl"
+
+resources {
+  new Time.Static { name = "created" }
+  new S3.Bucket {
+    name = "logs"
+    tags { ["CreatedAt"] = "ptr://time_static/created/rfc3339" }
+  }
+}
+```
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

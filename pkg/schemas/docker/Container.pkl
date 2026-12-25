@@ -160,6 +160,18 @@ class Container extends Core.Resource {
   /// with `cpus`. Changes in place.
   hidden cpuQuota: Int(this >= 1000, cpus == null)?
 
+  /// Adjusts how likely the kernel's OOM killer picks the container's
+  /// processes, from -1000 (never) to 1000.
+  hidden oomScoreAdj: Int(isBetween(-1000, 1000))?
+
+  /// Keep the OOM killer from killing the container's processes when it
+  /// hits its memory limit (set `memory` too, or the host can run out).
+  hidden oomKillDisable: Boolean = false
+
+  /// How readily the kernel swaps out the container's anonymous memory, from
+  /// 0 to 100 (the host's setting by default).
+  hidden memorySwappiness: Int(isBetween(0, 100))?
+
   /// The container's block IO weight relative to other containers, from 10
   /// to 1000 (where the kernel supports IO weights). Changes in place.
   hidden blkioWeight: Int(isBetween(10, 1000))?
@@ -300,6 +312,9 @@ class Container extends Core.Resource {
     when (cpuPeriod != null) { ["cpuPeriod"] = cpuPeriod }
     when (cpuQuota != null) { ["cpuQuota"] = cpuQuota }
     when (blkioWeight != null) { ["blkioWeight"] = blkioWeight }
+    when (oomScoreAdj != null) { ["oomScoreAdj"] = oomScoreAdj }
+    when (oomKillDisable) { ["oomKillDisable"] = true }
+    when (memorySwappiness != null) { ["memorySwappiness"] = memorySwappiness }
     when (pidMode != null) { ["pidMode"] = pidMode }
     when (ipcMode != null) { ["ipcMode"] = ipcMode }
     when (usernsMode != null) { ["usernsMode"] = usernsMode }

@@ -791,6 +791,15 @@ REPL). `groupAdd` adds groups, by name or ID, to the container's user, e.g.
 for access to a device or a shared volume owned by a group. Changing any of
 them replaces the container; refresh compares them with the live container.
 
+### Out-of-memory behaviour
+
+`oomScoreAdj` (from -1000, never, to 1000) makes the kernel's OOM killer more
+or less likely to pick the container's processes, `oomKillDisable = true`
+keeps it from killing them when the container hits its `memory` limit (set
+one, or the host itself can run out), and `memorySwappiness` (0 to 100) sets
+how readily the container's memory is swapped out. Changing any of them
+replaces the container; refresh compares them with the live container.
+
 ### Namespaces, cgroup parent and runtime
 
 `pidMode = "host"` shares the host's PID namespace, and

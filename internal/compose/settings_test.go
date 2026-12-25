@@ -172,3 +172,15 @@ services:
 		`services.app.blkio_config.device_read_bps`, `services.bad.cpu_quota "10"`, `services.bad.blkio_config.weight "5"`,
 	}, p.Warnings)
 }
+
+func TestConvert_OOM(t *testing.T) {
+	p, out := convert(t, `
+services:
+  app: {image: alpine, oom_score_adj: -500, oom_kill_disable: true, mem_swappiness: 0, mem_limit: 64m}
+  bad: {image: alpine, oom_score_adj: 2000, mem_swappiness: 101}
+`, nil)
+	for _, want := range []string{"oomScoreAdj = -500", "oomKillDisable = true", "memorySwappiness = 0"} {
+		assert.Contains(t, out, want)
+	}
+	assert.ElementsMatch(t, []string{`services.bad.oom_score_adj "2000"`, `services.bad.mem_swappiness "101"`}, p.Warnings)
+}

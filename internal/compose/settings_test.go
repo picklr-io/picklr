@@ -225,3 +225,24 @@ services:
 	}
 	assert.Empty(t, p.Warnings)
 }
+
+func TestConvert_LinksAndCgroups(t *testing.T) {
+	p, out := convert(t, `
+services:
+  db: {image: postgres}
+  app:
+    image: alpine
+    links: [db, "db:database", missing]
+    external_links: [legacy, "other:cache"]
+    cgroup: host
+    device_cgroup_rules: ["c 1:3 mr"]
+`, nil)
+	for _, want := range []string{
+		`["db"] = "myapp-db-1"`, `["database"] = "myapp-db-1"`, `["legacy"] = "legacy"`, `["cache"] = "other"`,
+		`cgroupnsMode = "host"`, `"c 1:3 mr"`, `"docker_container.myapp-db-1"`,
+	} {
+		assert.Contains(t, out, want)
+	}
+	assert.Equal(t, 1, strings.Count(out, `"docker_container.myapp-db-1"`), "one dependency")
+	assert.Equal(t, []string{"services.app.links missing is not a service in the project"}, p.Warnings)
+}

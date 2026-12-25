@@ -594,6 +594,9 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	hostConfig.IpcMode = container.IpcMode(desired.IpcMode)
 	hostConfig.UsernsMode = container.UsernsMode(desired.UsernsMode)
 	hostConfig.UTSMode = container.UTSMode(desired.UTSMode)
+	hostConfig.Links = containerLinks(desired.Links)
+	hostConfig.CgroupnsMode = container.CgroupnsMode(desired.CgroupnsMode)
+	hostConfig.DeviceCgroupRules = desired.DeviceRules
 	if len(desired.Tmpfs) > 0 {
 		hostConfig.Tmpfs = desired.Tmpfs
 	}
@@ -855,6 +858,9 @@ type ContainerConfig struct {
 	IpcMode      string                  `json:"ipcMode"`
 	UsernsMode   string                  `json:"usernsMode"`
 	UTSMode      string                  `json:"utsMode"`
+	Links        map[string]string       `json:"links"`
+	CgroupnsMode string                  `json:"cgroupnsMode"`
+	DeviceRules  []string                `json:"deviceCgroupRules"`
 	Tmpfs        map[string]string       `json:"tmpfs"`
 	DNSOptions   []string                `json:"dnsOptions"`
 	CgroupParent string                  `json:"cgroupParent"`

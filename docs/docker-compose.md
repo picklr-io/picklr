@@ -78,6 +78,8 @@ The project name is `--project-name`, else the file's top-level `name`, else the
 | `volumes_from` | `volumesFrom` (a service becomes the name of its container, which the container depends on; `container:<name>` stays the name) |
 | `pid`, `ipc`, `userns_mode`, `cgroup_parent`, `runtime` | `pidMode`, `ipcMode`, `usernsMode`, `cgroupParent`, `runtime` (`service:` as for `network_mode`) |
 | `uts`, `tmpfs` | `utsMode`, `tmpfs` (`path:options` entries as path to options) |
+| `links`, `external_links` | `links` (alias to container; a linked service's container becomes a dependency) |
+| `cgroup`, `device_cgroup_rules` | `cgroupnsMode`, `deviceCgroupRules` |
 | `restart` | `restart` (Docker's retry count in `on-failure:N` is dropped, with a warning) |
 | `deploy.restart_policy` | `restart`, when `restart` isn't set: condition `any` (the default) is `always`, `on-failure` is `on-failure`, `none` is `no`; `max_attempts`, `delay` and `window` are reported |
 | `platform`, `domainname` | `platform`, `domainname` |

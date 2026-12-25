@@ -14,5 +14,5 @@ const Scheme = "picklr"
 
 // FS holds every PKL schema shipped with Picklr.
 //
-//go:embed *.pkl aws/*.pkl docker/*.pkl local/*.pkl null/*.pkl archive/*.pkl cloudinit/*.pkl external/*.pkl http/*.pkl random/*.pkl picklr/*.pkl time/*.pkl tls/*.pkl
+//go:embed *.pkl aws/*.pkl dns/*.pkl docker/*.pkl local/*.pkl null/*.pkl archive/*.pkl cloudinit/*.pkl external/*.pkl http/*.pkl random/*.pkl picklr/*.pkl time/*.pkl tls/*.pkl
 var FS embed.FS

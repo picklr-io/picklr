@@ -1770,6 +1770,26 @@ aws {
 }
 ```
 
+## DNS Provider
+
+The dns provider looks up DNS records while planning, through data sources
+in `picklr:/dns/Dns.pkl`. It needs no settings and asks the system
+resolver. Results are sorted, so an unchanged record set reads the same
+every time; a name that doesn't exist fails the plan.
+
+### dns_a_record_data and dns_aaaa_record_data
+
+`Dns.ARecord` and `Dns.AaaaRecord` record a `host`'s IPv4 and IPv6
+addresses as `addrs`.
+
+```pkl
+import "picklr:/dns/Dns.pkl"
+
+local api = new Dns.ARecord { name = "api"; host = "api.example.com" }
+data { api }
+outputs { ["api_ip"] = api.output("addrs[0]") }
+```
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

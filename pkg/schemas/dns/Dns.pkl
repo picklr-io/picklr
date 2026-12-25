@@ -1,0 +1,28 @@
+module picklr.dns.Dns
+
+import "../Resource.pkl" as Core
+
+/// A DNS lookup made while planning. Add one to `data`; reference its
+/// attributes with `output()`. Results are sorted, so a record set that
+/// hasn't changed reads the same every time.
+abstract class Lookup extends Core.Data {
+  provider = "dns"
+
+  /// The name to look up, e.g. `example.com`.
+  host: String(!isEmpty)
+
+  properties = new {
+    ["host"] = host
+  }
+}
+
+/// A host's IPv4 addresses. Attribute `addrs`, e.g.
+/// `lookup.output("addrs[0]")`.
+class ARecord extends Lookup {
+  resourceType = "dns_a_record_data"
+}
+
+/// A host's IPv6 addresses. Attribute `addrs`.
+class AaaaRecord extends Lookup {
+  resourceType = "dns_aaaa_record_data"
+}

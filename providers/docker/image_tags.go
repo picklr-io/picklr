@@ -65,14 +65,20 @@ func (p *Provider) pushImage(ctx context.Context, image string, refs []string) (
 	if err != nil {
 		return "", fmt.Errorf("failed to inspect pushed image: %w", err)
 	}
+	return repoDigest(inspect.RepoDigests, image), nil
+}
+
+// repoDigest returns the entry of an image's RepoDigests for its repository
+// (name@sha256:...), or "".
+func repoDigest(digests []string, image string) string {
 	repo := image
 	if i := strings.LastIndex(repo, ":"); i > strings.LastIndex(repo, "/") {
 		repo = repo[:i]
 	}
-	for _, d := range inspect.RepoDigests {
+	for _, d := range digests {
 		if strings.HasPrefix(d, repo+"@") {
-			return d, nil
+			return d
 		}
 	}
-	return "", nil
+	return ""
 }

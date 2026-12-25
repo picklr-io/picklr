@@ -602,6 +602,16 @@ They decide how the next build runs, so changing them updates the resource
 in place without rebuilding. `force = true` builds with `noCache` and `pull`
 together; turning it on rebuilds the image.
 
+A pulled image (no `buildContext`) records the registry digest it was
+pulled at as `repo_digest`, so a container can be pinned to exactly that
+image with `ptr://docker_image/<name>/repo_digest`. With
+`keepUpdated = true`, every plan asks the registry (with `registryAuth`)
+which digest the tag names now, and a tag that has moved plans a
+replacement that pulls it again:
+`~ name = "postgres:17" # contents changed, forces replacement`. If the
+registry can't be reached, the plan logs a warning and treats the image as
+unchanged. Switching `keepUpdated` is an in-place update.
+
 ### Networks
 
 `ipam` sets a network's address ranges, so it doesn't clash with a VPN or

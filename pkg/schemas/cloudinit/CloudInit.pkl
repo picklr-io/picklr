@@ -1,0 +1,58 @@
+module picklr.cloudinit.CloudInit
+
+import "../Resource.pkl" as Core
+
+typealias ContentType = "text/cloud-config"|"text/x-shellscript"|"text/cloud-boothook"|"text/part-handler"|"text/upstart-job"|"text/x-include-url"|"text/jinja2"
+
+/// One part of a cloud-init configuration.
+class Part {
+  /// The part's text, e.g. a shell script or a `#cloud-config` document.
+  content: String
+
+  /// What cloud-init does with it.
+  contentType: ContentType = "text/x-shellscript"
+
+  /// A name for the part, shown in cloud-init's logs.
+  filename: String?
+
+  /// How cloud-init merges this part into the configuration so far, e.g.
+  /// `"list(append)+dict(recurse_array)+str()"`.
+  mergeType: String?
+}
+
+/// Cloud-init user data rendered while planning from several parts, as a
+/// MIME multipart archive (gzipped and base64-encoded by default, as EC2
+/// instance and launch template user data expect). The same parts always
+/// render the same text. Add it to `data`; reference the text as
+/// `ptr://cloudinit_config_data/<name>/rendered`.
+class Config extends Core.Data {
+  provider = "cloudinit"
+  resourceType = "cloudinit_config_data"
+
+  parts: Listing<Part>(!isEmpty)
+
+  /// Gzip the archive. Needs `base64Encode`.
+  gzip: Boolean = true
+
+  /// Base64-encode the result.
+  base64Encode: Boolean(this || !gzip) = true
+
+  /// Render the only part's content as it is, without the MIME archive.
+  raw: Boolean(!this || parts.length == 1) = false
+
+  properties = new {
+    ["parts"] = new Listing {
+      for (p in parts) {
+        new Mapping {
+          ["content"] = p.content
+          ["contentType"] = p.contentType
+          when (p.filename != null) { ["filename"] = p.filename }
+          when (p.mergeType != null) { ["mergeType"] = p.mergeType }
+        }
+      }
+    }
+    ["gzip"] = gzip
+    ["base64Encode"] = base64Encode
+    ["raw"] = raw
+  }
+}

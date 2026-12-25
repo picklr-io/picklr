@@ -1634,6 +1634,46 @@ aws {
 }
 ```
 
+## Cloud-init Provider
+
+The cloudinit provider renders cloud-init user data while planning, through
+its `cloudinit_config_data` data source (`picklr:/cloudinit/CloudInit.pkl`'s
+`Config`, added to `data`). It needs no settings.
+
+Each of `parts` has `content`, a `contentType` (`text/cloud-config`,
+`text/x-shellscript` (the default), `text/cloud-boothook`,
+`text/part-handler`, `text/upstart-job`, `text/x-include-url` or
+`text/jinja2`), and optionally a `filename` and a `mergeType`. They are
+rendered as a MIME multipart archive with a fixed boundary, so the same
+parts always render the same text, then gzipped and base64-encoded (`gzip`
+and `base64Encode`, both on by default, as EC2 user data expects; gzip needs
+base64). `raw` renders a single part's content without the archive. The
+text is the `rendered` attribute.
+
+```pkl
+import "picklr:/cloudinit/CloudInit.pkl"
+
+local userData = new CloudInit.Config {
+  name = "web"
+  parts {
+    new { contentType = "text/cloud-config"; content = read("cloud-config.yaml").text }
+    new { content = read("bootstrap.sh").text }
+  }
+}
+data { userData }
+
+aws {
+  launchTemplates {
+    new EC2.LaunchTemplate {
+      name = "web"
+      imageId = "ami-0abcdef1234567890"
+      instanceType = "t3.micro"
+      userData = userData.output("rendered")
+    }
+  }
+}
+```
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

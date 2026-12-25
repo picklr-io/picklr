@@ -15,6 +15,7 @@ import (
 	"github.com/picklr-io/picklr/pkg/proto/provider"
 	"github.com/picklr-io/picklr/providers/archive"
 	"github.com/picklr-io/picklr/providers/aws"
+	"github.com/picklr-io/picklr/providers/cloudinit"
 	"github.com/picklr-io/picklr/providers/docker"
 	"github.com/picklr-io/picklr/providers/external"
 	httpprovider "github.com/picklr-io/picklr/providers/http"
@@ -44,7 +45,7 @@ func NewRegistry() *Registry {
 
 // Builtin lists the providers compiled into Picklr, which LoadProvider can load.
 func Builtin() []string {
-	return []string{"archive", "aws", "docker", "external", "http", "local", "null", "picklr", "random", "time", "tls"}
+	return []string{"archive", "aws", "cloudinit", "docker", "external", "http", "local", "null", "picklr", "random", "time", "tls"}
 }
 
 // LoadProvider initializes and registers a provider: a compiled-in one, or
@@ -69,6 +70,8 @@ func (r *Registry) LoadProvider(name string) error {
 		p = aws.New()
 	case "archive":
 		p = archive.New()
+	case "cloudinit":
+		p = cloudinit.New()
 	case "external":
 		p = external.New()
 	case "http":

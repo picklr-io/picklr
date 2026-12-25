@@ -214,5 +214,5 @@ class Mount {
   readOnly: Boolean = false
 
   /// The size of a tmpfs mount.
-  tmpfsSize: DataSize?(type == "tmpfs")
+  tmpfsSize: DataSize(type == "tmpfs")?
 }

@@ -37,8 +37,37 @@ func (p *Provider) GetSchema(ctx context.Context, req *pb.GetSchemaRequest) (*pb
 	return &pb.GetSchemaResponse{}, nil
 }
 
+// settings are the dns provider's settings.
+type settings struct {
+	Server string `json:"server"`
+}
+
+// Configure sets the server to ask; without one the system resolver is
+// used.
 func (p *Provider) Configure(ctx context.Context, req *pb.ConfigureRequest) (*pb.ConfigureResponse, error) {
+	var s settings
+	if len(req.ConfigJson) > 0 {
+		if err := json.Unmarshal(req.ConfigJson, &s); err != nil {
+			return configError(err.Error()), nil
+		}
+	}
+	if s.Server == "" {
+		p.resolver = net.DefaultResolver
+		return &pb.ConfigureResponse{}, nil
+	}
+	if _, _, err := net.SplitHostPort(s.Server); err != nil {
+		return configError(fmt.Sprintf("server %q: %v (want host:port)", s.Server, err)), nil
+	}
+	p.resolver = newResolver(s.Server)
 	return &pb.ConfigureResponse{}, nil
+}
+
+func configError(detail string) *pb.ConfigureResponse {
+	return &pb.ConfigureResponse{Diagnostics: []*pb.Diagnostic{{
+		Severity: pb.Diagnostic_ERROR,
+		Summary:  "Invalid dns provider configuration",
+		Detail:   detail,
+	}}}
 }
 
 // lookups read each data source type, from its configuration.

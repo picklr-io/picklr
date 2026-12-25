@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/moby/moby/api/types/container"
@@ -32,4 +33,18 @@ func TestMergeLive_Namespaces(t *testing.T) {
 	out, err = mergeLive(recorded, map[string]any{"pidMode": "", "ipcMode": "private", "runtime": "runc"})
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"pidMode":"","ipcMode":"private","runtime":"runc"}`, string(out))
+}
+
+func TestMergeLive_VolumesFrom(t *testing.T) {
+	recorded := []byte(`{"volumesFrom":["data:ro"]}`)
+	live := liveContainer(container.InspectResponse{Config: &container.Config{}, HostConfig: &container.HostConfig{VolumesFrom: []string{"data:ro"}}})
+	out, err := mergeLive(recorded, live)
+	require.NoError(t, err)
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(out, &got))
+	assert.Equal(t, []any{"data:ro"}, got["volumesFrom"])
+
+	out, err = mergeLive(recorded, map[string]any{"volumesFrom": []string{"data"}})
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"volumesFrom":["data"]}`, string(out))
 }

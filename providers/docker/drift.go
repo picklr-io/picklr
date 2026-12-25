@@ -91,6 +91,7 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["usernsMode"] = string(hc.UsernsMode)
 		live["cgroupParent"] = hc.CgroupParent
 		live["runtime"] = hc.Runtime
+		live["volumesFrom"] = []string(hc.VolumesFrom)
 	}
 	if ns := c.NetworkSettings; ns != nil {
 		names, aliases := liveNetworks(ns.Networks)

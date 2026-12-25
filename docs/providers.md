@@ -819,6 +819,29 @@ A container sharing another's namespace needs it to exist first, so give it
 compares them with the live container, reading a shared container recorded by
 ID back as its name.
 
+### Volumes from other containers
+
+`volumesFrom` mounts every volume of other containers at the same paths, each
+optionally with `:ro` or `:rw` (the source's mode by default):
+
+```pkl
+docker {
+  containers {
+    ["backup"] {
+      image = "alpine:3.20"
+      command { "sleep"; "infinity" }
+      volumesFrom { "db:ro" }
+      dependsOn { "docker_container.db" }
+    }
+  }
+}
+```
+
+The source container must exist first, so give it `dependsOn`. Docker can't
+share a source's `tmpfs` mounts this way, and refuses to create the container.
+Changing the list replaces the container; refresh compares it with the live
+container.
+
 ### Ulimits and shared memory
 
 `ulimits` sets resource limits by name (`hard` defaults to `soft`), and

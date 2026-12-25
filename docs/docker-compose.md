@@ -75,6 +75,7 @@ The project name is `--project-name`, else the file's top-level `name`, else the
 | `volumes` (bind, named volume, tmpfs; short and long syntax) | `mounts`, with named volumes referenced by `ptr://`. An anonymous volume (`- /data`) becomes a volume Picklr creates, named `<project>_<service>_<path>` (shared by a service's replicas); with `--import`, the data in Compose's anonymous volume isn't carried over |
 | `networks` (list or map with `aliases`, `ipv4_address`) | `networks`, `networkAliases`, `ipv4Address` |
 | `network_mode` | `networkMode` (`service:web` becomes `container:<web's name>`, and the container depends on web's) |
+| `volumes_from` | `volumesFrom` (a service becomes the name of its container, which the container depends on; `container:<name>` stays the name) |
 | `pid`, `ipc`, `userns_mode`, `cgroup_parent`, `runtime` | `pidMode`, `ipcMode`, `usernsMode`, `cgroupParent`, `runtime` (`service:` as for `network_mode`) |
 | `restart` | `restart` (Docker's retry count in `on-failure:N` is dropped, with a warning) |
 | `labels` | `labels` |

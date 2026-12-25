@@ -26,8 +26,8 @@ docker {
 `
 
 // TestContainerOOM checks the OOM score adjustment, OOM-killer opt-out and
-// swappiness, that a refreshed plan is clean, and that a change replaces the
-// container.
+// swappiness, that a refreshed plan is clean (also where Docker discards the
+// latter two), and that a change replaces the container.
 func TestContainerOOM(t *testing.T) {
 	requireAlpine(t)
 	cleanup := func() { _ = exec.Command("docker", "rm", "-f", "picklr-e2e-oom").Run() }
@@ -42,7 +42,9 @@ func TestContainerOOM(t *testing.T) {
 	got, ok := dockerInspect(t, "container", "picklr-e2e-oom",
 		"{{.HostConfig.OomScoreAdj}} {{.HostConfig.OomKillDisable}} {{.HostConfig.MemorySwappiness}}")
 	require.True(t, ok)
-	assert.Equal(t, "500 true 10", strings.TrimSpace(got))
+	// On cgroup v2 hosts Docker discards the OOM-killer opt-out and
+	// swappiness, leaving them unset; refresh must not call that drift.
+	assert.Contains(t, []string{"500 true 10", "500 <nil> <nil>"}, strings.TrimSpace(got))
 
 	out, err = run(t, dir, "plan", "--refresh")
 	require.NoError(t, err, out)

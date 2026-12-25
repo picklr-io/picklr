@@ -85,7 +85,12 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["cpuQuota"] = hc.CPUQuota
 		live["blkioWeight"] = hc.BlkioWeight
 		live["oomScoreAdj"] = hc.OomScoreAdj
-		live["oomKillDisable"] = hc.OomKillDisable != nil && *hc.OomKillDisable
+		// Docker discards the OOM-killer opt-out and swappiness (leaving
+		// them unset) where cgroup v2 can't apply them, so they are
+		// compared only when recorded.
+		if hc.OomKillDisable != nil {
+			live["oomKillDisable"] = *hc.OomKillDisable
+		}
 		if hc.MemorySwappiness != nil {
 			live["memorySwappiness"] = *hc.MemorySwappiness
 		}

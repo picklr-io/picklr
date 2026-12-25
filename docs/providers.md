@@ -1288,6 +1288,10 @@ data { schema }
 // schema.output("sha256"), e.g. as a trigger
 ```
 
+`decode = "json"` or `"yaml"` also parses the file into `decoded` (the same
+decoder as `http_data`), so settings kept in a file can feed resources by
+path, e.g. `settings.output("decoded.app.greeting")`.
+
 ## Random Provider
 
 The random provider generates values once, when the resource is created,

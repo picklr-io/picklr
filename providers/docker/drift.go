@@ -27,6 +27,9 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["env"] = env
 		live["labels"] = cfg.Labels
 	}
+	if st := c.State; st != nil {
+		live["running"] = st.Running && !st.Restarting
+	}
 	if hc := c.HostConfig; hc != nil {
 		live["restart"] = string(hc.RestartPolicy.Name)
 		live["memory"] = hc.Memory
@@ -56,6 +59,16 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 		return nil, fmt.Errorf("failed to unmarshal inputs: %w", err)
 	}
 	for k, v := range live {
+		if k == "running" {
+			// A stopped container is drift unless it is meant to exit
+			// (mustRun = false): recording running = false, which the
+			// configuration never sets, makes the next plan replace it,
+			// and apply starts it again.
+			if v == false && inputs["mustRun"] != false {
+				inputs["running"] = false
+			}
+			continue
+		}
 		recorded, ok := inputs[k]
 		if !ok || recorded == nil || recorded == "" {
 			continue

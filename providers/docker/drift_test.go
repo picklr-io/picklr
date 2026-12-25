@@ -90,3 +90,19 @@ func TestPlanResourceLimits(t *testing.T) {
 	assert.Equal(t, pb.PlanResponse_REPLACE, removed.Action, "removing a limit")
 	assert.Contains(t, removed.RequiresReplace, "memory")
 }
+
+func TestMergeLive_StoppedContainer(t *testing.T) {
+	inputs := []byte(`{"name":"web","image":"nginx"}`)
+	out, err := mergeLive(inputs, map[string]any{"image": "nginx", "running": false})
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"name":"web","image":"nginx","running":false}`, string(out))
+
+	out, err = mergeLive(inputs, map[string]any{"image": "nginx", "running": true})
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"name":"web","image":"nginx"}`, string(out))
+
+	oneShot := []byte(`{"name":"job","image":"alpine","mustRun":false}`)
+	out, err = mergeLive(oneShot, map[string]any{"image": "alpine", "running": false})
+	require.NoError(t, err)
+	assert.JSONEq(t, string(oneShot), string(out), "a one-shot container may stop")
+}

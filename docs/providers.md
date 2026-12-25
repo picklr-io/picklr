@@ -500,6 +500,8 @@ After starting a container, apply checks that its process is still running and f
 }
 ```
 
+`refresh` (and `plan --refresh`) report a container that was stopped or crashed outside Picklr, unless it has `mustRun = false`: state records `running = false`, so the next apply replaces the container and it runs again.
+
 ### Configuration
 
 By default the provider talks to the daemon the `DOCKER_HOST`, `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY` and `DOCKER_API_VERSION` environment variables name, else the local one. Settings in the `docker` block take precedence:

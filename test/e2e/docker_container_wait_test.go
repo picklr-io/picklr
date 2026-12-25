@@ -104,3 +104,45 @@ func TestContainerMustRun(t *testing.T) {
 	out, err = run(t, dir, "destroy", "--auto-approve")
 	require.NoError(t, err, out)
 }
+
+const containerStoppedConfig = `amends "picklr:/Config.pkl"
+
+docker {
+  containers {
+    ["picklr-e2e-stopped"] {
+      image = "alpine:3.20"
+      command { "sleep"; "300" }
+    }
+  }
+}
+`
+
+// TestContainerStoppedOutside checks that refresh reports a container
+// stopped outside Picklr, and the next apply starts it again.
+func TestContainerStoppedOutside(t *testing.T) {
+	requireAlpine(t)
+	const name = "picklr-e2e-stopped"
+	cleanup := func() { _ = exec.Command("docker", "rm", "-f", name).Run() }
+	cleanup()
+	t.Cleanup(cleanup)
+
+	dir := t.TempDir()
+	writeConfig(t, dir, containerStoppedConfig)
+	out, err := run(t, dir, "apply", "--auto-approve")
+	require.NoError(t, err, out)
+	require.NoError(t, exec.Command("docker", "stop", "-t", "0", name).Run())
+
+	mustRun(t, dir, "refresh")
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "will be replaced", out)
+	assert.Contains(t, out, "running")
+	out, err = run(t, dir, "apply", "--auto-approve")
+	require.NoError(t, err, out)
+	running, _ := dockerInspect(t, "container", name, "{{.State.Running}}")
+	assert.Equal(t, "true", running)
+	out = mustRun(t, dir, "plan", "--refresh")
+	assert.Contains(t, out, "No changes", out)
+
+	out, err = run(t, dir, "destroy", "--auto-approve")
+	require.NoError(t, err, out)
+}

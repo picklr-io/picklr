@@ -10,8 +10,17 @@ class Volume extends Core.Resource {
   /// The driver to use (e.g., "local").
   hidden driver: String = "local"
 
+  /// Driver options, e.g. an NFS mount for the local driver
+  /// (`type`, `o`, `device`).
+  hidden driverOpts: Mapping<String, String>?
+
+  /// Labels to add to the volume.
+  hidden labels: Mapping<String, String>?
+
   properties = new {
     ["name"] = outer.name
     ["driver"] = driver
+    when (driverOpts != null) { ["driverOpts"] = driverOpts }
+    when (labels != null) { ["labels"] = labels }
   }
 }

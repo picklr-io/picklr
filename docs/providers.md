@@ -614,6 +614,36 @@ State records the host port each published port was bound to as
 `ptr://docker_container/dns/published_ports["8080/tcp"]`. Refresh treats a
 missing binding, or one on another host address or port, as drift.
 
+### Container networks and volume options
+
+A container joins every network in `networks` (the first is its network mode;
+the rest are connected before it starts). `networkAliases` gives it extra DNS
+names on each of them:
+
+```pkl
+docker {
+  containers {
+    ["api"] {
+      image = "my-api:1"
+      networks { "frontend"; "backend" }
+      networkAliases { "api"; "api.internal" }
+    }
+  }
+  volumes {
+    ["shared"] {
+      driverOpts { ["type"] = "nfs"; ["o"] = "addr=10.0.0.5,rw"; ["device"] = ":/exports/shared" }
+      labels { ["team"] = "platform" }
+    }
+  }
+}
+```
+
+Volumes take `driverOpts` (e.g. an NFS or tmpfs mount for the local driver)
+and `labels`. Refresh treats a network the container left, a missing alias,
+or a changed volume option or label as drift. Attributes that hold a
+`ptr://` reference aren't compared, since state records the reference rather
+than the value it resolved to.
+
 ### Docker data sources
 
 `picklr:/docker/Data.pkl` looks up objects that already exist:

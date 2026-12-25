@@ -22,3 +22,18 @@ func TestMergeLive_Ulimits(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"ulimits":{"nofile":{"soft":1024,"hard":2048}},"shmSize":134217728}`, string(out))
 }
+
+func TestContainerResources_UpdateLimits(t *testing.T) {
+	mem, swap, res, pids := int64(64<<20), int64(-1), int64(32<<20), int64(50)
+	r := containerResources(ContainerConfig{Memory: &mem, MemorySwap: &swap, MemoryRes: &res, PidsLimit: &pids})
+	assert.Equal(t, int64(-1), r.MemorySwap)
+	assert.Equal(t, res, r.MemoryReservation)
+	assert.Equal(t, pids, *r.PidsLimit)
+
+	r = containerResources(ContainerConfig{Memory: &mem})
+	assert.Equal(t, 2*mem, r.MemorySwap, "swap defaults to twice memory")
+	assert.Nil(t, r.PidsLimit, "an unset PID limit is left alone")
+
+	assert.Equal(t, []string{"memoryReservation", "pidsLimit"},
+		removedLimits([]byte(`{"memoryReservation":1,"pidsLimit":5}`), []byte(`{}`)))
+}

@@ -14,6 +14,7 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
+	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
 	"github.com/picklr-io/picklr/providers/internal/changes"
 )
@@ -124,6 +125,13 @@ func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanRespo
 	changed, err := changes.Keys(req.PriorInputsJson, req.DesiredConfigJson)
 	if err != nil || len(req.PriorInputsJson) == 0 {
 		return &pb.PlanResponse{Action: pb.PlanResponse_REPLACE}, nil
+	}
+	if req.Type == "docker_image" {
+		if rebuild, err := contextChanged(req.PriorStateJson, req.DesiredConfigJson); err != nil {
+			return nil, err
+		} else if rebuild && !containsString(changed, "buildContext") {
+			changed = append(changed, "buildContext")
+		}
 	}
 	if len(changed) == 0 {
 		return &pb.PlanResponse{Action: pb.PlanResponse_NOOP}, nil
@@ -296,9 +304,27 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		return nil, fmt.Errorf("failed to unmarshal desired config: %w", err)
 	}
 
+	var platforms []ocispec.Platform
+	if desired.Platform != "" {
+		platform, err := parsePlatform(desired.Platform)
+		if err != nil {
+			return nil, err
+		}
+		platforms = []ocispec.Platform{platform}
+	}
+
+	var hash string
 	// BUILD
 	if desired.BuildContext != "" {
-		tar, err := archive.TarWithOptions(desired.BuildContext, &archive.TarOptions{})
+		var err error
+		if hash, err = contextHash(desired.BuildContext); err != nil {
+			return nil, err
+		}
+		excludes, err := dockerignorePatterns(desired.BuildContext)
+		if err != nil {
+			return nil, fmt.Errorf("reading .dockerignore: %w", err)
+		}
+		tar, err := archive.TarWithOptions(desired.BuildContext, &archive.TarOptions{ExcludePatterns: excludes})
 		if err != nil {
 			return nil, fmt.Errorf("failed to create build context tar: %w", err)
 		}
@@ -307,6 +333,15 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 			Tags:       []string{desired.Name},
 			Dockerfile: desired.Dockerfile,
 			Remove:     true,
+			Labels:     desired.Labels,
+			Target:     desired.Target,
+			Platforms:  platforms,
+		}
+		if len(desired.BuildArgs) > 0 {
+			opts.BuildArgs = make(map[string]*string, len(desired.BuildArgs))
+			for k, v := range desired.BuildArgs {
+				opts.BuildArgs[k] = &v
+			}
 		}
 
 		resp, err := p.client.ImageBuild(ctx, tar, opts)
@@ -323,7 +358,7 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		if err != nil {
 			return nil, fmt.Errorf("failed to encode registry credentials: %w", err)
 		}
-		reader, err := p.client.ImagePull(ctx, desired.Name, client.ImagePullOptions{RegistryAuth: auth})
+		reader, err := p.client.ImagePull(ctx, desired.Name, client.ImagePullOptions{RegistryAuth: auth, Platforms: platforms})
 		if err != nil {
 			return nil, fmt.Errorf("failed to pull image: %w", err)
 		}
@@ -341,8 +376,9 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 	}
 
 	newState := ImageState{
-		ID:   inspect.ID,
-		Name: desired.Name,
+		ID:          inspect.ID,
+		Name:        desired.Name,
+		ContextHash: hash,
 	}
 	stateJSON, _ := json.Marshal(newState)
 
@@ -677,15 +713,22 @@ type VolumeState struct {
 }
 
 type ImageConfig struct {
-	Name         string `json:"name"`
-	BuildContext string `json:"buildContext"`
-	Dockerfile   string `json:"dockerfile"`
-	Force        bool   `json:"force"`
+	Name         string            `json:"name"`
+	BuildContext string            `json:"buildContext"`
+	Dockerfile   string            `json:"dockerfile"`
+	Force        bool              `json:"force"`
+	BuildArgs    map[string]string `json:"buildArgs"`
+	Labels       map[string]string `json:"labels"`
+	Target       string            `json:"target"`
+	Platform     string            `json:"platform"`
 }
 
 type ImageState struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// ContextHash is contextHash of the build context the image was built
+	// from; a plan rebuilds the image when the files change.
+	ContextHash string `json:"context_hash,omitempty"`
 }
 
 // containerInPlace lists the container attributes that change without

@@ -321,7 +321,8 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 
 		// Inputs identical to what was last applied: nothing to do. Drift in the
 		// real infrastructure is picked up by `picklr refresh` / `plan --refresh`.
-		if hasPrior && len(knownAfter) == 0 && valuesEqual(prior.Inputs, res.Properties) {
+		if hasPrior && len(knownAfter) == 0 && valuesEqual(prior.Inputs, res.Properties) &&
+			!provider.AlwaysPlans(prov, resourceType) {
 			plan.Summary.NoOp++
 			continue
 		}
@@ -378,6 +379,10 @@ func (e *Engine) CreatePlanWithTargets(ctx context.Context, cfg *ir.Config, stat
 					for _, attr := range resp.RequiresReplace {
 						if d, ok := change.Diff[attr]; ok {
 							d.ForcesReplacement = true
+						} else if v, ok := res.Properties[attr]; ok {
+							// Configured the same, but what it names changed
+							// (a docker_image's build context files).
+							change.Diff[attr] = &ir.PropertyDiff{Before: v, After: v, Action: "noop", ForcesReplacement: true}
 						}
 					}
 				}

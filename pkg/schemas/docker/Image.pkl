@@ -18,10 +18,26 @@ class Image extends Core.Resource {
   /// Force pull/build
   hidden force: Boolean = false
 
+  /// Build arguments (ARG values in the Dockerfile).
+  hidden buildArgs: Mapping<String, String>?
+
+  /// Labels on the built image.
+  hidden labels: Mapping<String, String>?
+
+  /// The build stage to build, for a multi-stage Dockerfile.
+  hidden target: String?
+
+  /// The platform to build or pull, e.g. "linux/amd64" or "linux/arm64/v8".
+  hidden platform: String(matches(Regex(#"[^/]+/[^/]+(/[^/]+)?"#)))?
+
   properties = new {
     ["name"] = outer.name
     ["buildContext"] = buildContext
     ["dockerfile"] = dockerfile
     ["force"] = force
+    when (buildArgs != null) { ["buildArgs"] = buildArgs }
+    when (labels != null) { ["labels"] = labels }
+    when (target != null) { ["target"] = target }
+    when (platform != null) { ["platform"] = platform }
   }
 }

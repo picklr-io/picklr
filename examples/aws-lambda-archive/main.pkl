@@ -1,0 +1,42 @@
+// A Lambda function whose code is zipped by Picklr: editing the handler
+// rebuilds the archive, and the new checksum redeploys the function in place.
+amends "../../pkg/schemas/Config.pkl"
+
+import "../../pkg/schemas/archive/Archive.pkl"
+import "../../pkg/schemas/aws/IAM.pkl"
+import "../../pkg/schemas/aws/Lambda.pkl"
+
+resources {
+  new Archive.File {
+    name = "handler"
+    outputPath = "build/handler.zip"
+    sources {
+      ["index.py"] = """
+        def handler(event, context):
+            return {"statusCode": 200, "body": "hello"}
+        """
+    }
+  }
+}
+
+aws {
+  region = "us-east-1"
+
+  roles {
+    new IAM.Role {
+      name = "picklr-example-archive-fn"
+      assumeRolePolicy = #"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}"#
+    }
+  }
+  functions {
+    new Lambda.Function {
+      name = "hello"
+      functionName = "picklr-example-archive-hello"
+      runtime = "python3.12"
+      handler = "index.handler"
+      role = "ptr://aws:IAM.Role/picklr-example-archive-fn/arn"
+      code = "ptr://archive_file/handler/output_path"
+      codeSha256 = "ptr://archive_file/handler/output_base64sha256"
+    }
+  }
+}

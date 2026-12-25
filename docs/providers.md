@@ -1488,6 +1488,60 @@ signs `certRequestPem` with a certificate authority's `caPrivateKeyPem` and
 validity, uses and early renewal settings of a self-signed certificate.
 `examples/tls-local-ca` builds a development CA and a server certificate.
 
+## Archive Provider
+
+The archive provider builds zip files on the machine Picklr runs on, most
+often a Lambda function's code. It needs no settings.
+
+### archive_file
+
+`picklr:/archive/Archive.pkl`'s `File` writes a zip to `outputPath` from
+inline `sources` (archive path to text), `files` (archive path to a file
+path; executable files keep their executable bit) and a `sourceDir` (files
+added under their paths relative to it, minus `excludes` glob patterns; a
+pattern without a slash also matches any file or directory of that name,
+such as `node_modules`). Entries are written in name order with a fixed
+timestamp, so the same files always give the same bytes. Attributes:
+`output_path`, `output_sha256`, `output_base64sha256`, `output_md5`,
+`output_size`, `sources_hash` and `entries`.
+
+Every plan reads the sources again: when they hash differently from what
+state records, the archive is replaced, and the plan marks the source
+attributes as forcing it. A changed setting or `triggers` entry replaces it
+too, and an archive deleted or edited outside Picklr is written again after
+a refresh. Destroy removes the file.
+
+A Lambda function or layer built from it references the path as `code` and
+the checksum as `codeSha256`, so editing a source redeploys the code in
+place (`examples/aws-lambda-archive`):
+
+```pkl
+import "picklr:/archive/Archive.pkl"
+
+resources {
+  new Archive.File {
+    name = "handler"
+    outputPath = "build/handler.zip"
+    sourceDir = "src"
+    excludes { "*.md"; "tests" }
+  }
+}
+
+aws {
+  functions {
+    new Lambda.Function {
+      name = "hello"
+      functionName = "hello"
+      runtime = "python3.12"
+      handler = "index.handler"
+      role = "ptr://aws:IAM.Role/hello/arn"
+      code = "ptr://archive_file/handler/output_path"
+      codeSha256 = "ptr://archive_file/handler/output_base64sha256"
+    }
+  }
+}
+```
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

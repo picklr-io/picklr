@@ -1,0 +1,51 @@
+module picklr.archive.Archive
+
+import "../Resource.pkl" as Core
+
+/// A zip file built on the machine Picklr runs on, e.g. a Lambda function's
+/// code. Entries are written in name order with a fixed timestamp, so the
+/// same files always give the same bytes.
+///
+/// Every plan reads the files again: when they hash differently from what
+/// state records, the archive is replaced. A changed setting replaces it
+/// too, and an archive deleted or edited outside Picklr is written again on
+/// the next apply after a refresh.
+///
+/// Attributes: `output_path`, `output_sha256`, `output_base64sha256` (the form
+/// Lambda reports as a function's CodeSha256; give it to `codeSha256`), `output_md5`, `output_size`,
+/// `sources_hash` and `entries`.
+class File extends Core.Resource {
+  provider = "archive"
+  resourceType = "archive_file"
+
+  /// Where to write the zip, relative to the directory Picklr runs in.
+  /// Missing directories are created.
+  outputPath: String(!isEmpty)
+
+  /// Entries written from text: archive path to content.
+  sources: Mapping<String, String>?
+
+  /// Entries copied from files: archive path to file path. Executable files
+  /// keep their executable bit.
+  files: Mapping<String, String>?
+
+  /// A directory whose files are added under their paths relative to it.
+  sourceDir: String?
+
+  /// Glob patterns for `sourceDir` paths to leave out. A pattern without a
+  /// slash also matches any file or directory of that name, e.g. `*.test`
+  /// or `node_modules`.
+  excludes: Listing<String>?
+
+  /// Arbitrary values whose change rebuilds the archive.
+  triggers: Mapping<String, String>?
+
+  properties = new {
+    ["outputPath"] = outputPath
+    when (sources != null) { ["sources"] = sources }
+    when (files != null) { ["files"] = files }
+    when (sourceDir != null) { ["sourceDir"] = sourceDir }
+    when (excludes != null) { ["excludes"] = excludes }
+    when (triggers != null) { ["triggers"] = triggers }
+  }
+}

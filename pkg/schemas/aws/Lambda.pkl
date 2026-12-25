@@ -25,6 +25,11 @@ class Function extends Resource.Resource {
   /// and edits to that file are not detected.
   code: (String|base.Resource)?
 
+  /// Identifies the code's contents when `code` is a string, so a change
+  /// redeploys it: e.g. `"ptr://archive_file/fn/output_base64sha256"` for code
+  /// built by an archive_file (with `code = "ptr://archive_file/fn/output_path"`).
+  codeSha256: String?
+
   /// A description of the function.
   description: String?
 
@@ -52,7 +57,7 @@ class Function extends Resource.Resource {
     ["handler"] = handler
     ["role"] = role
     ["code"] = if (code is base.Resource) code.uri else code
-    ["code_sha256"] = if (code is base.Resource) code.sha256 else null
+    ["code_sha256"] = if (code is base.Resource) code.sha256 else codeSha256
     ["description"] = description
     ["memory_size"] = memorySize
     ["timeout"] = timeoutSeconds
@@ -76,6 +81,11 @@ class Layer extends Resource.Resource {
   /// a content change publishes a new layer) or a path relative to the working
   /// directory.
   code: String|base.Resource
+
+  /// Identifies the code's contents when `code` is a string, so a change
+  /// redeploys it: e.g. `"ptr://archive_file/fn/output_base64sha256"` for code
+  /// built by an archive_file (with `code = "ptr://archive_file/fn/output_path"`).
+  codeSha256: String?
   
   /// A list of compatible runtimes.
   compatibleRuntimes: Listing<String>?
@@ -84,7 +94,7 @@ class Layer extends Resource.Resource {
     ["name"] = name
     ["description"] = description
     ["code"] = if (code is base.Resource) code.uri else code
-    ["code_sha256"] = if (code is base.Resource) code.sha256 else null
+    ["code_sha256"] = if (code is base.Resource) code.sha256 else codeSha256
     ["compatible_runtimes"] = compatibleRuntimes
   }
 }

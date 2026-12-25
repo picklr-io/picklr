@@ -49,6 +49,8 @@ func (p *Provider) Plan(ctx context.Context, req *pb.PlanRequest) (*pb.PlanRespo
 var generators = map[string]func([]byte) (any, error){
 	"random_string":   generateString,
 	"random_password": generateString,
+	"random_id":       generateID,
+	"random_integer":  generateInteger,
 }
 
 func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {

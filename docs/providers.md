@@ -589,6 +589,31 @@ Refresh compares the configured ranges with the live network: a missing
 subnet, or a different gateway or range where one is configured, is drift and
 the next plan replaces the network. A gateway the daemon picked isn't.
 
+### Published ports
+
+`ports` maps a host port to a container port over TCP on every interface.
+`publish` adds a protocol (`tcp`, `udp` or `sctp`), a host address, and a host
+port the daemon picks when `hostPort` is left out:
+
+```pkl
+docker {
+  containers {
+    ["dns"] {
+      image = "coredns/coredns"
+      publish {
+        new { containerPort = 53; protocol = "udp"; hostIp = "127.0.0.1"; hostPort = 5353 }
+        new { containerPort = 8080 } // a free host port
+      }
+    }
+  }
+}
+```
+
+State records the host port each published port was bound to as
+`published_ports["<containerPort>/<protocol>"]`, so another resource can use
+`ptr://docker_container/dns/published_ports["8080/tcp"]`. Refresh treats a
+missing binding, or one on another host address or port, as drift.
+
 ### Docker data sources
 
 `picklr:/docker/Data.pkl` looks up objects that already exist:

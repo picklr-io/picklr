@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
 )
 
 // liveContainer returns a container's live values for the attributes its
@@ -37,10 +38,13 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		ports := map[string]int{}
 		for port, bindings := range hc.PortBindings {
 			for _, b := range bindings {
-				ports[b.HostPort] = int(port.Num())
+				if port.Proto() == network.TCP && b.HostPort != "" {
+					ports[b.HostPort] = int(port.Num())
+				}
 			}
 		}
 		live["ports"] = ports
+		live["publish"] = livePublish(hc.PortBindings)
 	}
 	return live
 }
@@ -74,8 +78,12 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 			continue
 		}
 		switch k {
-		case "env", "labels":
+		case "env", "labels", "ports":
+			// A port published by publish is a binding too, so ports
+			// compares only its own host ports.
 			inputs[k] = subset(recorded, v)
+		case "publish":
+			inputs[k] = matchPublish(recorded, v)
 		case "ipam":
 			inputs[k] = matchIPAM(recorded, v)
 		default:
@@ -94,10 +102,17 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 // live is left out, which shows as drift.
 func subset(recorded, live any) map[string]any {
 	rec, _ := recorded.(map[string]any)
-	var lv map[string]string
+	lv := map[string]any{}
 	switch m := live.(type) {
 	case map[string]string:
-		lv = m
+		for k, v := range m {
+			lv[k] = v
+		}
+	case map[string]int:
+		// Numbers compare as JSON decodes the recorded ones.
+		for k, v := range m {
+			lv[k] = float64(v)
+		}
 	}
 	out := map[string]any{}
 	for k := range rec {

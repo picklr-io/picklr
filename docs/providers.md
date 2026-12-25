@@ -696,6 +696,26 @@ docker {
 Refresh treats a missing mount, or one with another source, read-only flag
 or size, as drift.
 
+### Ulimits and shared memory
+
+`ulimits` sets resource limits by name (`hard` defaults to `soft`), and
+`shmSize` the size of `/dev/shm` (Docker's default is 64 MiB):
+
+```pkl
+docker {
+  containers {
+    ["db"] {
+      image = "postgres:17"
+      ulimits { ["nofile"] { soft = 65536 } }
+      shmSize = 256.mib
+    }
+  }
+}
+```
+
+Refresh treats a changed or missing limit, or another shared memory size, as
+drift.
+
 ### Container security
 
 `capDrop` and `capAdd` take Linux capability names (with or without the

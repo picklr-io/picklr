@@ -32,3 +32,35 @@ class Static extends Value {
     when (rfc3339 != null) { ["rfc3339"] = rfc3339 }
   }
 }
+
+/// A timestamp replaced once its rotation period has passed: the next plan
+/// after the rotation time replaces it. Reference it from another
+/// resource's `triggers`, or name it in `lifecycle.replaceTriggeredBy`, to
+/// rotate that resource on a schedule, e.g. a `RandomPassword`.
+///
+/// Give at least one of `rotationDays`, `rotationHours` and
+/// `rotationMinutes` (added together), or `rotationRfc3339`. Changing them
+/// moves the rotation time without replacing the resource.
+///
+/// Attributes: those of `Static`, and `rotation_rfc3339`.
+class Rotating extends Value {
+  resourceType = "time_rotating"
+
+  /// The time to rotate from instead of the time of creation, as RFC 3339.
+  rfc3339: String?
+
+  rotationDays: UInt(this > 0)?
+  rotationHours: UInt(this > 0)?
+  rotationMinutes: UInt(this > 0)?
+
+  /// A fixed rotation time, as RFC 3339, instead of a period.
+  rotationRfc3339: String(rotationDays == null && rotationHours == null && rotationMinutes == null)?
+
+  hidden settings = new {
+    when (rfc3339 != null) { ["rfc3339"] = rfc3339 }
+    when (rotationDays != null) { ["rotationDays"] = rotationDays }
+    when (rotationHours != null) { ["rotationHours"] = rotationHours }
+    when (rotationMinutes != null) { ["rotationMinutes"] = rotationMinutes }
+    when (rotationRfc3339 != null) { ["rotationRfc3339"] = rotationRfc3339 }
+  }
+}

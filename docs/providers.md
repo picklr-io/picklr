@@ -1369,6 +1369,29 @@ resources {
 }
 ```
 
+### time_rotating
+
+`Rotating` records a time like `Static` and when it rotates, as
+`rotation_rfc3339`: `rotationDays`, `rotationHours` and `rotationMinutes`
+added together after the recorded time, or a fixed `rotationRfc3339`. The
+first plan after that time replaces it, even though its configuration
+hasn't changed. Changing the rotation settings moves the rotation time in
+place. Name it in another resource's `lifecycle.replaceTriggeredBy` to
+rotate that resource on a schedule:
+
+```pkl
+resources {
+  new Time.Rotating { name = "quarterly"; rotationDays = 90 }
+  new Random.RandomPassword {
+    name = "db"
+    lifecycle { replaceTriggeredBy { "time_rotating.quarterly" } }
+  }
+}
+```
+
+Rotation happens when Picklr plans, so run plans on a schedule (e.g. in CI)
+for it to happen on time.
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

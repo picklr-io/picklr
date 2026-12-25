@@ -55,6 +55,8 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["mounts"] = liveMounts(hc.Mounts)
 		live["ulimits"] = liveUlimits(hc.Ulimits)
 		live["shmSize"] = hc.ShmSize
+		live["sysctls"] = hc.Sysctls
+		live["devices"] = liveDevices(hc.Devices)
 		dns := []string{}
 		for _, a := range hc.DNS {
 			dns = append(dns, a.String())
@@ -107,7 +109,7 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 			continue
 		}
 		switch k {
-		case "env", "labels", "ports", "driverOpts", "extraHosts", "ulimits":
+		case "env", "labels", "ports", "driverOpts", "extraHosts", "ulimits", "sysctls":
 			// A port published by publish is a binding too, so ports
 			// compares only its own host ports.
 			inputs[k] = subset(recorded, v)
@@ -117,6 +119,8 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 			inputs[k] = containsAll(recorded, v)
 		case "dns":
 			inputs[k] = matchAddresses(recorded, v)
+		case "devices":
+			inputs[k] = matchDevices(recorded, v)
 		case "mounts":
 			inputs[k] = matchMounts(recorded, v)
 		case "capAdd", "capDrop":

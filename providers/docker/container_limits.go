@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"fmt"
 	"sort"
 
 	"github.com/moby/moby/api/types/container"
@@ -36,4 +37,58 @@ func liveUlimits(limits []*container.Ulimit) map[string]any {
 		}
 	}
 	return out
+}
+
+// DeviceConfig is one host device (Container.pkl Device).
+type DeviceConfig struct {
+	HostPath      string `json:"hostPath"`
+	ContainerPath string `json:"containerPath"`
+	Permissions   string `json:"permissions"`
+}
+
+// containerDevices converts the configured devices.
+func containerDevices(devices []DeviceConfig) []container.DeviceMapping {
+	var out []container.DeviceMapping
+	for _, d := range devices {
+		out = append(out, container.DeviceMapping{
+			PathOnHost:        d.HostPath,
+			PathInContainer:   d.ContainerPath,
+			CgroupPermissions: d.Permissions,
+		})
+	}
+	return out
+}
+
+// liveDevices returns a container's devices in the shape devices records
+// them.
+func liveDevices(devices []container.DeviceMapping) []any {
+	out := []any{}
+	for _, d := range devices {
+		out = append(out, map[string]any{
+			"hostPath":      d.PathOnHost,
+			"containerPath": d.PathInContainer,
+			"permissions":   d.CgroupPermissions,
+		})
+	}
+	return out
+}
+
+// matchDevices returns the recorded devices when each is live with the same
+// paths and permissions, otherwise the live ones, which show as drift.
+func matchDevices(recorded, live any) any {
+	rec, _ := recorded.([]any)
+	liveList, _ := live.([]any)
+	for _, r := range rec {
+		found := false
+		for _, l := range liveList {
+			if fmt.Sprint(r) == fmt.Sprint(l) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return liveList
+		}
+	}
+	return recorded
 }

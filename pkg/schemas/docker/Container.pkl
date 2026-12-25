@@ -55,6 +55,12 @@ class Container extends Core.Resource {
   /// The size of /dev/shm (Docker's default is 64 MiB).
   hidden shmSize: DataSize?
 
+  /// Host devices to give the container.
+  hidden devices: Listing<Device>?
+
+  /// Namespaced kernel parameters, e.g. ["net.core.somaxconn"] = "1024".
+  hidden sysctls: Mapping<String, String>?
+
   /// Linux capabilities to add, e.g. "NET_ADMIN" (or "ALL").
   hidden capAdd: Listing<String>?
 
@@ -169,6 +175,18 @@ class Container extends Core.Resource {
       }
     }
     when (shmSize != null) { ["shmSize"] = shmSize.toUnit("b").value.toInt() }
+    when (devices != null) {
+      ["devices"] = new Listing {
+        for (d in devices) {
+          new Mapping {
+            ["hostPath"] = d.hostPath
+            ["containerPath"] = d.containerPath ?? d.hostPath
+            ["permissions"] = d.permissions
+          }
+        }
+      }
+    }
+    when (sysctls != null) { ["sysctls"] = sysctls }
     when (capAdd != null) { ["capAdd"] = capAdd }
     when (capDrop != null) { ["capDrop"] = capDrop }
     when (privileged) { ["privileged"] = true }
@@ -273,4 +291,16 @@ class Ulimit {
 
   /// Defaults to the soft limit.
   hard: Int(this >= soft) = soft
+}
+
+/// A host device given to a container.
+class Device {
+  /// The device on the host, e.g. "/dev/fuse".
+  hostPath: String(startsWith("/dev/"))
+
+  /// Where it appears in the container; the host path when unset.
+  containerPath: String(startsWith("/"))?
+
+  /// Cgroup permissions: some of r (read), w (write) and m (mknod).
+  permissions: String(matches(Regex("[rwm]{1,3}"))) = "rwm"
 }

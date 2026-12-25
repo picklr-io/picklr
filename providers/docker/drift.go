@@ -46,6 +46,11 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["ports"] = ports
 		live["publish"] = livePublish(hc.PortBindings)
 	}
+	if ns := c.NetworkSettings; ns != nil {
+		names, aliases := liveNetworks(ns.Networks)
+		live["networks"] = names
+		live["networkAliases"] = aliases
+	}
 	return live
 }
 
@@ -74,16 +79,20 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 			continue
 		}
 		recorded, ok := inputs[k]
-		if !ok || recorded == nil || recorded == "" {
+		if !ok || recorded == nil || recorded == "" || hasReference(recorded) {
+			// Recorded inputs keep ptr:// references unresolved, so they
+			// can't be compared with live values.
 			continue
 		}
 		switch k {
-		case "env", "labels", "ports":
+		case "env", "labels", "ports", "driverOpts":
 			// A port published by publish is a binding too, so ports
 			// compares only its own host ports.
 			inputs[k] = subset(recorded, v)
 		case "publish":
 			inputs[k] = matchPublish(recorded, v)
+		case "networks", "networkAliases":
+			inputs[k] = containsAll(recorded, v)
 		case "ipam":
 			inputs[k] = matchIPAM(recorded, v)
 		default:
@@ -121,4 +130,10 @@ func subset(recorded, live any) map[string]any {
 		}
 	}
 	return out
+}
+
+// hasReference reports whether a recorded value holds a ptr:// reference.
+func hasReference(v any) bool {
+	b, err := json.Marshal(v)
+	return err == nil && strings.Contains(string(b), "ptr://")
 }

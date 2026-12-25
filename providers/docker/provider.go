@@ -228,7 +228,11 @@ func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadRespo
 				if err != nil {
 					return nil, err
 				}
-				return map[string]any{"driver": res.Volume.Driver}, nil
+				return map[string]any{
+					"driver":     res.Volume.Driver,
+					"driverOpts": res.Volume.Options,
+					"labels":     res.Volume.Labels,
+				}, nil
 			}
 		}
 	case "docker_image":
@@ -557,12 +561,17 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	}
 
 	resp, err := p.client.ContainerCreate(ctx, client.ContainerCreateOptions{
-		Config:     config,
-		HostConfig: hostConfig,
-		Name:       desired.Name,
+		Config:           config,
+		HostConfig:       hostConfig,
+		NetworkingConfig: firstNetwork(desired.Networks, desired.Aliases),
+		Name:             desired.Name,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create container: %w", err)
+	}
+	if err := p.connectNetworks(ctx, resp.ID, desired.Networks, desired.Aliases); err != nil {
+		p.removeFailed(resp.ID)
+		return nil, fmt.Errorf("container %s: %w", desired.Name, err)
 	}
 
 	if _, err := p.client.ContainerStart(ctx, resp.ID, client.ContainerStartOptions{}); err != nil {
@@ -677,8 +686,10 @@ func (p *Provider) applyVolume(ctx context.Context, req *pb.ApplyRequest) (*pb.A
 	}
 
 	vol, err := p.client.VolumeCreate(ctx, client.VolumeCreateOptions{
-		Name:   desired.Name,
-		Driver: desired.Driver,
+		Name:       desired.Name,
+		Driver:     desired.Driver,
+		DriverOpts: desired.DriverOpts,
+		Labels:     desired.Labels,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create volume: %w", err)
@@ -709,6 +720,7 @@ type ContainerConfig struct {
 	Publish     []PublishConfig    `json:"publish"`
 	Env         map[string]string  `json:"env"`
 	Networks    []string           `json:"networks"`
+	Aliases     []string           `json:"networkAliases"`
 	Volumes     []string           `json:"volumes"`
 	Labels      map[string]string  `json:"labels"`
 	WorkingDir  string             `json:"workingDir"`
@@ -777,8 +789,10 @@ type NetworkState struct {
 }
 
 type VolumeConfig struct {
-	Name   string `json:"name"`
-	Driver string `json:"driver"`
+	Name       string            `json:"name"`
+	Driver     string            `json:"driver"`
+	DriverOpts map[string]string `json:"driverOpts"`
+	Labels     map[string]string `json:"labels"`
 }
 
 type VolumeState struct {

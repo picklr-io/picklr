@@ -24,8 +24,11 @@ class Container extends Core.Resource {
   /// Environment variables.
   hidden env: Mapping<String, String>?
 
-  /// Networks to attract to
+  /// Networks to attach to.
   hidden networks: Listing<String>?
+
+  /// Extra DNS names for the container on each of its networks.
+  hidden networkAliases: Listing<String>?
 
   /// Labels to add to the container.
   hidden labels: Mapping<String, String>?
@@ -88,6 +91,7 @@ class Container extends Core.Resource {
     }
     ["env"] = env
     ["networks"] = networks
+    when (networkAliases != null) { ["networkAliases"] = networkAliases }
     ["volumes"] = volumes
 
     ["labels"] = labels

@@ -97,6 +97,17 @@ class Container extends Core.Resource {
   /// CPU limit in cores, e.g. `0.5`. Changes in place.
   hidden cpus: Number(this > 0)?
 
+  /// Memory soft limit, which the kernel reclaims down to under memory
+  /// pressure. Changes in place.
+  hidden memoryReservation: DataSize?
+
+  /// Memory plus swap limit, or "unlimited" (Docker's default is twice
+  /// `memory`). Needs `memory`. Changes in place.
+  hidden memorySwap: (DataSize|"unlimited")?
+
+  /// The most processes the container may run. Changes in place.
+  hidden pidsLimit: Int(this > 0)?
+
   /// Wait during apply until the healthcheck reports healthy (or, without a
   /// healthcheck, until the container runs); the apply fails, and the
   /// container is removed, if it turns unhealthy, exits or takes longer than
@@ -171,6 +182,11 @@ class Container extends Core.Resource {
     ["restart"] = restart
     ["memory"] = memory?.toUnit("b")?.value?.toInt()
     ["cpus"] = cpus
+    when (memoryReservation != null) { ["memoryReservation"] = memoryReservation.toUnit("b").value.toInt() }
+    when (memorySwap != null) {
+      ["memorySwap"] = if (memorySwap is DataSize) memorySwap.toUnit("b").value.toInt() else -1
+    }
+    when (pidsLimit != null) { ["pidsLimit"] = pidsLimit }
     ["healthcheck"] = healthcheck?.toMap()
     ["logging"] = logging?.toMap()
     ["secrets"] = if (secrets != null) new Listing { for (s in secrets) { s.toMap() } } else null

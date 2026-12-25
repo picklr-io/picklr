@@ -37,6 +37,11 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["restart"] = string(hc.RestartPolicy.Name)
 		live["memory"] = hc.Memory
 		live["cpus"] = float64(hc.NanoCPUs) / 1e9
+		live["memoryReservation"] = hc.MemoryReservation
+		live["memorySwap"] = hc.MemorySwap
+		if hc.PidsLimit != nil {
+			live["pidsLimit"] = *hc.PidsLimit
+		}
 		ports := map[string]int{}
 		for port, bindings := range hc.PortBindings {
 			for _, b := range bindings {

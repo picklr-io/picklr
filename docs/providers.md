@@ -696,6 +696,15 @@ docker {
 Refresh treats a missing mount, or one with another source, read-only flag
 or size, as drift.
 
+### More resource limits
+
+Besides `memory` and `cpus`, `memoryReservation` (a soft limit the kernel
+reclaims down to under memory pressure), `memorySwap` (memory plus swap, or
+`"unlimited"`; twice `memory` by default) and `pidsLimit` change in place,
+without recreating the container. Removing one replaces the container, since
+Docker can't lift a limit from a running one. Refresh treats a limit changed
+outside Picklr as drift, and apply restores it in place.
+
 ### Ulimits and shared memory
 
 `ulimits` sets resource limits by name (`hard` defaults to `soft`), and

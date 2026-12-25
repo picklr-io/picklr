@@ -745,6 +745,9 @@ type ContainerConfig struct {
 	Restart     string                  `json:"restart"`
 	Memory      *int64                  `json:"memory"`
 	CPUs        *float64                `json:"cpus"`
+	MemoryRes   *int64                  `json:"memoryReservation"`
+	MemorySwap  *int64                  `json:"memorySwap"`
+	PidsLimit   *int64                  `json:"pidsLimit"`
 	Healthcheck *HealthcheckConfig      `json:"healthcheck"`
 	Logging     *LoggingConfig          `json:"logging"`
 	Secrets     []SecretConfig          `json:"secrets"`
@@ -855,7 +858,7 @@ type ImageState struct {
 
 // containerInPlace lists the container attributes that change without
 // recreating the container.
-var containerInPlace = map[string]bool{"restart": true, "memory": true, "cpus": true, "wait": true, "waitTimeout": true, "mustRun": true}
+var containerInPlace = map[string]bool{"restart": true, "memory": true, "cpus": true, "memoryReservation": true, "memorySwap": true, "pidsLimit": true, "wait": true, "waitTimeout": true, "mustRun": true}
 
 // imageInPlace lists the image attributes that change without rebuilding or
 // pulling the image: only what destroy does with it.
@@ -873,6 +876,13 @@ func containerResources(c ContainerConfig) container.Resources {
 	if c.CPUs != nil {
 		r.NanoCPUs = int64(*c.CPUs * 1e9)
 	}
+	if c.MemorySwap != nil {
+		r.MemorySwap = *c.MemorySwap
+	}
+	if c.MemoryRes != nil {
+		r.MemoryReservation = *c.MemoryRes
+	}
+	r.PidsLimit = c.PidsLimit
 	return r
 }
 
@@ -889,6 +899,15 @@ func removedLimits(priorJSON, desiredJSON []byte) []string {
 	}
 	if prior.CPUs != nil && desired.CPUs == nil {
 		out = append(out, "cpus")
+	}
+	if prior.MemoryRes != nil && desired.MemoryRes == nil {
+		out = append(out, "memoryReservation")
+	}
+	if prior.MemorySwap != nil && desired.MemorySwap == nil {
+		out = append(out, "memorySwap")
+	}
+	if prior.PidsLimit != nil && desired.PidsLimit == nil {
+		out = append(out, "pidsLimit")
 	}
 	return out
 }

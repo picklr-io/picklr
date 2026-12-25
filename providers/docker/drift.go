@@ -19,6 +19,8 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["command"] = []string(cfg.Cmd)
 		live["workingDir"] = cfg.WorkingDir
 		live["user"] = cfg.User
+		live["entrypoint"] = []string(cfg.Entrypoint)
+		live["hostname"] = cfg.Hostname
 		env := map[string]string{}
 		for _, kv := range cfg.Env {
 			if k, v, ok := strings.Cut(kv, "="); ok {
@@ -46,6 +48,13 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["ports"] = ports
 		live["publish"] = livePublish(hc.PortBindings)
 		live["mounts"] = liveMounts(hc.Mounts)
+		dns := []string{}
+		for _, a := range hc.DNS {
+			dns = append(dns, a.String())
+		}
+		live["dns"] = dns
+		live["dnsSearch"] = hc.DNSSearch
+		live["extraHosts"] = liveExtraHosts(hc.ExtraHosts)
 		live["capAdd"] = []string(hc.CapAdd)
 		live["capDrop"] = []string(hc.CapDrop)
 		live["privileged"] = hc.Privileged
@@ -91,14 +100,16 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 			continue
 		}
 		switch k {
-		case "env", "labels", "ports", "driverOpts":
+		case "env", "labels", "ports", "driverOpts", "extraHosts":
 			// A port published by publish is a binding too, so ports
 			// compares only its own host ports.
 			inputs[k] = subset(recorded, v)
 		case "publish":
 			inputs[k] = matchPublish(recorded, v)
-		case "networks", "networkAliases", "securityOpt":
+		case "networks", "networkAliases", "securityOpt", "dnsSearch":
 			inputs[k] = containsAll(recorded, v)
+		case "dns":
+			inputs[k] = matchAddresses(recorded, v)
 		case "mounts":
 			inputs[k] = matchMounts(recorded, v)
 		case "capAdd", "capDrop":

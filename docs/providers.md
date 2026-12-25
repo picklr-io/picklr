@@ -1580,6 +1580,37 @@ resources {
 }
 ```
 
+## External Provider
+
+The external provider runs a program while planning to look something up,
+through its `external_data` data source (`picklr:/external/External.pkl`'s
+`Program`, added to `data`). It needs no settings.
+
+`program` is the command and its arguments (looked up on PATH, or a path
+relative to `workingDir`). It gets `query` as a JSON object on stdin and
+must print a JSON object whose values are all strings, recorded as the
+`result` attribute; reference a value as `result.<key>`. A non-zero exit
+fails the plan with the program's stderr, and so does output that isn't a
+flat object of strings; `timeoutSeconds` (default 60) limits the run. Every
+plan runs the program again, so it should only read.
+
+```pkl
+import "picklr:/external/External.pkl"
+
+local ami = new External.Program {
+  name = "ami"
+  program { "python3"; "scripts/latest_ami.py" }
+  query { ["family"] = "web" }
+}
+data { ami }
+
+aws {
+  instances {
+    new EC2.Instance { name = "web"; ami = ami.output("result.id"); instanceType = "t3.micro" }
+  }
+}
+```
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

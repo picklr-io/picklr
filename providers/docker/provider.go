@@ -611,11 +611,11 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		OpenStdin:    desired.StdinOpen,
 	}
 
-	if desired.Healthcheck != nil {
-		test := desired.Healthcheck.Test
-		if len(test) == 0 {
-			test = []string{"NONE"}
-		}
+	if hc := desired.Healthcheck; hc != nil && (hc.Disable || len(hc.Test) == 0) {
+		// Test NONE turns off the image's healthcheck.
+		config.Healthcheck = &container.HealthConfig{Test: []string{"NONE"}}
+	} else if hc != nil {
+		test := hc.Test
 
 		interval, _ := time.ParseDuration(desired.Healthcheck.Interval)
 		timeout, _ := time.ParseDuration(desired.Healthcheck.Timeout)
@@ -852,6 +852,7 @@ type HealthcheckConfig struct {
 	StartPeriod   string   `json:"startPeriod"`
 	Retries       int      `json:"retries"`
 	StartInterval string   `json:"startInterval"`
+	Disable       bool     `json:"disable"`
 }
 
 type LoggingConfig struct {

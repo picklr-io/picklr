@@ -117,7 +117,7 @@ class Container extends Core.Resource {
   hidden restart: String = "no"
 
   /// Healthcheck configuration.
-  hidden healthcheck: Healthcheck?
+  hidden healthcheck: Healthcheck(disable || test != null)?
 
   /// Logging configuration.
   hidden logging: Logging?
@@ -307,7 +307,12 @@ class Container extends Core.Resource {
 
 class Healthcheck {
   /// The test command (e.g., ["CMD", "curl", "-f", "http://localhost/"]).
-  test: Listing<String>
+  /// Required unless `disable` is set.
+  test: Listing<String>(!isEmpty)?
+
+  /// Turn off the healthcheck the image defines (Docker's test NONE). The
+  /// other settings are ignored.
+  disable: Boolean = false
 
   /// Interval between healthchecks (e.g., "30s").
   interval: String = "30s"
@@ -325,7 +330,7 @@ class Healthcheck {
   /// 25 or later). Unset uses `interval`.
   startInterval: String?
 
-  function toProperties(): Mapping<String, Any> = new {
+  function toProperties(): Mapping<String, Any> = if (disable) new { ["disable"] = true } else new {
     ["test"] = test
     ["interval"] = interval
     ["timeout"] = timeout

@@ -31,3 +31,13 @@ func TestMergeLive_Healthcheck(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"healthcheck":null}`, string(out), "a removed healthcheck is drift")
 }
+
+func TestHealthcheckDisabled(t *testing.T) {
+	assert.Equal(t, map[string]any{"disable": true}, liveHealthcheck(&container.HealthConfig{Test: []string{"NONE"}}))
+
+	rec := map[string]any{"disable": true}
+	assert.Equal(t, rec, matchHealthcheck(rec, map[string]any{"disable": true}))
+	live := map[string]any{"test": []any{"CMD", "true"}, "interval": "30s", "timeout": "30s", "startPeriod": "0s", "retries": 3}
+	assert.Equal(t, live, matchHealthcheck(rec, live), "the image's check is back")
+	assert.Equal(t, rec, matchHealthcheck(live, rec), "a check turned off outside Picklr")
+}

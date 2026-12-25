@@ -358,8 +358,7 @@ func (p *Project) healthcheck(svc string, m map[string]any) Object {
 		return nil
 	}
 	if isTrue(m["disable"]) {
-		p.warn("services.%s.healthcheck.disable (the image's health check stays)", svc)
-		return nil
+		return Object{{"disable", true}}
 	}
 	var test Listing
 	switch t := m["test"].(type) {
@@ -373,8 +372,7 @@ func (p *Project) healthcheck(svc string, m map[string]any) Object {
 		return nil
 	}
 	if test[0] == "NONE" {
-		p.warn("services.%s.healthcheck test NONE (the image's health check stays)", svc)
-		return nil
+		return Object{{"disable", true}}
 	}
 	obj := Object{{"test", test}}
 	for _, kv := range [][2]string{

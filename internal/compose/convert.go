@@ -43,6 +43,8 @@ type Project struct {
 	externalVols map[string]bool
 	containers   map[string]string   // service -> (first) container name
 	replicas     map[string][]string // service -> every container name
+	waitHealthy  map[string]bool     // services a dependent waits on (service_healthy)
+	runsOnce     map[string]bool     // services a dependent waits to complete
 	lookup       func(string) (string, bool)
 	dir          string
 	secrets      map[string]string // top-level secret -> file
@@ -161,6 +163,8 @@ func convertDoc(doc map[string]any, src docSource) (*Project, error) {
 		lookup:       src.lookup,
 		dir:          src.dir,
 		replicas:     map[string][]string{},
+		waitHealthy:  map[string]bool{},
+		runsOnce:     map[string]bool{},
 		secrets:      map[string]string{},
 		configs:      map[string]string{},
 	}
@@ -192,6 +196,7 @@ func convertDoc(doc map[string]any, src docSource) (*Project, error) {
 		p.containers[svc] = names[0]
 		p.replicas[svc] = names
 	}
+	p.dependencyConditions(services)
 	p.convertSecrets(asMap(doc["secrets"]))
 	p.convertConfigs(asMap(doc["configs"]))
 	p.convertNetworks(asMap(doc["networks"]))
@@ -441,6 +446,12 @@ func (p *Project) convertService(svc string, m map[string]any) {
 	if len(deps) > 0 {
 		set("dependsOn", deps)
 	}
+	if p.waitHealthy[svc] {
+		set("wait", true)
+	}
+	if p.runsOnce[svc] {
+		set("mustRun", false)
+	}
 
 	body = append(body, p.convertSettings(svc, m, use)...)
 
@@ -512,6 +523,29 @@ func (p *Project) serviceNetworks(svc string, v any) (nets Listing, aliases List
 		}
 	}
 	return nets, aliases, ipv4
+}
+
+// dependencyConditions records the services that a dependent waits on:
+// with service_healthy, the service's containers get wait = true, so apply
+// creates dependents only once they are healthy; with
+// service_completed_successfully, they get mustRun = false, since they are
+// meant to exit, but Picklr doesn't wait for them to finish, which it says.
+func (p *Project) dependencyConditions(services map[string]any) {
+	for _, svc := range sortedKeys(services) {
+		deps, _ := asMap(services[svc])["depends_on"].(map[string]any)
+		for _, dep := range sortedKeys(deps) {
+			if _, ok := services[dep]; !ok {
+				continue
+			}
+			switch str(asMap(deps[dep])["condition"]) {
+			case "service_healthy":
+				p.waitHealthy[dep] = true
+			case "service_completed_successfully":
+				p.runsOnce[dep] = true
+				p.warn("services.%s waits for %s to complete; Picklr creates %s first but doesn't wait for it to exit", svc, dep, dep)
+			}
+		}
+	}
 }
 
 func dependsOn(v any) []string {

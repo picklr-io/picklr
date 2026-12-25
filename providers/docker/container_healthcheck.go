@@ -8,11 +8,15 @@ import (
 )
 
 // liveHealthcheck returns a container's healthcheck in the shape the
-// configuration records it, with durations as Go duration strings, or nil
-// when it has none of its own.
+// configuration records it, with durations as Go duration strings,
+// {"disable": true} when it turns off the image's (test NONE), or nil when it
+// has none of its own.
 func liveHealthcheck(hc *container.HealthConfig) map[string]any {
 	if hc == nil || len(hc.Test) == 0 {
 		return nil
+	}
+	if len(hc.Test) == 1 && hc.Test[0] == "NONE" {
+		return map[string]any{"disable": true}
 	}
 	out := map[string]any{
 		"test":        []any{},
@@ -39,6 +43,12 @@ func matchHealthcheck(recorded, live any) any {
 	rec, _ := recorded.(map[string]any)
 	lv, _ := live.(map[string]any)
 	if rec == nil || lv == nil {
+		return live
+	}
+	if rec["disable"] == true || lv["disable"] == true {
+		if rec["disable"] == lv["disable"] {
+			return recorded
+		}
 		return live
 	}
 	if !reflect.DeepEqual(rec["test"], lv["test"]) || toFloat(rec["retries"]) != toFloat(lv["retries"]) {

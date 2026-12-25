@@ -1477,6 +1477,17 @@ resources {
 }
 ```
 
+### tls_cert_request and tls_locally_signed_cert
+
+`CertRequest` makes a certificate signing request (`cert_request_pem`) from
+`privateKeyPem`, a `subject`, `dnsNames`, `ipAddresses` and `uris`, for a
+`LocallySignedCert` or an outside certificate authority. `LocallySignedCert`
+signs `certRequestPem` with a certificate authority's `caPrivateKeyPem` and
+`caCertPem` (which must be a CA certificate, e.g. a `SelfSignedCert` with
+`isCaCertificate`), taking the subject and names from the request and the
+validity, uses and early renewal settings of a self-signed certificate.
+`examples/tls-local-ca` builds a development CA and a server certificate.
+
 ## Null Provider
 
 The null provider is a testing/no-op provider. It doesn't manage any real infrastructure but follows the full provider lifecycle. Useful for:

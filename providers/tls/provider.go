@@ -64,6 +64,10 @@ func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyRe
 		state, err = applyPrivateKey(req.DesiredConfigJson)
 	case "tls_self_signed_cert":
 		state, err = p.applySelfSigned(req.DesiredConfigJson)
+	case "tls_cert_request":
+		state, err = applyCertRequest(req.DesiredConfigJson)
+	case "tls_locally_signed_cert":
+		state, err = p.applyLocallySigned(req.DesiredConfigJson)
 	default:
 		return nil, fmt.Errorf("unknown resource type: %s", req.Type)
 	}

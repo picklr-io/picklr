@@ -124,3 +124,56 @@ class SelfSignedCert extends Certificate {
     when (uris != null) { ["uris"] = uris }
   }
 }
+
+/// A certificate signing request (CSR), to be signed by a
+/// `LocallySignedCert` or an outside certificate authority.
+///
+/// Attribute: `cert_request_pem`.
+class CertRequest extends Value {
+  resourceType = "tls_cert_request"
+
+  /// The key the certificate will be for.
+  privateKeyPem: String(!isEmpty)
+
+  sensitiveProperties = new Listing { "privateKeyPem" }
+
+  subject: Subject?
+  dnsNames: Listing<String>?
+  ipAddresses: Listing<String>?
+  uris: Listing<String>?
+
+  hidden settings = new {
+    ["privateKeyPem"] = privateKeyPem
+    when (subject != null) { ["subject"] = subject.toMap() }
+    when (dnsNames != null) { ["dnsNames"] = dnsNames }
+    when (ipAddresses != null) { ["ipAddresses"] = ipAddresses }
+    when (uris != null) { ["uris"] = uris }
+  }
+}
+
+/// A certificate for a signing request, signed by a certificate authority
+/// whose key and certificate Picklr has, e.g. a `SelfSignedCert` with
+/// `isCaCertificate`. Its subject and names come from the request.
+///
+/// Attributes: `cert_pem`, `validity_start_time`, `validity_end_time`.
+class LocallySignedCert extends Certificate {
+  resourceType = "tls_locally_signed_cert"
+
+  /// The request to sign, e.g. "ptr://tls_cert_request/<name>/cert_request_pem".
+  certRequestPem: String(!isEmpty)
+
+  /// The certificate authority's key.
+  caPrivateKeyPem: String(!isEmpty)
+
+  /// The certificate authority's certificate.
+  caCertPem: String(!isEmpty)
+
+  sensitiveProperties = new Listing { "caPrivateKeyPem" }
+
+  hidden settings = new {
+    ...certSettings
+    ["certRequestPem"] = certRequestPem
+    ["caPrivateKeyPem"] = caPrivateKeyPem
+    ["caCertPem"] = caCertPem
+  }
+}

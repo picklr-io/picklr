@@ -1,0 +1,53 @@
+// A local certificate authority and a server certificate it signs, written
+// to files for a development server. Keep state encrypted: it holds the
+// keys.
+amends "../../pkg/schemas/Config.pkl"
+import "../../pkg/schemas/tls/Tls.pkl"
+import "../../pkg/schemas/local/File.pkl"
+
+resources {
+  new Tls.PrivateKey { name = "ca"; algorithm = "ECDSA"; ecdsaCurve = "P384" }
+  new Tls.SelfSignedCert {
+    name = "ca"
+    privateKeyPem = "ptr://tls_private_key/ca/private_key_pem"
+    subject { commonName = "Development CA"; organization = "Example" }
+    validityPeriodHours = 87600 // ten years
+    allowedUses { "cert_signing"; "crl_signing" }
+    isCaCertificate = true
+  }
+
+  new Tls.PrivateKey { name = "server"; algorithm = "ECDSA" }
+  new Tls.CertRequest {
+    name = "server"
+    privateKeyPem = "ptr://tls_private_key/server/private_key_pem"
+    subject { commonName = "localhost" }
+    dnsNames { "localhost" }
+    ipAddresses { "127.0.0.1" }
+  }
+  new Tls.LocallySignedCert {
+    name = "server"
+    certRequestPem = "ptr://tls_cert_request/server/cert_request_pem"
+    caPrivateKeyPem = "ptr://tls_private_key/ca/private_key_pem"
+    caCertPem = "ptr://tls_self_signed_cert/ca/cert_pem"
+    validityPeriodHours = 720
+    earlyRenewalHours = 168 // renewed by the first plan in its last week
+  }
+
+  new File.File {
+    name = "ca-cert"
+    path = "certs/ca.crt"
+    content = "ptr://tls_self_signed_cert/ca/cert_pem"
+  }
+  new File.File {
+    name = "server-cert"
+    path = "certs/server.crt"
+    content = "ptr://tls_locally_signed_cert/server/cert_pem"
+  }
+  new File.File {
+    name = "server-key"
+    path = "certs/server.key"
+    content = "ptr://tls_private_key/server/private_key_pem"
+    mode = 0o600
+    sensitiveProperties { "content" }
+  }
+}

@@ -489,6 +489,17 @@ docker {
 
 A container's `restart` policy and its `memory` and `cpus` limits change in place on the running container; removing a limit, or changing anything else, replaces the container.
 
+After starting a container, apply checks that its process is still running and fails with its exit code and last lines of output when it isn't, removing the container so the next apply can try again. Set `mustRun = false` for a container meant to run once and exit. With `wait = true` apply waits (up to `waitTimeout`, default 60 seconds) until the container's `healthcheck` reports healthy, or, without a healthcheck, until it runs, so resources that depend on it are created only once it works:
+
+```pkl
+["api"] {
+  image = "my-api:1.4"
+  healthcheck { test { "CMD"; "wget"; "-q"; "-O-"; "http://localhost:8080/health" }; interval = "2s" }
+  wait = true
+  waitTimeout = 2.min
+}
+```
+
 ### Configuration
 
 By default the provider talks to the daemon the `DOCKER_HOST`, `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY` and `DOCKER_API_VERSION` environment variables name, else the local one. Settings in the `docker` block take precedence:

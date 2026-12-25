@@ -563,6 +563,26 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	if _, err := p.client.ContainerStart(ctx, resp.ID, client.ContainerStartOptions{}); err != nil {
 		return nil, fmt.Errorf("failed to start container: %w", err)
 	}
+	if desired.Wait {
+		timeout := defaultWaitTimeout
+		if desired.WaitTimeout != "" {
+			d, err := time.ParseDuration(desired.WaitTimeout)
+			if err != nil {
+				p.removeFailed(resp.ID)
+				return nil, fmt.Errorf("invalid waitTimeout %q: %w", desired.WaitTimeout, err)
+			}
+			timeout = d
+		}
+		if err := p.waitHealthy(ctx, resp.ID, timeout); err != nil {
+			p.removeFailed(resp.ID)
+			return nil, fmt.Errorf("container %s: %w", desired.Name, err)
+		}
+	} else if desired.MustRun == nil || *desired.MustRun {
+		if err := p.checkRunning(ctx, resp.ID); err != nil {
+			p.removeFailed(resp.ID)
+			return nil, fmt.Errorf("container %s: %w (set mustRun = false for a container that is meant to exit)", desired.Name, err)
+		}
+	}
 
 	newState := ContainerState{
 		ID:        resp.ID,
@@ -677,6 +697,9 @@ type ContainerConfig struct {
 	Healthcheck *HealthcheckConfig `json:"healthcheck"`
 	Logging     *LoggingConfig     `json:"logging"`
 	Secrets     []SecretConfig     `json:"secrets"`
+	Wait        bool               `json:"wait"`
+	WaitTimeout string             `json:"waitTimeout"`
+	MustRun     *bool              `json:"mustRun"`
 }
 
 type HealthcheckConfig struct {
@@ -753,7 +776,7 @@ type ImageState struct {
 
 // containerInPlace lists the container attributes that change without
 // recreating the container.
-var containerInPlace = map[string]bool{"restart": true, "memory": true, "cpus": true}
+var containerInPlace = map[string]bool{"restart": true, "memory": true, "cpus": true, "wait": true, "waitTimeout": true, "mustRun": true}
 
 // imageInPlace lists the image attributes that change without rebuilding or
 // pulling the image: only what destroy does with it.

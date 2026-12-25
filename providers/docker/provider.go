@@ -809,6 +809,9 @@ type ContainerConfig struct {
 	MemorySwap   *int64                  `json:"memorySwap"`
 	PidsLimit    *int64                  `json:"pidsLimit"`
 	CPUShares    *int64                  `json:"cpuShares"`
+	CPUPeriod    *int64                  `json:"cpuPeriod"`
+	CPUQuota     *int64                  `json:"cpuQuota"`
+	BlkioWeight  *uint16                 `json:"blkioWeight"`
 	CpusetCpus   string                  `json:"cpusetCpus"`
 	GroupAdd     []string                `json:"groupAdd"`
 	PidMode      string                  `json:"pidMode"`
@@ -945,7 +948,7 @@ type ImageState struct {
 
 // containerInPlace lists the container attributes that change without
 // recreating the container.
-var containerInPlace = map[string]bool{"restart": true, "memory": true, "cpus": true, "memoryReservation": true, "memorySwap": true, "pidsLimit": true, "cpuShares": true, "cpusetCpus": true, "wait": true, "waitTimeout": true, "mustRun": true}
+var containerInPlace = map[string]bool{"restart": true, "memory": true, "cpus": true, "memoryReservation": true, "memorySwap": true, "pidsLimit": true, "cpuShares": true, "cpusetCpus": true, "cpuPeriod": true, "cpuQuota": true, "blkioWeight": true, "wait": true, "waitTimeout": true, "mustRun": true}
 
 // imageInPlace lists the image attributes that change without rebuilding or
 // pulling the image: only what destroy does with it.
@@ -974,6 +977,15 @@ func containerResources(c ContainerConfig) container.Resources {
 		r.CPUShares = *c.CPUShares
 	}
 	r.CpusetCpus = c.CpusetCpus
+	if c.CPUPeriod != nil {
+		r.CPUPeriod = *c.CPUPeriod
+	}
+	if c.CPUQuota != nil {
+		r.CPUQuota = *c.CPUQuota
+	}
+	if c.BlkioWeight != nil {
+		r.BlkioWeight = *c.BlkioWeight
+	}
 	return r
 }
 
@@ -1005,6 +1017,15 @@ func removedLimits(priorJSON, desiredJSON []byte) []string {
 	}
 	if prior.CpusetCpus != "" && desired.CpusetCpus == "" {
 		out = append(out, "cpusetCpus")
+	}
+	if prior.CPUPeriod != nil && desired.CPUPeriod == nil {
+		out = append(out, "cpuPeriod")
+	}
+	if prior.CPUQuota != nil && desired.CPUQuota == nil {
+		out = append(out, "cpuQuota")
+	}
+	if prior.BlkioWeight != nil && desired.BlkioWeight == nil {
+		out = append(out, "blkioWeight")
 	}
 	return out
 }

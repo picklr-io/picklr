@@ -73,3 +73,24 @@ func TestContainerResources_CPU(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"groupAdd":["audio","1234"],"tty":true}`, string(out))
 }
+
+func TestContainerResources_CPUAndIO(t *testing.T) {
+	period, quota, weight := int64(50000), int64(25000), uint16(300)
+	r := containerResources(ContainerConfig{CPUPeriod: &period, CPUQuota: &quota, BlkioWeight: &weight})
+	assert.Equal(t, int64(50000), r.CPUPeriod)
+	assert.Equal(t, int64(25000), r.CPUQuota)
+	assert.Equal(t, uint16(300), r.BlkioWeight)
+	assert.True(t, containerInPlace["cpuPeriod"] && containerInPlace["cpuQuota"] && containerInPlace["blkioWeight"])
+	assert.ElementsMatch(t, []string{"cpuQuota", "blkioWeight"},
+		removedLimits([]byte(`{"cpuPeriod":50000,"cpuQuota":25000,"blkioWeight":300}`), []byte(`{"cpuPeriod":50000}`)))
+}
+
+func TestMergeLive_BlkioWeight(t *testing.T) {
+	out, err := mergeLive([]byte(`{"blkioWeight":300}`), map[string]any{"blkioWeight": uint16(0)})
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"blkioWeight":300}`, string(out), "a weight the kernel discarded isn't drift")
+
+	out, err = mergeLive([]byte(`{"blkioWeight":300}`), map[string]any{"blkioWeight": uint16(500)})
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"blkioWeight":500}`, string(out))
+}

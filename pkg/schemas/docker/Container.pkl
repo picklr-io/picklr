@@ -150,6 +150,20 @@ class Container extends Core.Resource {
   /// place.
   hidden cpusetCpus: String(matches(Regex("[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*")))?
 
+  /// The CFS scheduler period in microseconds (Docker's default is 100000),
+  /// with `cpuQuota` the CPU time the container may use in each period.
+  /// Can't be combined with `cpus`. Changes in place.
+  hidden cpuPeriod: Int(isBetween(1000, 1000000), cpus == null)?
+
+  /// The CPU time, in microseconds, the container may use in each
+  /// `cpuPeriod`: a quota of twice the period is two CPUs. Can't be combined
+  /// with `cpus`. Changes in place.
+  hidden cpuQuota: Int(this >= 1000, cpus == null)?
+
+  /// The container's block IO weight relative to other containers, from 10
+  /// to 1000 (where the kernel supports IO weights). Changes in place.
+  hidden blkioWeight: Int(isBetween(10, 1000))?
+
   /// Extra groups (names or IDs) for the container's user.
   hidden groupAdd: Listing<String>(isDistinct)?
 
@@ -283,6 +297,9 @@ class Container extends Core.Resource {
     when (pidsLimit != null) { ["pidsLimit"] = pidsLimit }
     when (cpuShares != null) { ["cpuShares"] = cpuShares }
     when (cpusetCpus != null) { ["cpusetCpus"] = cpusetCpus }
+    when (cpuPeriod != null) { ["cpuPeriod"] = cpuPeriod }
+    when (cpuQuota != null) { ["cpuQuota"] = cpuQuota }
+    when (blkioWeight != null) { ["blkioWeight"] = blkioWeight }
     when (pidMode != null) { ["pidMode"] = pidMode }
     when (ipcMode != null) { ["ipcMode"] = ipcMode }
     when (usernsMode != null) { ["usernsMode"] = usernsMode }

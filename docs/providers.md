@@ -784,6 +784,41 @@ REPL). `groupAdd` adds groups, by name or ID, to the container's user, e.g.
 for access to a device or a shared volume owned by a group. Changing any of
 them replaces the container; refresh compares them with the live container.
 
+### Namespaces, cgroup parent and runtime
+
+`pidMode = "host"` shares the host's PID namespace, and
+`pidMode = "container:<name>"` another container's, e.g. for a debugging
+sidecar that sees the main process. `ipcMode` is `"private"`, `"shareable"`
+(so other containers may join it), `"none"`, `"host"` or
+`"container:<name>"` (a container whose IPC namespace is shareable).
+`usernsMode = "host"` turns off user namespace remapping for the container
+when the daemon has it on. `cgroupParent` puts the container's cgroup under
+another one, and `runtime` picks the OCI runtime, e.g. `"runsc"` for gVisor
+(the daemon's default, usually `"runc"`, otherwise):
+
+```pkl
+docker {
+  containers {
+    ["app"] {
+      image = "myapp:1.4"
+      ipcMode = "shareable"
+    }
+    ["debug"] {
+      image = "alpine:3.20"
+      command { "sleep"; "infinity" }
+      pidMode = "container:app"
+      ipcMode = "container:app"
+      dependsOn { "docker_container.app" }
+    }
+  }
+}
+```
+
+A container sharing another's namespace needs it to exist first, so give it
+`dependsOn`. Changing any of these settings replaces the container; refresh
+compares them with the live container, reading a shared container recorded by
+ID back as its name.
+
 ### Ulimits and shared memory
 
 `ulimits` sets resource limits by name (`hard` defaults to `soft`), and

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -416,6 +417,15 @@ func (p *Project) convertService(svc string, m map[string]any) {
 	for _, d := range dependsOn(m["depends_on"]) {
 		for _, c := range p.replicas[d] {
 			deps = append(deps, "docker_container."+c)
+		}
+	}
+	// A container sharing another service's network, PID or IPC namespace
+	// needs that container to exist first, as Compose orders it.
+	for _, key := range []string{"network_mode", "pid", "ipc"} {
+		if dep, ok := strings.CutPrefix(str(m[key]), "service:"); ok && p.containers[dep] != "" {
+			if d := "docker_container." + p.containers[dep]; !slices.Contains(deps, any(d)) {
+				deps = append(deps, d)
+			}
 		}
 	}
 	if len(deps) > 0 {

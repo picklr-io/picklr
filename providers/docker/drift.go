@@ -86,6 +86,11 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["logging"] = map[string]any{"driver": hc.LogConfig.Type, "options": hc.LogConfig.Config}
 		live["cpusetCpus"] = hc.CpusetCpus
 		live["groupAdd"] = []string(hc.GroupAdd)
+		live["pidMode"] = string(hc.PidMode)
+		live["ipcMode"] = string(hc.IpcMode)
+		live["usernsMode"] = string(hc.UsernsMode)
+		live["cgroupParent"] = hc.CgroupParent
+		live["runtime"] = hc.Runtime
 	}
 	if ns := c.NetworkSettings; ns != nil {
 		names, aliases := liveNetworks(ns.Networks)

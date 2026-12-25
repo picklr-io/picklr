@@ -169,7 +169,7 @@ func (p *Project) convertSettings(svc string, m map[string]any, use func(...stri
 		res := asMap(deploy["resources"])
 		limits, reservations = asMapOr(res["limits"]), asMapOr(res["reservations"])
 		for _, k := range sortedKeys(deploy) {
-			if k != "resources" {
+			if k != "resources" && k != "replicas" {
 				warn("deploy.%s", k)
 			}
 		}

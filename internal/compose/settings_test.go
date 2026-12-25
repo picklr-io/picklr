@@ -72,7 +72,8 @@ secrets:
 		assert.Contains(t, out, want)
 	}
 	warnings := strings.Join(p.Warnings, "\n")
-	for _, w := range []string{"secrets.from_env", "deploy.replicas", "deploy.resources.reservations.devices"} {
+	assert.Equal(t, []string{"myapp-app-1", "myapp-app-2"}, names(p.Containers), "deploy.replicas")
+	for _, w := range []string{"secrets.from_env", "deploy.resources.reservations.devices"} {
 		assert.Contains(t, warnings, w)
 	}
 	assert.NotContains(t, warnings, "services.app.hostname")

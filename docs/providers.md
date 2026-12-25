@@ -564,6 +564,31 @@ State records a hash of the build context's files (those `.dockerignore` keeps, 
 
 Destroying (or replacing) an image removes it from the daemon. Set `keepLocally = true` to leave it there, for containers or tools outside Picklr; switching the setting is an in-place update. The key of an `images` entry is the image's name and tag. [`examples/docker-image`](../examples/docker-image) builds one.
 
+### Networks
+
+`ipam` sets a network's address ranges, so it doesn't clash with a VPN or
+another network the daemon would otherwise pick a range next to. Each range
+takes a `subnet` and optionally a `gateway` and an `ipRange` (the part of the
+subnet containers get addresses from); a gateway or range outside its subnet
+fails the apply. `enableIpv6 = true` turns on IPv6 (give an IPv6 subnet unless
+the daemon has default IPv6 pools).
+
+```pkl
+docker {
+  networks {
+    ["backend"] {
+      ipam {
+        new { subnet = "172.28.0.0/16"; gateway = "172.28.0.1"; ipRange = "172.28.5.0/24" }
+      }
+    }
+  }
+}
+```
+
+Refresh compares the configured ranges with the live network: a missing
+subnet, or a different gateway or range where one is configured, is drift and
+the next plan replaces the network. A gateway the daemon picked isn't.
+
 ### Docker data sources
 
 `picklr:/docker/Data.pkl` looks up objects that already exist:

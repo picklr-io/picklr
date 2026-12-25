@@ -139,3 +139,25 @@ class RandomShuffle extends Value {
     when (resultCount != null) { ["resultCount"] = resultCount }
   }
 }
+
+/// A random readable name, e.g. `boldly-quiet-otter`, for names people say
+/// out loud. Reference it as ptr://random_pet/<name>/result.
+class RandomPet extends Value {
+  resourceType = "random_pet"
+
+  /// How many words: an animal, after one adjective for 2, and after an
+  /// adverb and adjectives for 3 or more.
+  length: Int(isBetween(1, 16)) = 2
+
+  /// Put between the words.
+  separator: String = "-"
+
+  /// A first word put in front, e.g. the environment.
+  prefix: String?
+
+  hidden settings = new {
+    ["length"] = length
+    ["separator"] = separator
+    when (prefix != null) { ["prefix"] = prefix }
+  }
+}

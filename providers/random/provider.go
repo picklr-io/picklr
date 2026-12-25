@@ -53,6 +53,7 @@ var generators = map[string]func([]byte) (any, error){
 	"random_integer":  generateInteger,
 	"random_uuid":     generateUUID,
 	"random_shuffle":  generateShuffle,
+	"random_pet":      generatePet,
 }
 
 func (p *Provider) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ApplyResponse, error) {

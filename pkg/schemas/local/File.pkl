@@ -1,0 +1,30 @@
+module picklr.`local`.File
+
+import "../Resource.pkl" as Core
+
+/// A file on the machine Picklr runs on, written from the configuration.
+/// Add it to `resources`. Mark the content sensitive with
+/// `sensitiveProperties { "content" }` to mask it in plans.
+class File extends Core.Resource {
+  provider = "local"
+  resourceType = "local_file"
+
+  /// Where to write it, relative to the directory Picklr runs in. Missing
+  /// directories are created. A new path replaces the file.
+  path: String(!isEmpty)
+
+  /// The file's text. Give this or `contentBase64`.
+  content: String?
+
+  /// The file's bytes, base64-encoded, for binary files.
+  contentBase64: String(content == null)?
+
+  /// Permission bits, e.g. 0o600 for a secret or 0o755 for a script.
+  mode: Int(isBetween(0, 0o7777)) = 0o644
+
+  properties = new {
+    ["path"] = path
+    when (contentBase64 != null) { ["contentBase64"] = contentBase64 } else { ["content"] = content ?? "" }
+    ["mode"] = mode
+  }
+}

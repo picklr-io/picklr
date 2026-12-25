@@ -58,3 +58,78 @@ func TestDockerBuildFailure(t *testing.T) {
 	out, err = run(t, dir, "destroy", "--auto-approve")
 	require.NoError(t, err, out)
 }
+
+const dockerBuildSettingsConfig = `amends "picklr:/Config.pkl"
+
+docker {
+  images {
+    ["picklr-e2e-build:settings"] {
+      buildContext = %q
+      buildArgs { ["GREETING"] = "hello" }
+      labels { ["io.picklr.test"] = "yes" }
+      target = "final"
+    }
+  }
+}
+`
+
+// TestDockerBuildSettings checks build args, labels and target, and that
+// the image is rebuilt when a file of its context changes but not when an
+// ignored one does.
+func TestDockerBuildSettings(t *testing.T) {
+	if !dockerAvailable() {
+		t.Skip("no Docker daemon available")
+	}
+	if err := exec.Command("docker", "image", "inspect", "alpine:3.20").Run(); err != nil {
+		if out, err := exec.Command("docker", "pull", "alpine:3.20").CombinedOutput(); err != nil {
+			t.Skipf("cannot pull alpine:3.20: %s", out)
+		}
+	}
+	const image = "picklr-e2e-build:settings"
+	cleanup := func() { _ = exec.Command("docker", "rmi", "-f", image).Run() }
+	cleanup()
+	t.Cleanup(cleanup)
+
+	dir := t.TempDir()
+	ctx := filepath.Join(dir, "app")
+	require.NoError(t, os.MkdirAll(ctx, 0o755))
+	write := func(name, content string) {
+		require.NoError(t, os.WriteFile(filepath.Join(ctx, name), []byte(content), 0o644))
+	}
+	write("Dockerfile", `FROM alpine:3.20 AS final
+ARG GREETING
+COPY app.txt /app.txt
+RUN test "$GREETING" = hello && echo "$GREETING" > /greeting
+FROM alpine:3.20 AS other
+RUN exit 1
+`)
+	write("app.txt", "v1")
+	write(".dockerignore", "*.log\n")
+	write("debug.log", "one")
+	writeConfig(t, dir, fmt.Sprintf(dockerBuildSettingsConfig, ctx))
+
+	out, err := run(t, dir, "apply", "--auto-approve")
+	require.NoError(t, err, out)
+	label, ok := dockerInspect(t, "image", image, `{{index .Config.Labels "io.picklr.test"}}`)
+	require.True(t, ok)
+	assert.Equal(t, "yes", label)
+	firstID, _ := dockerInspect(t, "image", image, "{{.Id}}")
+
+	write("debug.log", "two")
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "No changes", "an ignored file doesn't rebuild")
+
+	write("app.txt", "v2")
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "will be replaced", out)
+	assert.Contains(t, out, "contents changed, forces replacement")
+	out, err = run(t, dir, "apply", "--auto-approve")
+	require.NoError(t, err, out)
+	secondID, _ := dockerInspect(t, "image", image, "{{.Id}}")
+	assert.NotEqual(t, firstID, secondID, "image rebuilt")
+	out = mustRun(t, dir, "plan")
+	assert.Contains(t, out, "No changes")
+
+	out, err = run(t, dir, "destroy", "--auto-approve")
+	require.NoError(t, err, out)
+}

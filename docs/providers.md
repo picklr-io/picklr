@@ -528,6 +528,27 @@ docker {
 }
 ```
 
+### Images
+
+A `docker_image` pulls its name from a registry, or builds it when `buildContext` is set:
+
+```pkl
+docker {
+  images {
+    ["my-app:latest"] {
+      buildContext = "./app"           // honours ./app/.dockerignore
+      dockerfile = "Dockerfile"
+      buildArgs { ["VERSION"] = "1.4" }
+      labels { ["org.example.team"] = "web" }
+      target = "runtime"               // a stage of a multi-stage Dockerfile
+      platform = "linux/amd64"         // also used for pulls
+    }
+  }
+}
+```
+
+State records a hash of the build context's files (those `.dockerignore` keeps, by path, mode and content, not times), so when they change the next plan replaces the image with a rebuild: `~ buildContext = "./app" # contents changed, forces replacement`. A failing Dockerfile step fails the apply with the daemon's error and the last lines of build output.
+
 ### Docker data sources
 
 `picklr:/docker/Data.pkl` looks up objects that already exist:

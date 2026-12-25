@@ -48,7 +48,7 @@ Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved
 
 ```json
 {
-  "format_version": "1.2",
+  "format_version": "1.3",
   "metadata": {"timestamp": "2026-12-24T17:27:15Z", "state_lineage": "263d...", "state_serial": 0},
   "changes": [
     {
@@ -65,7 +65,7 @@ Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved
 - `action` is one of `CREATE`, `UPDATE`, `REPLACE`, `DELETE` or `READ` (a data source read during apply).
 - `resource` is the desired resource. `prior` is what state records, for updates, replacements and deletes.
 - `provider` is the provider configuration: `"aws.west"` for a resource with `providerAlias = "west"`, which also carries `provider_alias`. A replacement whose `prior.provider` differs is a move to another configuration. Added in 1.2, with `alias` in `providers --json`.
-- `diff` maps each changed attribute to its `before`, `after` and `action`. Values not known until apply are `"(known after apply)"`.
+- `diff` maps each changed attribute to its `before`, `after` and `action`. Values not known until apply are `"(known after apply)"`. `forces_replacement` marks the attributes that make a `REPLACE`; an attribute whose value is unchanged but whose contents changed (a `docker_image`'s `buildContext` files) appears with action `noop` and `forces_replacement`. Added in 1.3, as are `secretKey` and `registryPassword:*` provider settings masked in plan and state documents.
 - `metadata.state_serial` is the state serial the plan was made against. `apply` refuses a saved plan when state has moved on.
 - With Config.pkl `checks`, the plan carries `checks` (the definitions apply tests) and `check_results`: each check's `name`, `status` (`pass`, `fail`, or `unknown` when the value isn't known until apply), `value` (left out when it refers to a sensitive attribute) and `message`. Added in 1.1.
 - When they apply, the plan also carries `output_changes`, `data` (reads made while planning), `imports`, `moves`, `forget` and `protect`; refresh-only plans have `refresh_only`, `drifted` and `refreshed_state` (a state document).
@@ -76,7 +76,7 @@ Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved
 
 ```json
 {
-  "format_version": "1.2",
+  "format_version": "1.3",
   "version": 1,
   "serial": 3,
   "lineage": "263d...",
@@ -94,7 +94,7 @@ Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved
 ## Apply result
 
 ```json
-{"format_version": "1.2", "status": "succeeded", "summary": {"create": 2, ...}, "resources": 2, "outputs": {...}}
+{"format_version": "1.3", "status": "succeeded", "summary": {"create": 2, ...}, "resources": 2, "outputs": {...}}
 ```
 
 With Config.pkl `checks`, a successful apply adds `checks`: what testing each one against the new state found, in the `check_results` form above (added in 1.1). `picklr check --json` prints the same list.

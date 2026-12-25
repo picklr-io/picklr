@@ -1,0 +1,60 @@
+package e2e
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const dockerBuildConfig = `amends "picklr:/Config.pkl"
+
+docker {
+  images {
+    ["picklr-e2e-build:latest"] { buildContext = %q }
+  }
+}
+`
+
+// TestDockerBuildFailure checks that a failing Dockerfile step fails the
+// apply with the daemon's error and the output before it, and records
+// nothing.
+func TestDockerBuildFailure(t *testing.T) {
+	if !dockerAvailable() {
+		t.Skip("no Docker daemon available")
+	}
+	if err := exec.Command("docker", "image", "inspect", "alpine:3.20").Run(); err != nil {
+		if out, err := exec.Command("docker", "pull", "alpine:3.20").CombinedOutput(); err != nil {
+			t.Skipf("cannot pull alpine:3.20: %s", out)
+		}
+	}
+	cleanup := func() { _ = exec.Command("docker", "rmi", "-f", "picklr-e2e-build:latest").Run() }
+	cleanup()
+	t.Cleanup(cleanup)
+
+	dir := t.TempDir()
+	ctx := filepath.Join(dir, "app")
+	require.NoError(t, os.MkdirAll(ctx, 0o755))
+	dockerfile := filepath.Join(ctx, "Dockerfile")
+	require.NoError(t, os.WriteFile(dockerfile, []byte("FROM alpine:3.20\nRUN echo picklr-build-step && exit 3\n"), 0o644))
+	writeConfig(t, dir, fmt.Sprintf(dockerBuildConfig, ctx))
+
+	out, err := run(t, dir, "apply", "--auto-approve")
+	require.Error(t, err, out)
+	assert.Contains(t, out, "non-zero code: 3")
+	assert.Contains(t, out, "picklr-build-step", "build output before the failure")
+	state, _ := os.ReadFile(filepath.Join(dir, ".picklr", "state.pkl"))
+	assert.NotContains(t, string(state), "docker_image", "a failed build records nothing")
+
+	require.NoError(t, os.WriteFile(dockerfile, []byte("FROM alpine:3.20\nRUN echo ok\n"), 0o644))
+	out, err = run(t, dir, "apply", "--auto-approve")
+	require.NoError(t, err, out)
+	_, ok := dockerInspect(t, "image", "picklr-e2e-build:latest", "{{.Id}}")
+	assert.True(t, ok, "image built")
+	out, err = run(t, dir, "destroy", "--auto-approve")
+	require.NoError(t, err, out)
+}

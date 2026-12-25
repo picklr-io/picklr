@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/netip"
 	"path/filepath"
 	"strings"
@@ -315,9 +314,9 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 			return nil, fmt.Errorf("failed to build image: %w", err)
 		}
 		defer resp.Body.Close()
-
-		// Drain output to prevent blocking
-		io.Copy(io.Discard, resp.Body)
+		if err := readStream(resp.Body); err != nil {
+			return nil, fmt.Errorf("failed to build image %s: %w", desired.Name, err)
+		}
 	} else {
 		// PULL only
 		auth, err := p.registryAuth(desired.Name)
@@ -328,8 +327,11 @@ func (p *Provider) applyImage(ctx context.Context, req *pb.ApplyRequest) (*pb.Ap
 		if err != nil {
 			return nil, fmt.Errorf("failed to pull image: %w", err)
 		}
-		io.Copy(io.Discard, reader)
+		err = readStream(reader)
 		reader.Close()
+		if err != nil {
+			return nil, fmt.Errorf("failed to pull image %s: %w", desired.Name, err)
+		}
 	}
 
 	// Inspect to get ID
@@ -402,8 +404,11 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 		if err != nil {
 			return nil, fmt.Errorf("failed to pull image %s: %w", desired.Image, err)
 		}
-		io.Copy(io.Discard, reader)
+		err = readStream(reader)
 		reader.Close()
+		if err != nil {
+			return nil, fmt.Errorf("failed to pull image %s: %w", desired.Image, err)
+		}
 	}
 
 	portBindings := network.PortMap{}

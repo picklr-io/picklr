@@ -1432,6 +1432,21 @@ resources {
 Rotation happens when Picklr plans, so run plans on a schedule (e.g. in CI)
 for it to happen on time.
 
+### time_offset
+
+`Offset` records a time offset from a base: the time of creation, or
+`baseRfc3339`. `offsetYears`, `offsetMonths`, `offsetDays`, `offsetHours`,
+`offsetMinutes` and `offsetSeconds` are added together (negative values go
+back; months and years follow the calendar). Attributes: those of `Static`
+for the offset time, and `base_rfc3339`. New offsets update it in place,
+computed from the recorded base; `triggers` or a new base replace it.
+
+```pkl
+resources {
+  new Time.Offset { name = "cert-expiry"; offsetYears = 1 }
+}
+```
+
 ### time_sleep
 
 `Sleep` waits `createDuration` when it is created and `destroyDuration`

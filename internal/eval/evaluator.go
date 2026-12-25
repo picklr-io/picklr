@@ -120,6 +120,29 @@ func newConfigEvaluator(ctx context.Context, entryPoint string, properties map[s
 	return evaluator, nil
 }
 
+// LoadTest evaluates a `picklr test` file.
+func (e *Evaluator) LoadTest(ctx context.Context, path string) (*ir.TestFile, error) {
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(e.projectDir, path)
+	}
+	evaluator, err := newConfigEvaluator(ctx, path, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer evaluator.Close()
+
+	var tf ir.TestFile
+	if err := evaluator.EvaluateModule(ctx, pkl.FileSource(path), &tf); err != nil {
+		return nil, fmt.Errorf("failed to evaluate test file: %w", err)
+	}
+	for _, r := range tf.Runs {
+		if r.Expect != nil {
+			r.Expect.Outputs = normalizeMap(r.Expect.Outputs)
+		}
+	}
+	return &tf, nil
+}
+
 // LoadRequiredProviders evaluates only the configuration's
 // requiredProviders, so it works before the plugins whose schemas the rest
 // of the configuration imports are installed.

@@ -54,6 +54,7 @@ Resources get the names Compose gives them, so they line up with what `docker co
 | network `front` in project `shop` | `docker_network` named `shop_front` (or the network's `name`) |
 | volume `data` | `docker_volume` named `shop_data` (or the volume's `name`) |
 | service `web` | `docker_container` named `shop-web-1` (or its `container_name`) |
+| `scale: 3` or `deploy.replicas: 3` | three containers, `shop-web-1` to `shop-web-3` (a service with `container_name` gets one, and a warning) |
 | services without `networks` | join `shop_default`, which is added when used |
 | `external: true` networks and volumes | used by name, not created |
 
@@ -93,4 +94,4 @@ The project name is `--project-name`, else the file's top-level `name`, else the
 
 Networks convert `driver`, `driver_opts`, `internal`, `attachable`, `enable_ipv6`, `ipam` and `labels`; volumes `driver`, `driver_opts` and `labels`.
 
-Anything else, such as anonymous volumes or `deploy.replicas`, is listed in a comment at the top of the generated file and printed by the command, so you can decide what to do with it.
+Anything else, such as anonymous volumes or `deploy.placement`, is listed in a comment at the top of the generated file and printed by the command, so you can decide what to do with it.

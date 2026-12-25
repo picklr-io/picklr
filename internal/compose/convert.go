@@ -40,9 +40,10 @@ type Project struct {
 	externalNets map[string]bool
 	volumeNames  map[string]string
 	externalVols map[string]bool
-	containers   map[string]string // service -> container name
-	secrets      map[string]string // top-level secret -> file
-	configs      map[string]string // top-level config -> file
+	containers   map[string]string   // service -> (first) container name
+	replicas     map[string][]string // service -> every container name
+	secrets      map[string]string   // top-level secret -> file
+	configs      map[string]string   // top-level config -> file
 	defaultNet   bool
 }
 
@@ -144,6 +145,7 @@ func convertDoc(doc map[string]any, defaultProject string, profiles []string, mi
 		volumeNames:  map[string]string{},
 		externalVols: map[string]bool{},
 		containers:   map[string]string{},
+		replicas:     map[string][]string{},
 		secrets:      map[string]string{},
 		configs:      map[string]string{},
 	}
@@ -168,11 +170,9 @@ func convertDoc(doc map[string]any, defaultProject string, profiles []string, mi
 	}
 	for _, svc := range sortedKeys(services) {
 		m, _ := services[svc].(map[string]any)
-		cname := str(m["container_name"])
-		if cname == "" {
-			cname = fmt.Sprintf("%s-%s-1", name, svc)
-		}
-		p.containers[svc] = cname
+		names := p.replicaNames(svc, m)
+		p.containers[svc] = names[0]
+		p.replicas[svc] = names
 	}
 	p.convertSecrets(asMap(doc["secrets"]))
 	p.convertConfigs(asMap(doc["configs"]))
@@ -314,7 +314,6 @@ func (p *Project) networkRef(key string) string {
 }
 
 func (p *Project) convertService(svc string, m map[string]any) {
-	cname := p.containers[svc]
 	body := Object{}
 	handled := map[string]bool{"container_name": true}
 	set := func(key string, v any) { body = append(body, Field{key, v}) }
@@ -324,7 +323,7 @@ func (p *Project) convertService(svc string, m map[string]any) {
 		}
 	}
 
-	use("image", "build", "profiles")
+	use("image", "build", "profiles", "scale")
 	image := str(m["image"])
 	built := false
 	if m["build"] != nil {
@@ -410,7 +409,7 @@ func (p *Project) convertService(svc string, m map[string]any) {
 		deps = append(deps, "docker_image."+image)
 	}
 	for _, d := range dependsOn(m["depends_on"]) {
-		if c, ok := p.containers[d]; ok {
+		for _, c := range p.replicas[d] {
 			deps = append(deps, "docker_container."+c)
 		}
 	}
@@ -425,7 +424,19 @@ func (p *Project) convertService(svc string, m map[string]any) {
 			p.warn("services.%s.%s", svc, k)
 		}
 	}
-	p.Containers = append(p.Containers, Named{cname, body})
+	for _, name := range p.replicas[svc] {
+		p.Containers = append(p.Containers, Named{name, body})
+	}
+	if n := len(p.replicas[svc]); n > 1 {
+		for _, f := range body {
+			if f.Key == "ipv4Address" || f.Key == "macAddress" {
+				p.warn("services.%s.%s is the same on all %d replicas, which Docker refuses", svc, f.Key, n)
+			}
+		}
+		if hostPorts(body) {
+			p.warn("services.%s publishes fixed host ports on all %d replicas; only one can bind them", svc, n)
+		}
+	}
 }
 
 func (p *Project) serviceNetworks(svc string, v any) (nets Listing, aliases Listing, ipv4 string) {

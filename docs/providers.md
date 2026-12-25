@@ -725,6 +725,27 @@ docker {
 Refresh treats a changed or missing limit, or another shared memory size, as
 drift.
 
+### Devices and sysctls
+
+`devices` gives the container host devices (`containerPath` defaults to the
+host path; `permissions` is some of `r`, `w` and `m`, all by default), and
+`sysctls` sets namespaced kernel parameters:
+
+```pkl
+docker {
+  containers {
+    ["mounter"] {
+      image = "my-fuse-tool:1"
+      devices { new { hostPath = "/dev/fuse" } }
+      capAdd { "SYS_ADMIN" }
+      sysctls { ["net.core.somaxconn"] = "1024" }
+    }
+  }
+}
+```
+
+Refresh treats a missing device or a changed sysctl as drift.
+
 ### Container security
 
 `capDrop` and `capAdd` take Linux capability names (with or without the

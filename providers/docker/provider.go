@@ -520,6 +520,8 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	}
 	hostConfig.Mounts = mounts
 	hostConfig.ShmSize = desired.ShmSize
+	hostConfig.Sysctls = desired.Sysctls
+	hostConfig.Resources.Devices = containerDevices(desired.Devices)
 	hostConfig.Ulimits = containerUlimits(desired.Ulimits)
 	if err := applyDNS(hostConfig, desired); err != nil {
 		return nil, err
@@ -756,6 +758,8 @@ type ContainerConfig struct {
 	MustRun     *bool                   `json:"mustRun"`
 	Mounts      []MountConfig           `json:"mounts"`
 	Ulimits     map[string]UlimitConfig `json:"ulimits"`
+	Devices     []DeviceConfig          `json:"devices"`
+	Sysctls     map[string]string       `json:"sysctls"`
 	ShmSize     int64                   `json:"shmSize"`
 	Entrypoint  []string                `json:"entrypoint"`
 	Hostname    string                  `json:"hostname"`

@@ -37,3 +37,16 @@ func TestContainerResources_UpdateLimits(t *testing.T) {
 	assert.Equal(t, []string{"memoryReservation", "pidsLimit"},
 		removedLimits([]byte(`{"memoryReservation":1,"pidsLimit":5}`), []byte(`{}`)))
 }
+
+func TestMergeLive_DevicesSysctls(t *testing.T) {
+	devs := containerDevices([]DeviceConfig{{HostPath: "/dev/fuse", ContainerPath: "/dev/fuse", Permissions: "rwm"}})
+	live := map[string]any{"devices": liveDevices(devs), "sysctls": map[string]string{"net.core.somaxconn": "1024", "other": "1"}}
+	in := `{"devices":[{"hostPath":"/dev/fuse","containerPath":"/dev/fuse","permissions":"rwm"}],"sysctls":{"net.core.somaxconn":"1024"}}`
+	out, err := mergeLive([]byte(in), live)
+	require.NoError(t, err)
+	assert.JSONEq(t, in, string(out))
+
+	out, err = mergeLive([]byte(`{"devices":[{"hostPath":"/dev/fuse","containerPath":"/dev/fuse","permissions":"r"}]}`), live)
+	require.NoError(t, err)
+	assert.Contains(t, string(out), `"permissions":"rwm"`)
+}

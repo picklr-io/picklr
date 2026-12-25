@@ -60,3 +60,19 @@ class RegistryImage extends Core.Data {
     ["name"] = image
   }
 }
+
+/// An existing container, by name or ID, e.g. one another tool runs.
+///
+/// Attributes: `id`, `name`, `image`, `image_id`, `running`, `status`,
+/// `ip_addresses` (network name to IPv4 address), `published_ports`
+/// ("80/tcp" to host port) and `labels`.
+class Container extends Core.Data {
+  provider = "docker"
+  resourceType = "docker_container_data"
+
+  container: String(!isEmpty)
+
+  properties = new {
+    ["container"] = container
+  }
+}

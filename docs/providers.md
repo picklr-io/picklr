@@ -657,6 +657,42 @@ or a changed volume option or label as drift. Attributes that hold a
 `ptr://` reference aren't compared, since state records the reference rather
 than the value it resolved to.
 
+### Network mode and fixed addresses
+
+Instead of joining networks, a container can use the host's network stack
+(`networkMode = "host"`), have no networking (`"none"`), use the default
+bridge (`"bridge"`), or share another container's network stack
+(`"container:<name>"`, e.g. a sidecar that reaches the main container on
+localhost). `networkMode` can't be combined with `networks`, and only
+`"bridge"` can publish ports.
+
+On a network with a subnet (`ipam`), `ipv4Address` gives the container a
+fixed address on its first network, and `macAddress` a fixed MAC address:
+
+```pkl
+docker {
+  networks {
+    ["backend"] { ipam { new { subnet = "10.5.0.0/24" } } }
+  }
+  containers {
+    ["db"] {
+      image = "postgres:16"
+      networks { "ptr://docker_network/backend/name" }
+      ipv4Address = "10.5.0.10"
+    }
+    ["db-exporter"] {
+      image = "prometheuscommunity/postgres-exporter"
+      networkMode = "container:db"
+      dependsOn { "docker_container.db" }
+    }
+  }
+}
+```
+
+Changing any of these replaces the container. Refresh treats a different
+mode, or an address the container no longer has on any network, as drift; a
+container sharing the stack of one that has since been replaced is drift too.
+
 ### Entrypoint, hostname and DNS
 
 `entrypoint` replaces the image's entrypoint (`command` then becomes its

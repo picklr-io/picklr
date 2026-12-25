@@ -76,10 +76,12 @@ func liveContainer(c container.InspectResponse) map[string]any {
 		live["readOnly"] = hc.ReadonlyRootfs
 		live["securityOpt"] = hc.SecurityOpt
 		live["init"] = hc.Init != nil && *hc.Init
+		live["networkMode"] = string(hc.NetworkMode)
 	}
 	if ns := c.NetworkSettings; ns != nil {
 		names, aliases := liveNetworks(ns.Networks)
 		live["networks"] = names
+		live["ipv4Address"], live["macAddress"] = liveAddresses(ns.Networks)
 		live["networkAliases"] = aliases
 	}
 	return live
@@ -130,6 +132,8 @@ func mergeLive(inputsJSON []byte, live map[string]any) ([]byte, error) {
 			inputs[k] = matchDevices(recorded, v)
 		case "mounts":
 			inputs[k] = matchMounts(recorded, v)
+		case "ipv4Address", "macAddress":
+			inputs[k] = matchOne(recorded, v)
 		case "stopSignal":
 			// Docker keeps the signal as given; "SIGTERM" and "TERM" are
 			// the same.

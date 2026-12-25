@@ -27,6 +27,22 @@ class Container extends Core.Resource {
   /// Networks to attach to.
   hidden networks: Listing<String>?
 
+  /// Use the host's network stack ("host"), no networking ("none"), the
+  /// default bridge ("bridge"), or another container's network stack
+  /// ("container:<name>") instead of joining networks.
+  hidden networkMode: String(
+    this == "host" || this == "none" || this == "bridge" || startsWith("container:"),
+    networks == null,
+    this == "bridge" || (ports == null && publish == null)
+  )?
+
+  /// A fixed IPv4 address on the first network, which needs a subnet
+  /// (ipam) holding it.
+  hidden ipv4Address: String(networks != null)?
+
+  /// A fixed MAC address on the first network, e.g. "02:42:ac:11:00:02".
+  hidden macAddress: String(networks != null, matches(Regex("([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}")))?
+
   /// Extra DNS names for the container on each of its networks.
   hidden networkAliases: Listing<String>?
 
@@ -161,6 +177,9 @@ class Container extends Core.Resource {
     ["env"] = env
     ["networks"] = networks
     when (networkAliases != null) { ["networkAliases"] = networkAliases }
+    when (networkMode != null) { ["networkMode"] = networkMode }
+    when (ipv4Address != null) { ["ipv4Address"] = ipv4Address }
+    when (macAddress != null) { ["macAddress"] = macAddress.toLowerCase() }
     when (entrypoint != null) { ["entrypoint"] = entrypoint }
     when (hostname != null) { ["hostname"] = hostname }
     when (stopSignal != null) { ["stopSignal"] = stopSignal }

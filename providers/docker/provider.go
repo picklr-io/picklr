@@ -202,7 +202,9 @@ func (p *Provider) Read(ctx context.Context, req *pb.ReadRequest) (*pb.ReadRespo
 				if err != nil {
 					return nil, err
 				}
-				return liveContainer(res.Container), nil
+				live := liveContainer(res.Container)
+				p.resolveNetworkContainer(ctx, live)
+				return live, nil
 			}
 		}
 	case "docker_network":
@@ -542,6 +544,13 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	if len(desired.Networks) > 0 {
 		hostConfig.NetworkMode = container.NetworkMode(desired.Networks[0])
 	}
+	if desired.NetworkMode != "" {
+		hostConfig.NetworkMode = container.NetworkMode(desired.NetworkMode)
+	}
+	endpoint, err := firstNetwork(desired)
+	if err != nil {
+		return nil, err
+	}
 
 	if desired.Restart != "" {
 		hostConfig.RestartPolicy = container.RestartPolicy{Name: restartMode(desired.Restart)}
@@ -621,7 +630,7 @@ func (p *Provider) applyContainer(ctx context.Context, req *pb.ApplyRequest) (*p
 	resp, err := p.client.ContainerCreate(ctx, client.ContainerCreateOptions{
 		Config:           config,
 		HostConfig:       hostConfig,
-		NetworkingConfig: firstNetwork(desired.Networks, desired.Aliases),
+		NetworkingConfig: endpoint,
 		Name:             desired.Name,
 	})
 	if err != nil {
@@ -779,6 +788,9 @@ type ContainerConfig struct {
 	Env         map[string]string       `json:"env"`
 	Networks    []string                `json:"networks"`
 	Aliases     []string                `json:"networkAliases"`
+	NetworkMode string                  `json:"networkMode"`
+	IPv4Address string                  `json:"ipv4Address"`
+	MacAddress  string                  `json:"macAddress"`
 	Volumes     []string                `json:"volumes"`
 	Labels      map[string]string       `json:"labels"`
 	WorkingDir  string                  `json:"workingDir"`

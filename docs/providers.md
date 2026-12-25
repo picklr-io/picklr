@@ -549,6 +549,8 @@ docker {
 
 State records a hash of the build context's files (those `.dockerignore` keeps, by path, mode and content, not times), so when they change the next plan replaces the image with a rebuild: `~ buildContext = "./app" # contents changed, forces replacement`. A failing Dockerfile step fails the apply with the daemon's error and the last lines of build output.
 
+Destroying (or replacing) an image removes it from the daemon. Set `keepLocally = true` to leave it there, for containers or tools outside Picklr; switching the setting is an in-place update. The key of an `images` entry is the image's name and tag. [`examples/docker-image`](../examples/docker-image) builds one.
+
 ### Docker data sources
 
 `picklr:/docker/Data.pkl` looks up objects that already exist:

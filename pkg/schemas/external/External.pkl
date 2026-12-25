@@ -6,6 +6,8 @@ import "../Resource.pkl" as Core
 /// JSON object on stdin and prints a JSON object of strings, recorded as
 /// `result`. Add it to `data`; reference a value as
 /// `ptr://external_data/<name>/result.<key>` (or `output("result.<key>")`).
+/// With `resultFormat = "json"` it may print any JSON, recorded as
+/// `result_json`.
 ///
 /// A non-zero exit fails the plan with the program's stderr. Every plan runs
 /// it again, so it should only read, never change anything.
@@ -27,10 +29,16 @@ class Program extends Core.Data {
   /// How long it may run.
   timeoutSeconds: Int(isPositive) = 60
 
+  /// `flat`: the program prints a JSON object of strings, recorded as
+  /// `result`. `json`: it prints any JSON value, recorded as `result_json`,
+  /// e.g. `lookup.output("result_json.subnets[0].id")`.
+  resultFormat: "flat"|"json" = "flat"
+
   properties = new {
     ["program"] = program
     ["query"] = query ?? new Mapping {}
     when (workingDir != null) { ["workingDir"] = workingDir }
     ["timeoutSeconds"] = timeoutSeconds
+    when (resultFormat != "flat") { ["resultFormat"] = resultFormat }
   }
 }

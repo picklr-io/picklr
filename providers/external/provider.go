@@ -13,6 +13,7 @@ import (
 	"time"
 
 	pb "github.com/picklr-io/picklr/pkg/proto/provider"
+	"github.com/picklr-io/picklr/providers/internal/decode"
 )
 
 // Provider implements the external provider.
@@ -37,6 +38,9 @@ type ProgramConfig struct {
 	Query          map[string]string `json:"query"`
 	WorkingDir     string            `json:"workingDir"`
 	TimeoutSeconds int               `json:"timeoutSeconds"`
+	// ResultFormat is "flat" (the default: an object of strings, recorded
+	// as `result`) or "json" (any JSON value, recorded as `result_json`).
+	ResultFormat string `json:"resultFormat"`
 }
 
 // maxExcerpt caps how much output an error message quotes.
@@ -58,18 +62,37 @@ func (p *Provider) ReadData(ctx context.Context, req *pb.ReadDataRequest) (*pb.R
 	if err := json.Unmarshal(req.ConfigJson, &cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
 	}
-	result, err := cfg.run(ctx)
+	stdout, err := cfg.run(ctx)
 	if err != nil {
 		return nil, err
 	}
-	b, err := json.Marshal(map[string]any{"result": result})
+	command := strings.Join(cfg.Program, " ")
+	var out map[string]any
+	switch cfg.ResultFormat {
+	case "", "flat":
+		result, err := flatResult(command, stdout)
+		if err != nil {
+			return nil, err
+		}
+		out = map[string]any{"result": result}
+	case "json":
+		v, err := decode.Decode("json", stdout)
+		if err != nil {
+			return nil, &programError{fmt.Sprintf("external_data: %s must print JSON (%v)%s", command, err, quote(string(stdout)))}
+		}
+		out = map[string]any{"result_json": v}
+	default:
+		return nil, fmt.Errorf("external_data: unknown resultFormat %q (want flat or json)", cfg.ResultFormat)
+	}
+	b, err := json.Marshal(out)
 	if err != nil {
 		return nil, err
 	}
 	return &pb.ReadDataResponse{StateJson: b}, nil
 }
 
-func (cfg ProgramConfig) run(ctx context.Context) (map[string]string, error) {
+// run runs the program and returns its standard output.
+func (cfg ProgramConfig) run(ctx context.Context) ([]byte, error) {
 	if len(cfg.Program) == 0 || cfg.Program[0] == "" {
 		return nil, fmt.Errorf("external_data: program is empty")
 	}
@@ -108,9 +131,14 @@ func (cfg ProgramConfig) run(ctx context.Context) (map[string]string, error) {
 		}
 		return nil, &programError{fmt.Sprintf("external_data: running %s: %v", command, err)}
 	}
+	return stdout.Bytes(), nil
+}
+
+// flatResult parses output that must be a JSON object of strings.
+func flatResult(command string, stdout []byte) (map[string]string, error) {
 	var raw map[string]any
-	if err := json.Unmarshal(stdout.Bytes(), &raw); err != nil || raw == nil {
-		return nil, &programError{fmt.Sprintf("external_data: %s must print a JSON object of strings%s", command, quote(stdout.String()))}
+	if err := json.Unmarshal(stdout, &raw); err != nil || raw == nil {
+		return nil, &programError{fmt.Sprintf("external_data: %s must print a JSON object of strings%s", command, quote(string(stdout)))}
 	}
 	result := make(map[string]string, len(raw))
 	for k, v := range raw {

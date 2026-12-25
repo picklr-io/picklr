@@ -808,8 +808,10 @@ them replaces the container; refresh compares them with the live container.
 or less likely to pick the container's processes, `oomKillDisable = true`
 keeps it from killing them when the container hits its `memory` limit (set
 one, or the host itself can run out), and `memorySwappiness` (0 to 100) sets
-how readily the container's memory is swapped out. Changing any of them
-replaces the container; refresh compares them with the live container.
+how readily the container's memory is swapped out. On cgroup v2 hosts Docker
+discards `oomKillDisable` and `memorySwappiness` (with a warning), and
+refresh then doesn't report them. Changing any of them replaces the
+container; refresh compares them with the live container.
 
 ### Namespaces, cgroup parent and runtime
 

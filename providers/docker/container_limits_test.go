@@ -107,6 +107,11 @@ func TestLiveContainer_OOM(t *testing.T) {
 	out, err := mergeLive([]byte(`{"oomScoreAdj":-500,"oomKillDisable":true,"memorySwappiness":10}`), live)
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"oomScoreAdj":-500,"oomKillDisable":true,"memorySwappiness":10}`, string(out))
+
+	discarded := liveContainer(container.InspectResponse{Config: &container.Config{}, HostConfig: &container.HostConfig{OomScoreAdj: -500}})
+	out, err = mergeLive([]byte(`{"oomScoreAdj":-500,"oomKillDisable":true,"memorySwappiness":10}`), discarded)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"oomScoreAdj":-500,"oomKillDisable":true,"memorySwappiness":10}`, string(out), "settings Docker discarded (cgroup v2) aren't drift")
 }
 
 func TestMatchPlatform(t *testing.T) {

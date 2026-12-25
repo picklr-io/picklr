@@ -468,11 +468,29 @@ Resources `main.pkl` configures (at the same address) are recorded with their co
 | `--dry-run` | Print each Terraform address, the Picklr address it becomes and whether `main.pkl` configures it, without writing state or taking the lock |
 | `--json` | Print the result as JSON: `dry_run`, `state_file`, `workspace`, `serial`, `lineage`, `resources` (`address`, `type`, `provider`, `terraform_address`, `configured`), `unconfigured` and `outputs` |
 
+### `picklr migrate-from-compose [compose-file]`
+
+Convert a Docker Compose file into a Picklr configuration for the Docker provider.
+
+```bash
+picklr migrate-from-compose
+picklr migrate-from-compose docker-compose.prod.yml -o prod/main.pkl
+picklr migrate-from-compose --stdout
+```
+
+Reads the file named, or the first of `compose.yaml`, `compose.yml`, `docker-compose.yaml` and `docker-compose.yml` in the current directory, and writes `main.pkl` (owner-only, since it can hold values from the environment). Variables are interpolated from the environment and the `.env` file beside the compose file. Names follow Compose's, so the configuration can take over what `docker compose up` made: see [Docker Compose](docker-compose.md) for what is converted. Settings that can't be converted are listed in comments at the top of the file and printed.
+
+| Flag | Description |
+|------|-------------|
+| `-o`, `--output` | File to write (default `main.pkl`) |
+| `-p`, `--project-name` | Project name (default the file's `name`, else its directory's name) |
+| `--stdout` | Print the configuration instead of writing it |
+| `--force` | Overwrite the output file if it exists (by default the command refuses) |
+| `--json` | Print `project`, `source`, `output`, `containers`, `networks`, `volumes`, `images` and `warnings` (with `--stdout`, the configuration as `config`) |
+
 ## JSON Output
 
 Most commands support `--json` for CI pipelines and tooling. Every object they print starts with `format_version`. [JSON output](json-output.md) describes each document and how the versions change.
-
-`apply --json` and `destroy --json` print one document with `status` (`succeeded`), `summary`, `resources` (the count in state) and `outputs`. When the run fails they still print one, with `status` `failed`, the `error`, and `changes`: each resource that completed or failed (`address`, `action`, `status`, `duration_ms`, `error`), so a pipeline can see what changed before the failure; `resources` and `outputs` describe the partial state that was written. The exit code is 1 and the error is also printed to stderr.
 
 `apply --json` and `destroy --json` print one document with `status` (`succeeded`), `summary`, `resources` (the count in state) and `outputs`. When the run fails they still print one, with `status` `failed`, the `error`, and `changes`: each resource that completed or failed (`address`, `action`, `status`, `duration_ms`, `error`), so a pipeline can see what changed before the failure; `resources` and `outputs` describe the partial state that was written. The exit code is 1 and the error is also printed to stderr.
 

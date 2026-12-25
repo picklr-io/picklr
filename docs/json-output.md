@@ -4,7 +4,7 @@ Most commands take `--json` for scripts and CI. This page describes what they pr
 
 ## Versioning
 
-Every JSON object a command prints starts with `format_version`, currently `"1.2"`. Saved plan files (`plan -o`) and the first `--json-events` line have it too.
+Every JSON object a command prints starts with `format_version`, currently `"1.3"`. Saved plan files (`plan -o`) and the first `--json-events` line have it too.
 
 - The **minor** number goes up when fields are added. Ignore fields you don't know.
 - The **major** number goes up when a field is removed, renamed or changes meaning. Check it before relying on a field:
@@ -41,7 +41,7 @@ Sensitive values are masked (`"(sensitive value)"`) in everything printed. Saved
 | `workspace list --json`, `workspace show --json` | `workspaces`, `current`, `selected_by` / `name`, `selected_by` |
 | `test --json` | `passed`, `failed`, `runs` (each `file`, `run`, `command`, `passed`, `failures`) |
 | `policy-check --json` | `violations`, `errors`, `warnings`, `passed` |
-| `import --dry-run --json`, `migrate-from-terraform --json`, `state replace-provider --json` | Described with each command in the [CLI reference](cli-reference.md) |
+| `import --dry-run --json`, `migrate-from-terraform --json`, `migrate-from-compose --json`, `state replace-provider --json` | Described with each command in the [CLI reference](cli-reference.md) |
 | `version --json` | `version`, `commit`, `modified`, `go_version`, `platform`, `providers` |
 
 ## Plan
